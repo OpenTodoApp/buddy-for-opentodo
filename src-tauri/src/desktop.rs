@@ -979,7 +979,11 @@ pub fn show_capture_window(app: &AppHandle) {
             .inner_size(CAPTURE_WIDTH, CAPTURE_HEIGHT)
             .min_inner_size(680.0, CAPTURE_MIN_HEIGHT)
             .max_inner_size(PAGE_LIMIT.0, PAGE_LIMIT.1)
-            .resizable(false)
+            // On Linux, GTK turns a non-resizable window into one whose minimum and maximum
+            // size hints both equal its current size, and window managers (openbox, AwesomeWM,
+            // sway) then ignore every later `set_size`, so Quick Add could never shrink to its
+            // card. It stays resizable there; with no decorations it has no edge to drag.
+            .resizable(cfg!(target_os = "linux"))
             .maximizable(false)
             .decorations(false)
             .transparent(true)

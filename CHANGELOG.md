@@ -4,6 +4,14 @@ This changelog records user-visible changes. Releases follow [Semantic Versionin
 
 ## [Unreleased]
 
+## [0.10.3] - 2026-12-13
+
+A fix for Linux desktops.
+
+### Fixed
+
+- **On Linux, Quick Add's window now shrinks to its card** on openbox, AwesomeWM, and sway, where 0.10.2 left it at its full height. ([#226](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/226))
+
 ## [0.10.2] - 2026-12-12
 
 A way to open Quick Add on desktops without global shortcuts, a window that fits it on Linux, and the move to a new repository address prepared.
