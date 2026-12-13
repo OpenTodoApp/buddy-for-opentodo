@@ -6,6 +6,7 @@ This changelog records user-visible changes. Releases follow [Semantic Versionin
 
 ### Added
 
+- **Shelved notes.** A note you shelve in OpenTodo no longer shows in Buddy's Notes list, as on the web, and the **⋯** menu can shelve a note or bring it back, with Undo. A **Shelved** choice in the list's filter shows them, and search still finds them. ([#238](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/238))
 - **Show in the Dock on macOS.** Choose Menu bar only to hide Buddy's Dock icon, which also takes it out of the app switcher. The menu bar icon and the shortcuts still open Buddy, and the choice is kept on this computer.
 
 ### Fixed
