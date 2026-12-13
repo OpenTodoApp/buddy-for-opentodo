@@ -44,6 +44,17 @@ The app lives in the menu bar and has no Dock window of its own.
 
 The app lives in the notification area. Windows may hide the icon behind the **^** arrow.
 
+#### Portable, without installing
+
+To run Buddy without an installer, for example from a USB drive, download `…_x64-portable.zip`, unzip it anywhere, and open `Buddy for OpenTodo.exe`. No administrator rights are needed.
+
+- The file `portable.txt` next to the program is what makes it portable. Keep it there.
+- Settings and the interface's own storage are kept in the `data` folder beside the program, so the folder can move between computers.
+- Your API token does not travel with it. Windows keeps it in the credential store of each computer, so enter it again on every computer you use.
+- Close Buddy before you remove the drive.
+- It needs Microsoft's WebView2, which current Windows 10 and 11 include.
+- **Install and restart** in Settings replaces the program in its own folder. Your `data` folder is kept.
+
 ### Linux
 
 - **AppImage:** `chmod +x Buddy*_amd64.AppImage`, then run it.
@@ -88,7 +99,7 @@ If the shortcut does nothing, another app may be using it: choose a different on
 
 ## Upgrade
 
-From `0.4.1-alpha.1`, Buddy tells you when a [newer release](settings-and-privacy.md#new-versions) exists. On macOS, Windows, and the Linux AppImage, **Install and restart** in Settings installs it when you press it. With a deb or rpm package, or to reach `0.7.0-alpha.1`, the first version that has the button, quit the app and install the new version over it. Your account and settings are kept.
+From `0.4.1-alpha.1`, Buddy tells you when a [newer release](settings-and-privacy.md#new-versions) exists. On macOS, Windows, and the Linux AppImage, **Install and restart** in Settings installs it when you press it. With a deb or rpm package, or to reach `0.7.0-alpha.1`, the first version that has the button, quit the app and install the new version over it. Your account and settings are kept. A portable copy updates itself the same way, in its own folder.
 
 ### Coming from OpenTodo Desktop
 
@@ -100,6 +111,7 @@ Coming from `v0.1.0-alpha.9` or earlier? That was a different application contai
 
 [Sign out](settings-and-privacy.md#sign-out) first, which removes your token. Quit the app from its tray menu, then remove it the usual way for your system. Two things can remain, and you can delete them by hand:
 
+- for a portable copy, the unzipped folder, which holds its settings, so deleting it removes them (the token is still in the credential store);
 - the settings folder, named `io.github.giba0.buddy` inside your user configuration directory;
 - the entries named `io.github.giba0.buddy` and `io.github.giba0.buddy.metadata` in your credential store.
 

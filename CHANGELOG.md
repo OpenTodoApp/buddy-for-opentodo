@@ -6,6 +6,7 @@ This changelog records user-visible changes. Releases follow [Semantic Versionin
 
 ### Added
 
+- **A portable Buddy for Windows.** Download `…_x64-portable.zip`, unzip it anywhere, such as a USB drive, and open the program: no installer and no administrator rights. Its settings are kept in a `data` folder beside the program, and **Install and restart** replaces the program in place. Your token stays in each computer's credential store, so enter it again on every computer. ([#234](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/234))
 - **Show in the Dock on macOS.** Choose Menu bar only to hide Buddy's Dock icon, which also takes it out of the app switcher. The menu bar icon and the shortcuts still open Buddy, and the choice is kept on this computer.
 
 ### Fixed

@@ -1269,10 +1269,13 @@ fn normalize_server_origin(input: &str) -> Result<Url, String> {
 }
 
 fn settings_path(app: &AppHandle, file_name: &str) -> Result<PathBuf, String> {
-    let directory = app
-        .path()
-        .app_config_dir()
-        .map_err(|_| "Could not locate application settings storage")?;
+    let directory = match crate::portable::data_root() {
+        Some(root) => root.join("config"),
+        None => app
+            .path()
+            .app_config_dir()
+            .map_err(|_| "Could not locate application settings storage")?,
+    };
     fs::create_dir_all(&directory).map_err(|_| "Could not prepare application settings storage")?;
     Ok(directory.join(file_name))
 }

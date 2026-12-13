@@ -157,3 +157,72 @@ jobs:
           uploadUpdaterJson: true
           updaterJsonPreferNsis: true
           args: ${{ matrix.args }}
+
+      - name: Keep the Windows program for the portable build
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-program
+          path: target/release/buddy-for-opentodo.exe
+          if-no-files-found: error
+
+  portable:
+    name: Portable build for Windows
+    needs: build-and-release
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      TAG: ${{ github.ref_name }}
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - run: npm ci
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-program
+          path: program
+
+      - name: Pack the portable folder and sign the program
+        run: |
+          set -euo pipefail
+          version="${TAG#v}"
+          base="Buddy-for-OpenTodo_${version}_x64-portable"
+          folder="Buddy for OpenTodo (portable)"
+          mkdir -p "dist/$folder"
+          cp program/buddy-for-opentodo.exe "dist/$folder/Buddy for OpenTodo.exe"
+          cat > "dist/$folder/portable.txt" <<'TEXT'
+          This file makes Buddy portable: keep it next to the program.
+          Settings are kept in the "data" folder beside it, so the whole folder can move
+          between computers. The API token is not kept here: Windows stores it for this
+          computer, so enter it again on each one.
+          Close Buddy before removing a drive that holds it.
+          TEXT
+          (cd dist && zip -qr "$base.zip" "$folder")
+          cp program/buddy-for-opentodo.exe "dist/$base.exe"
+          npx tauri signer sign "dist/$base.exe"
+          test -s "dist/$base.exe.sig"
+          echo "BASE=$base" >> "$GITHUB_ENV"
+
+      - name: Attach the files and add the portable program to the update manifest
+        run: |
+          set -euo pipefail
+          cd dist
+          gh release upload "$TAG" "$BASE.zip" "$BASE.exe" "$BASE.exe.sig" --clobber --repo "$GITHUB_REPOSITORY"
+          gh release download "$TAG" --pattern latest.json --clobber --repo "$GITHUB_REPOSITORY"
+          jq --arg url "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/$BASE.exe" \
+             --arg sig "$(cat "$BASE.exe.sig")" \
+             '.platforms["windows-x86_64-portable"] = {signature: $sig, url: $url}' latest.json > latest.next.json
+          jq -e '.platforms["windows-x86_64-portable"].signature | length > 0' latest.next.json
+          mv latest.next.json latest.json
+          gh release upload "$TAG" latest.json --clobber --repo "$GITHUB_REPOSITORY"

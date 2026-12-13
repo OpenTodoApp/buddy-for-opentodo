@@ -15,7 +15,7 @@ use tauri::{
 };
 use tauri_plugin_updater::UpdaterExt;
 
-use crate::{desktop, tray_panel};
+use crate::{desktop, portable, tray_panel};
 
 /// The repository's release list at the address it is moving to, then the one it
 /// has now: the old one answers with a redirect after a transfer, which is never
@@ -318,6 +318,28 @@ pub fn open_update_page(app: AppHandle, window: WebviewWindow) -> Result<(), Str
     open_release_page(&app)
 }
 
+/// Starts the program at `exe` a moment after this copy has left: Buddy keeps one copy
+/// running, so a copy started at once would hand over to this one and end.
+#[cfg(windows)]
+fn relaunch(app: &AppHandle, exe: &std::path::Path) -> ! {
+    use std::os::windows::process::CommandExt;
+    const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    let _ = std::process::Command::new("cmd")
+        .raw_arg(format!(
+            "/C ping -n 3 127.0.0.1 >nul & start \"\" \"{}\"",
+            exe.display()
+        ))
+        .creation_flags(CREATE_NO_WINDOW)
+        .spawn();
+    app.exit(0);
+    std::process::exit(0)
+}
+
+#[cfg(not(windows))]
+fn relaunch(app: &AppHandle, _exe: &std::path::Path) -> ! {
+    app.restart()
+}
+
 /// Downloads the update the updater finds, checks its signature, installs it,
 /// and restarts. Only the user's press of the button starts it.
 #[tauri::command]
@@ -331,9 +353,12 @@ pub async fn install_update(app: AppHandle, window: WebviewWindow) -> Result<(),
             "This installation cannot be updated from the app. Use the download page.".into(),
         );
     }
-    let updater = app
-        .updater_builder()
-        .timeout(INSTALL_TIMEOUT)
+    let mut builder = app.updater_builder().timeout(INSTALL_TIMEOUT);
+    if portable::is_portable() {
+        // A portable copy has its own entry in the release's manifest: the program itself.
+        builder = builder.target(format!("windows-{}-portable", std::env::consts::ARCH));
+    }
+    let updater = builder
         .build()
         .map_err(|_| "Could not start the update".to_owned())?;
     let update = updater
@@ -341,6 +366,17 @@ pub async fn install_update(app: AppHandle, window: WebviewWindow) -> Result<(),
         .await
         .map_err(|_| "Could not reach the update. Use the download page.".to_owned())?
         .ok_or("This version cannot be installed from the app. Use the download page.")?;
+    if portable::is_portable() {
+        // Downloading checks the signature against the key in the configuration.
+        let bytes = update
+            .download(|_, _| {}, || {})
+            .await
+            .map_err(|_| "The update could not be downloaded. Use the download page.".to_owned())?;
+        let exe = std::env::current_exe()
+            .map_err(|_| "Buddy could not find its own program.".to_owned())?;
+        portable::replace_program(&exe, &bytes)?;
+        relaunch(&app, &exe);
+    }
     update
         .download_and_install(|_, _| {}, || {})
         .await

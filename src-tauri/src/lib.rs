@@ -21,6 +21,7 @@ mod opentodo_api;
 mod planner;
 mod planner_window;
 mod pointer;
+mod portable;
 mod reminders;
 mod reposition;
 mod search;
@@ -497,6 +498,7 @@ fn opened_again(app: &tauri::AppHandle, args: &[String]) {
 }
 
 pub fn run() {
+    portable::prepare();
     let builder = tauri::Builder::default();
 
     // First, so that a second copy leaves before it sets anything up. macOS
