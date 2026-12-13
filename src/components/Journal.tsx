@@ -26,8 +26,8 @@ type Props = {
   stamp: unknown;
   /** Makes the note of a day, and gives its id. */
   onCreate: (day: string) => Promise<string | null>;
-  /** Saves what was written in a note. */
-  keep: (id: string) => void;
+  /** Saves what was written in a note, and gives what was saved, if anything. */
+  keep: (id: string) => Promise<{ text: string; version: string | null } | null>;
   /** Draws again after text was written. */
   redraw: () => void;
   onOpenLink: (link: string) => void;
@@ -88,18 +88,17 @@ export const Journal = forwardRef<JournalHandle, Props>(function Journal({ rows,
   // Leaving a day leaves its note: what was written is saved.
   const lastEditing = useRef<string | null>(null);
   useEffect(() => {
-    if (lastEditing.current && lastEditing.current !== editing) keep(lastEditing.current);
+    if (lastEditing.current && lastEditing.current !== editing) void keep(lastEditing.current);
     lastEditing.current = editing;
   }, [editing, keep]);
   useEffect(() => () => {
-    if (lastEditing.current) keep(lastEditing.current);
+    if (lastEditing.current) void keep(lastEditing.current);
   }, [keep]);
 
   useImperativeHandle(ref, () => ({
     handle: (event) => {
       if (event.metaKey || event.ctrlKey || event.altKey) return false;
-      // A focused button keeps its own Enter and Space.
-      if ((event.key === "Enter" || event.key === " ") && event.target instanceof HTMLButtonElement) return false;
+      // Notes has already left a button of the days its own Enter and Space.
       const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[event.key];
       if (event.key === "t") onDay(today);
       else if (step) onDay(addDays(day, step));
@@ -164,7 +163,7 @@ function Entry({ row, caption, editing, stamp, onEdit, onStop, keep, redraw, onO
   stamp: unknown;
   onEdit: () => void;
   onStop: () => void;
-  keep: (id: string) => void;
+  keep: (id: string) => Promise<{ text: string; version: string | null } | null>;
   redraw: () => void;
   onOpenLink: (link: string) => void;
   links: LinkFinder;
@@ -190,6 +189,20 @@ function Entry({ row, caption, editing, stamp, onEdit, onStop, keep, redraw, onO
       clearTimeout(wait);
     };
   }, [row.id, stamp]);
+
+  const reload = () => void invoke<Loaded>("read_note", { noteId: row.id }).then(setNote).catch((reason) => setProblem(String(reason)));
+  // What was saved is the note now: its version guards the next write.
+  const saveNow = () => void keep(row.id).then((saved) => {
+    if (!saved) return;
+    if (saved.version) setNote((open) => open && { ...open, text: saved.text, version: saved.version });
+    else reload();
+  });
+  // Writing starts from the note as it is now: the daily note shortcut may have added lines.
+  const begun = useRef(false);
+  useEffect(() => {
+    if (editing && !begun.current && !draftOf(row.id)) reload();
+    begun.current = editing;
+  }, [editing]);
 
   const draft = draftOf(row.id);
   const text = draft?.body ?? note?.text ?? "";
@@ -231,9 +244,9 @@ function Entry({ row, caption, editing, stamp, onEdit, onStop, keep, redraw, onO
                     editDraft(row.id, { text: note.text, version: note.version }, body);
                     redraw();
                   }}
-                  onSave={() => keep(row.id)}
-                  onEscape={() => { keep(row.id); onStop(); }}
-                  onBlur={() => keep(row.id)}
+                  onSave={saveNow}
+                  onEscape={() => { saveNow(); onStop(); }}
+                  onBlur={saveNow}
                 />
               </Suspense>
             </div>
@@ -241,9 +254,9 @@ function Entry({ row, caption, editing, stamp, onEdit, onStop, keep, redraw, onO
           {draft?.problem && (
             <p className="planner-error" role="alert">
               {draft.problem}{" "}
-              <button type="button" onClick={() => keep(row.id)}>Try again</button>{" "}
+              <button type="button" onClick={saveNow}>Try again</button>{" "}
               <button type="button" onClick={() => void navigator.clipboard.writeText(draft.body)}>Copy my text</button>{" "}
-              <button type="button" onClick={() => { dropDraft(row.id); redraw(); void invoke<Loaded>("read_note", { noteId: row.id }).then(setNote).catch((reason) => setProblem(String(reason))); }}>Discard my changes</button>
+              <button type="button" onClick={() => { dropDraft(row.id); redraw(); reload(); }}>Discard my changes</button>
             </p>
           )}
         </>

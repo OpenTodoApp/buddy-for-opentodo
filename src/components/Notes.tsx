@@ -169,22 +169,23 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
     };
   }, [current?.id, list]);
 
+  /** Saves what was written in a note, and gives what was saved, if anything. */
   const keep = useCallback((id: string) => {
-    if (!draftOf(id)) return;
-    const done = saveDraft(id, save, readAgain);
-    void done.then((saved) => {
+    if (!draftOf(id)) return Promise.resolve(null);
+    return saveDraft(id, save, readAgain).then((saved) => {
       if (saved) {
         setNote((open) => (open?.id === id ? { ...open, text: saved.text, version: saved.version } : open));
         setList((all) => all && { ...all, notes: all.notes.map((item) => (item.id === id ? { ...item, excerpt: saved.text.slice(0, 300) } : item)) });
       }
       redrawDrafts();
+      return saved;
     });
   }, []);
 
   // Leaving a note, or the page, saves it.
   useEffect(() => {
     const id = current?.id;
-    return id ? () => keep(id) : undefined;
+    return id ? () => void keep(id) : undefined;
   }, [current?.id, keep]);
 
   const readFiles = useCallback(async (noteId: string) => {
@@ -522,7 +523,9 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
       // A focused button keeps its own Enter and Space.
       // The row of the open note is no exception: Enter there writes in the note.
       const onOpenRow = event.target instanceof HTMLButtonElement && event.target.id === `note-${current?.id}`;
-      if ((event.key === "Enter" || event.key === " ") && event.target instanceof HTMLButtonElement && !(event.key === "Enter" && onOpenRow)) return false;
+      // In the Journal, a button keeps Enter only inside the days; the calendar and the switches do not.
+      const ownButton = view === "journal" ? event.target instanceof Element && event.target.closest(".notes-journal") !== null : !(event.key === "Enter" && onOpenRow);
+      if ((event.key === "Enter" || event.key === " ") && event.target instanceof HTMLButtonElement && ownButton) return false;
       if (event.key === "c") toggleCalendar();
       else if (event.key === "v" && !event.metaKey && !event.ctrlKey) chooseView(view === "list" ? "journal" : "list");
       else if (view === "journal") return journal.current?.handle(event) ?? false;
@@ -610,8 +613,8 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
           <p data-tauri-drag-region>{list ? `${notes.length} ${notes.length === 1 ? "note" : "notes"}` : ""}</p>
         </div>
         <div className="notes-views" role="group" aria-label="Show notes as">
-          <button type="button" aria-pressed={view === "list"} title="A list with one note open (v)" onClick={() => chooseView("list")}>List</button>
-          <button type="button" aria-pressed={view === "journal"} title="Your days one after another (v)" onClick={() => chooseView("journal")}>Journal</button>
+          <button type="button" aria-pressed={view === "list"} title="A list with one note open (v)" onClick={(event) => { chooseView("list"); event.currentTarget.blur(); }}>List</button>
+          <button type="button" aria-pressed={view === "journal"} title="Your days one after another (v)" onClick={(event) => { chooseView("journal"); event.currentTarget.blur(); }}>Journal</button>
         </div>
         <button type="button" className="notes-calendar-toggle" aria-pressed={calendar} title="Daily notes calendar (c)" onClick={toggleCalendar}>Calendar</button>
         {actions}
