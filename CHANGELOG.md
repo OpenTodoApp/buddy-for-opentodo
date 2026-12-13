@@ -14,6 +14,7 @@ This changelog records user-visible changes. Releases follow [Semantic Versionin
 
 ### Changed
 
+- The website is now at `buddy.open-todo.app`, and the README and the site's own address point there. The old address keeps redirecting.
 - Buddy now lives in the OpenTodoApp organization, at `OpenTodoApp/buddy-for-opentodo`. The website is at `opentodoapp.github.io/buddy-for-opentodo`, and the links in the README, the guide, the issue forms, and the release notes point there. The README and the site describe Buddy as a community app for OpenTodo, hosted in that organization and maintained by @giba0.
 
 ## [0.10.2] - 2026-12-12

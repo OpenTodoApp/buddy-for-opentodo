@@ -14,7 +14,7 @@ Capture a task from any app, plan your day, and get back to work.
 [![Sponsor](https://img.shields.io/badge/sponsor-GitHub-ea4aaa?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/giba0)
 [![Buy me a coffee](https://img.shields.io/badge/buy%20me%20a-coffee-ffdd00)](https://buymeacoffee.com/giba)
 
-[Website](https://opentodoapp.github.io/buddy-for-opentodo/) · [Download](https://github.com/OpenTodoApp/buddy-for-opentodo/releases/latest) · [User guide](https://opentodoapp.github.io/buddy-for-opentodo/guide/) · [Keyboard](guide/keyboard.md) · [Troubleshooting](guide/troubleshooting.md) · [Discussions](https://github.com/OpenTodoApp/buddy-for-opentodo/discussions)
+[Website](https://buddy.open-todo.app/) · [Download](https://github.com/OpenTodoApp/buddy-for-opentodo/releases/latest) · [User guide](https://buddy.open-todo.app/guide/) · [Keyboard](guide/keyboard.md) · [Troubleshooting](guide/troubleshooting.md) · [Discussions](https://github.com/OpenTodoApp/buddy-for-opentodo/discussions)
 
 <img src="guide/images/today.png" alt="The Planner showing overdue and today's tasks with a running timer" width="860">
 
