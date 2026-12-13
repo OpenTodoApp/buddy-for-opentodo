@@ -8,8 +8,9 @@ import type { MarkdownEditorHandle } from "./MarkdownEditor";
 import type { LinkTarget } from "./linkModel";
 import type { NoteReader } from "./noteEmbeds";
 import { PRIORITY_HUES } from "./SearchPanel";
-import { draftOf, dropDraft, editDraft, isUnsaved, saveDraft, type Saver, type Reader } from "./noteDrafts";
+import { anyUnsaved, draftOf, dropDraft, editDraft, isUnsaved, saveDraft, type Saver, type Reader } from "./noteDrafts";
 import { FormattingBar } from "./FormattingBar";
+import { Journal, type JournalHandle } from "./Journal";
 import { foldName, type CaptureSuggestions } from "./captureSuggestions";
 import { NoteFiling } from "./NoteFiling";
 import { NewNoteDraft, type FreshNote } from "./NewNoteDraft";
@@ -18,7 +19,7 @@ import { HistoryList } from "./HistoryList";
 import { NoteMenu } from "./NoteMenu";
 import { readNoteView } from "./noteSettings";
 import { NoteTitle } from "./NoteTitle";
-import { drawingName, DRAWING_SUFFIX, filterNotes, internalLink, noteFilters, noteGroups, notesShown, plainPreview, withDrawing, type NoteRow } from "./notesModel";
+import { dayOf, drawingName, DRAWING_SUFFIX, filterNotes, internalLink, noteFilters, noteGroups, notesShown, plainPreview, withDrawing, type NoteRow } from "./notesModel";
 import { NotesWeek, type WeekActions } from "./NotesWeek";
 import { MOD_KEY } from "./platform";
 import { usePictures } from "./usePictures";
@@ -75,6 +76,7 @@ type Props = {
 const READ_AFTER_MS = 150;
 const CALENDAR_KEY = "buddy.notesCalendar";
 const MODE_KEY = "buddy.noteMode";
+const VIEW_KEY = "buddy.notesView";
 
 const save: Saver = (noteId, text, version) => invoke("save_note", { noteId, text, version });
 const readAgain: Reader = (noteId) => invoke("read_note", { noteId });
@@ -110,6 +112,12 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
   const [calendar, setCalendar] = useState(() => localStorage.getItem(CALENDAR_KEY) !== "hidden");
   /** A day without a note, asked for in the calendar. */
   const [emptyDay, setEmptyDay] = useState<string | null>(null);
+  /** The notes as a list with one open, or as the Journal of days. */
+  const [view, setView] = useState<"list" | "journal">(() => (localStorage.getItem(VIEW_KEY) === "journal" ? "journal" : "list"));
+  /** The day the Journal's keys act on. */
+  const [journalDay, setJournalDay] = useState(localDay);
+  const journal = useRef<JournalHandle | null>(null);
+  const making = useRef<string | null>(null);
 
   const read = useCallback(async () => {
     const mine = ++sequence.current;
@@ -137,8 +145,9 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
   const [trashed, setTrashed] = useState<{ id: string; title: string ; taskId?: string } | null>(null);
   const inWorkspace = list ? notesShown(list.notes, projects, workspace, inDefault) : [];
   const notes = filterNotes(inWorkspace, filter);
-  const current = emptyDay ? null : notes.find((item) => item.id === selected) ?? notes[0] ?? null;
-  const daily = new Map(notes.flatMap((item) => (item.day ? [[item.day, item.id] as const] : [])));
+  const current = emptyDay || view === "journal" ? null : notes.find((item) => item.id === selected) ?? notes[0] ?? null;
+  // The web's daily note carries its day; the note the daily shortcut fills is named after it.
+  const daily = new Map((view === "journal" ? inWorkspace : notes).flatMap((item) => { const found = dayOf(item); return found ? [[found, item.id] as const] : []; }));
   const shownText = note && note.id === current?.id ? draftOf(note.id)?.body ?? note.text : "";
   const pictures = usePictures(shownText);
 
@@ -226,7 +235,7 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
     return () => window.removeEventListener("buddy-for-opentodo-files", dropped);
   }, [current, sketch, readFiles, onMessage]);
 
-  const unsaved = sketch !== null || Boolean(fresh?.title.trim()) || (current !== null && isUnsaved(current.id));
+  const unsaved = sketch !== null || Boolean(fresh?.title.trim()) || (view === "journal" ? anyUnsaved() : current !== null && isUnsaved(current.id));
   useEffect(() => {
     onUnsaved(unsaved);
     void invoke("set_capture_pinned", { pinned: pinned || unsaved }).catch(() => undefined);
@@ -238,7 +247,7 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
     if (!pinnedRef.current) void invoke("set_capture_pinned", { pinned: false }).catch(() => undefined);
   }, [onUnsaved]);
 
-  const weekDay = emptyDay ?? current?.day ?? localDay();
+  const weekDay = view === "journal" ? journalDay : emptyDay ?? (current && dayOf(current)) ?? localDay();
   // Moving through daily notes quickly reads one week, not each on the way.
   useEffect(() => {
     const wait = setTimeout(() => onWeek(calendar && week ? weekDay : null), READ_AFTER_MS * 2);
@@ -375,9 +384,41 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
   });
 
   const chooseDay = (day: string) => {
+    if (view === "journal") return setJournalDay(day);
     const id = daily.get(day);
     if (id) select(id);
     else setEmptyDay(day);
+  };
+
+  const chooseView = (next: "list" | "journal") => {
+    if (next === view) return;
+    // Leaving a note saves what was written in it.
+    if (current) keep(current.id);
+    localStorage.setItem(VIEW_KEY, next);
+    setFresh(null);
+    setEmptyDay(null);
+    if (next === "journal") setJournalDay(localDay());
+    setView(next);
+  };
+
+  /** Makes the note of a day, named as the daily note shortcut names it, so that both fill one note. */
+  const createDaily = async (day: string): Promise<string | null> => {
+    if (workspace !== null && !inDefault) {
+      onMessage("The note of a day is written in your default workspace. Switch to it to write one.", true);
+      return null;
+    }
+    if (making.current === day) return null;
+    making.current = day;
+    try {
+      const id = await invoke<string>("add_note", { title: `Daily · ${day}`, projectId: null, labels: [], idempotencyKey: crypto.randomUUID() });
+      await read();
+      return id;
+    } catch (reason) {
+      onMessage(String(reason), true);
+      return null;
+    } finally {
+      making.current = null;
+    }
   };
 
   const toggleCalendar = () => {
@@ -392,8 +433,10 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
     if (!inside) void invoke("open_note_link", { link }).catch((reason) => onMessage(String(reason), true));
     else if (inside.kind === "task") void invoke("reach_task", { taskId: inside.id }).then(() => onOpenTask(inside.id)).catch((reason) => onMessage(String(reason), true));
     else if (inside.kind === "project") onOpenProject(inside.id);
-    else if (notes.some((item) => item.id === inside.id)) select(inside.id);
-    else onMessage("That note is not in this list.");
+    else if (notes.some((item) => item.id === inside.id)) {
+      chooseView("list");
+      select(inside.id);
+    } else onMessage("That note is not in this list.");
   };
 
   const findLinks = async (query: string): Promise<LinkTarget[]> => {
@@ -481,6 +524,8 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
       const onOpenRow = event.target instanceof HTMLButtonElement && event.target.id === `note-${current?.id}`;
       if ((event.key === "Enter" || event.key === " ") && event.target instanceof HTMLButtonElement && !(event.key === "Enter" && onOpenRow)) return false;
       if (event.key === "c") toggleCalendar();
+      else if (event.key === "v" && !event.metaKey && !event.ctrlKey) chooseView(view === "list" ? "journal" : "list");
+      else if (view === "journal") return journal.current?.handle(event) ?? false;
       else if (event.key === "t") chooseDay(localDay());
       else if (event.key === "Enter" && emptyDay) writeDay(emptyDay);
       else if (event.key === "Enter" && writable && !event.metaKey && !event.ctrlKey && !(event.target instanceof HTMLAnchorElement || event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement)) editNote();
@@ -564,12 +609,36 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
           <h1 data-tauri-drag-region>Notes</h1>
           <p data-tauri-drag-region>{list ? `${notes.length} ${notes.length === 1 ? "note" : "notes"}` : ""}</p>
         </div>
+        <div className="notes-views" role="group" aria-label="Show notes as">
+          <button type="button" aria-pressed={view === "list"} title="A list with one note open (v)" onClick={() => chooseView("list")}>List</button>
+          <button type="button" aria-pressed={view === "journal"} title="Your days one after another (v)" onClick={() => chooseView("journal")}>Journal</button>
+        </div>
         <button type="button" className="notes-calendar-toggle" aria-pressed={calendar} title="Daily notes calendar (c)" onClick={toggleCalendar}>Calendar</button>
         {actions}
       </header>
       {alert}
       {error && <p className="planner-error" role="alert">{error} <button type="button" onClick={() => void read()}>Try again</button></p>}
-      {!list ? (!error && <p className="planner-loading">Loading your notes…</p>) : (
+      {!list ? (!error && <p className="planner-loading">Loading your notes…</p>) : view === "journal" ? (
+          <div className="notes-panes" data-view="journal" data-calendar={calendar || undefined}>
+            <Journal
+              ref={journal}
+              rows={inWorkspace}
+              today={localDay()}
+              day={journalDay}
+              onDay={setJournalDay}
+              stamp={stamp}
+              onCreate={createDaily}
+              keep={keep}
+              redraw={redrawDrafts}
+              onOpenLink={openLink}
+              links={findLinks}
+              readNote={peek}
+            />
+            {calendar && <DailyCalendar today={localDay()} chosen={journalDay} written={new Set(daily.keys())} onChoose={setJournalDay}>
+              {week && <NotesWeek day={weekDay} today={localDay()} week={week} />}
+            </DailyCalendar>}
+          </div>
+        ) : (
           <div className="notes-panes" data-calendar={calendar || undefined}>
             <div className="notes-column">
             <NoteListTools
@@ -682,18 +751,31 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
                 </>
               )}
             </article>
-            {calendar && <DailyCalendar today={localDay()} chosen={emptyDay ?? current?.day ?? null} written={new Set(daily.keys())} onChoose={chooseDay}>
+            {calendar && <DailyCalendar today={localDay()} chosen={emptyDay ?? (current && dayOf(current)) ?? null} written={new Set(daily.keys())} onChoose={chooseDay}>
               {week && <NotesWeek day={weekDay} today={localDay()} week={week} />}
             </DailyCalendar>}
           </div>
         )}
       {list && (
         <footer className="cal-hints">
-          {hint("Move", "j", "k")}
-          {hint("Write", "Enter")}
-          {hint("Leave", "Esc")}
-          {hint("Mode", "e", "s", "p")}
+          {view === "journal" ? (
+            <>
+              {hint("Day", "←", "→")}
+              {hint("Week", "↑", "↓")}
+              {hint("Note", "j", "k")}
+              {hint("Write, or create the note", "Enter")}
+              {hint("Stop writing", "Esc")}
+            </>
+          ) : (
+            <>
+              {hint("Move", "j", "k")}
+              {hint("Write", "Enter")}
+              {hint("Leave", "Esc")}
+              {hint("Mode", "e", "s", "p")}
+            </>
+          )}
           <span className="cal-space" />
+          {hint(view === "journal" ? "List" : "Journal", "v")}
           {hint("Calendar", "c")}
           {hint("Today", "t")}
           {hint("OpenTodo", MOD_KEY, "O")}

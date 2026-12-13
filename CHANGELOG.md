@@ -6,6 +6,7 @@ This changelog records user-visible changes. Releases follow [Semantic Versionin
 
 ### Added
 
+- **A Journal for your days.** Beside **List** in Notes, **Journal** shows your daily notes one after another, newest first, with today at the top and the calendar beside it. Move by day with the arrow keys, between notes with **j** and **k**, and press **Enter** to write in a day, which creates its note when it has none. The lines added by the daily note shortcut now show in the calendar too. ([#240](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/240))
 - **Show in the Dock on macOS.** Choose Menu bar only to hide Buddy's Dock icon, which also takes it out of the app switcher. The menu bar icon and the shortcuts still open Buddy, and the choice is kept on this computer.
 
 ### Fixed
