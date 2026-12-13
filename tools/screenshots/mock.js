@@ -270,7 +270,7 @@ window.__TAURI_INTERNALS__ = {
         { kind: "task", id: "t2", title: "Old idea", deletedAt: Date.now() - 6 * 86400_000 }], more: 0 };
       case "trash_restore": case "trash_purge": window.__trash.items = window.__trash.items.filter((i) => i.id !== args.id); return null;
       case "trash_empty": { const count = window.__trash.items.length; window.__trash.items = []; return { count }; }
-      case "list_notes": return { more: 0, notes: demoNotes().map(({ text, ...note }) => ({ ...note, excerpt: text })) };
+      case "list_notes": return { more: 0, notes: demoNotes().map(({ text, ...note }) => ({ ...note, shelved: window.__shelved?.[note.id] ?? note.id === "n4", excerpt: text })) };
       case "look_up": return { tasks: [{ id: "t-review", title: "Review the release notes and compare every option for the new database host", completed: false, priority: 1, projectId: "work" }, { id: "t-bank", title: "Call the bank about the card", completed: false, priority: 4, projectId: null }], notes: [{ id: "n2", title: "Meeting: landing page", snippet: null }, { id: "n3", title: "Thursday", snippet: "Called the printer: proofs on Monday" }] };
       case "linked_notes": return [{ id: "n2", title: "Meeting: landing page" }];
       case "reach_task": return null;
@@ -317,6 +317,7 @@ window.__TAURI_INTERNALS__ = {
       case "restore_position": return true;
       case "task_people": return [{ id: "me", name: "Gil", you: true }, { id: "amy", name: "Amy Lee", you: false }, { id: "raj", name: "Raj Patel", you: false }];
       case "note_to_task": case "undo_note_to_task": case "file_note": case "rename_note": case "trash_note": case "restore_note": return null;
+      case "shelve_note": window.__shelved = { ...(window.__shelved ?? {}), [args.noteId]: args.shelved }; return null;
       case "add_note": return "n1";
       case "read_note": return { ...demoNotes().find((note) => note.id === args.noteId), ...written.get(args.noteId), version: "1:demo", locked: null };
       case "save_note": written.set(args.noteId, { text: args.text }); return { applied: true, version: "2:demo" };

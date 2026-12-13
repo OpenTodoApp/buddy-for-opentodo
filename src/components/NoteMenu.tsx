@@ -2,9 +2,12 @@ import { useState } from "react";
 import { useDismiss } from "./useDismiss";
 
 /** What can be done with the whole note. */
-export function NoteMenu({ attachments, onToTask, onDelete }: {
+export function NoteMenu({ attachments, shelved, onShelve, onToTask, onDelete }: {
   /** Files stay with the note, so a note holding some is asked about first. */
   attachments: number;
+  /** Whether the note is cleared away from the lists. */
+  shelved: boolean;
+  onShelve: () => void;
   onToTask: () => void;
   onDelete: () => void;
 }) {
@@ -28,6 +31,13 @@ export function NoteMenu({ attachments, onToTask, onDelete }: {
             <span>
               {asking === "task" ? "Turn into task anyway" : "Turn into task"}
               <small>{asking === "task" ? "Its attachments stay with the note, so the task will not show them." : "The note goes to the Trash; Undo brings it back"}</small>
+            </span>
+          </button>
+          <button type="button" className="toolbar-item note-menu-two" onClick={() => (close(), onShelve())}>
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5.500h14v3H3zM4.500 8.500V15h11V8.500M8 11.500h4" /></svg>
+            <span>
+              {shelved ? "Bring back" : "Shelve"}
+              <small>{shelved ? "It returns to the Notes list" : "Clears it from the list; search still finds it"}</small>
             </span>
           </button>
           <button type="button" className="toolbar-item note-menu-delete" onClick={() => (asking !== "delete" ? setAsking("delete") : (close(), onDelete()))}>
