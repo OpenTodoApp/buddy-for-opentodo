@@ -56,7 +56,7 @@ Quick Add cannot choose a workspace: a task added without a project goes to the 
 
 ## Habits
 
-**Habits** (**g h**) lists your habits with where each one stands today. Press **c**, or its circle, to check one in; a habit counted by amount adds its step. **Enter** opens a habit to add another amount to today and to correct the last 14 days: done, skipped, or cleared, or the total of an amount. A repeating date that moved on does not come back when you clear a day. Habits are made, changed, and reviewed in OpenTodo.
+**Habits** (**g h**) shows three tiles (today, the last seven days, and your best streak) and your habits by part of the day, each with its last week. Press **c**, or its circle, to check one in; a habit counted by amount adds its step. **t** counts the tiny version, **s** skips today, and **n** makes a new habit. **Enter** opens the habit's page: streak, best streak, strength, a month, the days of the week, the past year, your notes, and the last 31 check-ins, which you can set to done, tiny, skipped, or cleared, with a note, or correct as an amount. **Edit** changes how it repeats (in words OpenTodo reads, such as “every weekday”), or counts it as times a week or month, or an amount a day; **Graduate** takes it out of your lists and keeps its history, **Stop tracking as a habit** keeps the task, and **Delete habit** moves it to the Trash. All the numbers are the ones OpenTodo counts. A repeating date that moved on does not come back when you clear a day.
 
 <img src="images/habits.png" alt="The Habits screen with today's progress of four habits" width="860">
 

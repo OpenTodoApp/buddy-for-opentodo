@@ -8,6 +8,7 @@ mod desktop;
 mod dock_icon;
 mod file_drop;
 mod habit_board;
+mod habit_page;
 mod habits;
 mod help;
 mod installed_app;
@@ -659,6 +660,12 @@ pub fn run() {
             task_view::task_people,
             habit_board::habit_board,
             habit_board::log_habit_day,
+            habit_page::habit_page,
+            habit_page::habit_rule,
+            habit_page::save_habit,
+            habit_page::graduate_habit,
+            habit_page::stop_habit,
+            habit_page::delete_habit,
             trash::trash_list,
             trash::trash_restore,
             trash::trash_purge,

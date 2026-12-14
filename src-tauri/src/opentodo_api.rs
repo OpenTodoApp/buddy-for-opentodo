@@ -1088,16 +1088,20 @@ pub async fn attachment_content(
     Ok(body)
 }
 
-/// The open habits with their numbers.
+/// The open habits with their numbers, or the graduated ones.
 pub async fn list_habits(
     server_origin: &str,
     token: &str,
     zone: Option<&str>,
+    graduated: bool,
 ) -> Result<Value, String> {
     let client = shared_client(server_origin)?;
     let mut request = client
         .get(endpoint(server_origin, "/habits")?)
         .bearer_auth(token);
+    if graduated {
+        request = request.query(&[("graduated", "true")]);
+    }
     if let Some(zone) = zone {
         request = request.query(&[("timezone", zone)]);
     }
@@ -1127,6 +1131,31 @@ pub async fn get_habit(
     }
     let (habit, _) = send_json(request, token).await?;
     Ok(habit)
+}
+
+/// Makes a task from the given fields, as `POST /tasks` takes them, and returns its id.
+pub async fn create_task_from_fields(
+    server_origin: &str,
+    token: &str,
+    fields: &Value,
+    idempotency_key: &str,
+) -> Result<String, String> {
+    validate_idempotency_key(idempotency_key)?;
+    let (created, _) = send_json(
+        shared_client(server_origin)?
+            .post(endpoint(server_origin, "/tasks")?)
+            .bearer_auth(token)
+            .header("Idempotency-Key", idempotency_key)
+            .json(fields),
+        token,
+    )
+    .await?;
+    created
+        .get("id")
+        .and_then(Value::as_str)
+        .filter(|id| valid_path_id(id))
+        .map(str::to_owned)
+        .ok_or_else(|| "OpenTodo created the habit but returned an invalid task ID.".into())
 }
 
 /// Logs a day of a habit; the server answers with the habit and its days.
