@@ -1253,6 +1253,8 @@ pub async fn list_projects(server_origin: &str, token: &str) -> Result<Value, St
         .bearer_auth(token);
     let (projects, _) = send_json_with_limit(request, token, MAX_SUGGESTION_RESPONSE_BYTES).await?;
     Ok(projects)
+}
+
 /// The start of the full export, ready to be read in pieces. A refusal is described.
 pub async fn export_response(server_origin: &str, token: &str) -> Result<Response, String> {
     let response = shared_client(server_origin)?
