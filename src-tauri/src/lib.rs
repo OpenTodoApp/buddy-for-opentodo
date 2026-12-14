@@ -477,6 +477,7 @@ pub(crate) fn percent_decode(value: &str) -> Result<String, String> {
 fn opened_again(app: &tauri::AppHandle, args: &[String]) {
     let app = app.clone();
     let mode = desktop::mode_from_args(args);
+    desktop::diag(&format!("opened again, mode {mode:?}"));
     // Off the plugin's handler: creating a window there can deadlock on Windows.
     tauri::async_runtime::spawn(async move {
         let connected = app
@@ -536,6 +537,9 @@ pub fn run() {
     builder
         .on_window_event(|window, event| {
             planner_window::handle_window_event(window, event);
+            if let tauri::WindowEvent::Focused(focused) = event {
+                desktop::diag(&format!("window {} focused={focused}", window.label()));
+            }
             if matches!(event, tauri::WindowEvent::Focused(false)) && window.label() == "capture" {
                 tauri::async_runtime::spawn(file_drop::dismiss_after_focus_loss(
                     window.app_handle().clone(),

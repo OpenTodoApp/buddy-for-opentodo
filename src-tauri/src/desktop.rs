@@ -442,6 +442,7 @@ pub fn dismiss_capture_window(
     window: WebviewWindow,
     state: State<'_, DesktopState>,
 ) -> Result<(), String> {
+    diag("dismiss (from the page)");
     if window.label() != CAPTURE_WINDOW {
         return Err("Only Quick Add can dismiss its window.".into());
     }
@@ -463,6 +464,7 @@ pub fn dismiss_capture_window_from_native(
     if window.label() != CAPTURE_WINDOW {
         return Err("Only Quick Add can be dismissed this way.".into());
     }
+    diag("dismiss (focus lost)");
     app.state::<DesktopState>()
         .capture_requested
         .store(false, Ordering::Release);
@@ -709,6 +711,17 @@ impl Page {
     }
 }
 
+/// Temporary diagnostics for issue #80: one line on stderr per step, with the
+/// time since the first one, and never any account or task content.
+pub(crate) fn diag(message: &str) {
+    static START: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+    let start = START.get_or_init(std::time::Instant::now);
+    eprintln!(
+        "buddy-diag {:>8} ms  {message}",
+        start.elapsed().as_millis()
+    );
+}
+
 fn current_page(state: &DesktopState) -> Page {
     state.page.lock().map_or(Page::Capture, |page| *page)
 }
@@ -741,6 +754,7 @@ pub async fn return_to_planner_window(
 
 /// Opens the floating window on one of its pages.
 pub(crate) fn show_page(app: &AppHandle, page: Page) {
+    diag(&format!("show_page {page:?}"));
     app.state::<DesktopState>()
         .settings_from_planner
         .store(false, Ordering::Release);
@@ -872,12 +886,14 @@ fn fit_requested(window: &WebviewWindow) {
         .lock()
         .ok()
         .and_then(|page| *page);
+    diag(&format!("fit_requested {requested:?}"));
     fit_page(window, requested.unwrap_or(Page::Capture));
 }
 
 #[tauri::command]
 pub fn set_capture_page(window: WebviewWindow, page: Page) -> Result<Shift, String> {
     require_capture_window(&window)?;
+    diag(&format!("set_capture_page {page:?}"));
     Ok(fit_page(&window, page))
 }
 
@@ -908,11 +924,13 @@ pub fn take_requested_page(
     state: State<'_, DesktopState>,
 ) -> Result<Option<Page>, String> {
     require_capture_window(&window)?;
-    Ok(state
+    let taken = state
         .requested_page
         .lock()
         .map_err(|_| "Could not read the requested page")?
-        .take())
+        .take();
+    diag(&format!("take_requested_page -> {taken:?}"));
+    Ok(taken)
 }
 
 const MODE_NONE: u8 = 0;
@@ -933,6 +951,7 @@ pub(crate) fn mode_from_args<S: AsRef<str>>(args: &[S]) -> Option<u8> {
 
 /// Opens Quick Add for what the shortcut that was pressed stands for.
 pub(crate) fn show_capture_for(app: &AppHandle, mode: u8) {
+    diag(&format!("show_capture_for mode {mode}"));
     app.state::<DesktopState>()
         .requested_mode
         .store(mode, Ordering::Release);
@@ -957,6 +976,11 @@ fn activation_script(app: &AppHandle) -> String {
 
 pub fn show_capture_window(app: &AppHandle) {
     let state = app.state::<DesktopState>();
+    diag(&format!(
+        "show_capture_window ready={} page={:?}",
+        state.capture_ready.load(Ordering::Acquire),
+        current_page(&state)
+    ));
     state.capture_requested.store(true, Ordering::Release);
     if let Some(window) = app.get_webview_window(CAPTURE_WINDOW) {
         if state.capture_ready.load(Ordering::Acquire) {
