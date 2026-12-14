@@ -327,6 +327,8 @@ window.__TAURI_INTERNALS__ = {
         { id: "f-paid", name: "Paid", kind: "checkbox", options: [], value: true },
       ];
       case "set_task_field": return args.value ?? null;
+      case "export_data": return { fileName: "opentodo-export-2026-12-14.json", folder: "/Users/you/Downloads" };
+      case "reveal_export": return null;
       case "task_people": return [{ id: "me", name: "Gil", you: true }, { id: "amy", name: "Amy Lee", you: false }, { id: "raj", name: "Raj Patel", you: false }];
       case "note_to_task": case "undo_note_to_task": case "file_note": case "rename_note": case "trash_note": case "restore_note": return null;
       case "shelve_note": window.__shelved = { ...(window.__shelved ?? {}), [args.noteId]: args.shelved }; return null;
