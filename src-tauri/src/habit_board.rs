@@ -15,22 +15,25 @@ const MAX_HABITS: usize = 40;
 const AT_ONCE: usize = 6;
 const DAYS_SHOWN: u64 = 14;
 const MAX_AMOUNT: f64 = 1_000_000.0;
+pub(crate) const MAX_NOTE_CHARS: usize = 500;
 
 /// The account and habits last listed: only those can be written.
 static LISTED: Mutex<Option<(String, Vec<String>)>> = Mutex::new(None);
 
 #[derive(Debug, Serialize)]
 pub struct Day {
-    date: String,
-    state: String,
-    amount: Option<f64>,
+    pub(crate) date: String,
+    pub(crate) state: String,
+    pub(crate) amount: Option<f64>,
+    /// What the user wrote about the day.
+    pub(crate) note: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Habit {
-    id: String,
-    title: String,
+    pub(crate) id: String,
+    pub(crate) title: String,
     unit: String,
     project_id: Option<String>,
     /// The day's goal, for a habit counted by amount.
@@ -44,13 +47,31 @@ pub struct Habit {
     target: Option<u64>,
     period: Option<String>,
     kept: u64,
-    days: Vec<Day>,
+    /// The scheduled days the server counts `kept` over.
+    kept_of: u64,
+    /// 0 to 100.
+    strength: u64,
+    streak: u64,
+    best_streak: u64,
+    at_risk: bool,
+    back_on_track: bool,
+    /// `morning`, `afternoon`, `evening`, or none.
+    day_part: String,
+    /// How it repeats, as OpenTodo words it.
+    rule: Option<String>,
+    tiny: Option<String>,
+    anchor: Option<String>,
+    /// When it graduated, in milliseconds.
+    graduated_at: Option<i64>,
+    pub(crate) days: Vec<Day>,
 }
 
 #[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Board {
     today: String,
     habits: Vec<Habit>,
+    graduated: Vec<Habit>,
     /// Habits beyond the number shown here.
     more: usize,
 }
@@ -61,7 +82,24 @@ pub fn forget() {
     }
 }
 
-fn habit(raw: &Value) -> Option<Habit> {
+/// Whether `habit_id` is among the habits last listed for this account.
+pub(crate) fn require_listed(account_key: &str, habit_id: &str) -> Result<(), String> {
+    LISTED
+        .lock()
+        .map_err(|_| "Could not read the habits.")?
+        .as_ref()
+        .is_some_and(|(owner, ids)| owner == account_key && ids.iter().any(|id| id == habit_id))
+        .then_some(())
+        .ok_or_else(|| "This habit is no longer listed. Refresh the Planner.".to_owned())
+}
+
+/// Remembers the habits just shown, so that only they can be written.
+pub(crate) fn remember(account_key: String, ids: Vec<String>) -> Result<(), String> {
+    *LISTED.lock().map_err(|_| "Could not read the habits.")? = Some((account_key, ids));
+    Ok(())
+}
+
+pub(crate) fn habit(raw: &Value) -> Option<Habit> {
     let text = |value: Option<&Value>| value.and_then(Value::as_str).map(str::to_owned);
     let written = |key: &str| text(raw.get("untrusted_text").and_then(|words| words.get(key)));
     let positive = |key: &str| raw.get(key).and_then(Value::as_f64).filter(|n| *n > 0.0);
@@ -79,23 +117,45 @@ fn habit(raw: &Value) -> Option<Habit> {
         target: raw.get("target").and_then(Value::as_u64).filter(|n| *n > 0),
         period: text(raw.get("period")),
         kept: raw.get("kept").and_then(Value::as_u64).unwrap_or(0),
+        kept_of: raw.get("kept_of").and_then(Value::as_u64).unwrap_or(0),
+        strength: raw
+            .get("strength")
+            .and_then(Value::as_f64)
+            .map_or(0, |strength| strength.clamp(0.0, 100.0).round() as u64),
+        streak: raw.get("streak").and_then(Value::as_u64).unwrap_or(0),
+        best_streak: raw.get("best_streak").and_then(Value::as_u64).unwrap_or(0),
+        at_risk: raw.get("at_risk") == Some(&Value::Bool(true)),
+        back_on_track: raw.get("back_on_track") == Some(&Value::Bool(true)),
+        day_part: text(raw.get("day_part"))
+            .filter(|part| matches!(part.as_str(), "morning" | "afternoon" | "evening"))
+            .unwrap_or_default(),
+        rule: text(raw.get("rule")).filter(|rule| !rule.is_empty()),
+        tiny: written("tiny").filter(|words| !words.is_empty()),
+        anchor: written("anchor").filter(|words| !words.is_empty()),
+        graduated_at: raw.get("graduated_at").and_then(Value::as_i64),
         days: Vec::new(),
     })
 }
 
 /// The scheduled days of one habit, as the server lists them: newest first.
-fn days(response: &Value) -> Vec<Day> {
+pub(crate) fn days(response: &Value, most: usize) -> Vec<Day> {
     response
         .get("days")
         .and_then(Value::as_array)
         .into_iter()
         .flatten()
-        .take(DAYS_SHOWN as usize)
+        .take(most)
         .filter_map(|day| {
             Some(Day {
                 date: day.get("date")?.as_str()?.to_owned(),
                 state: day.get("state")?.as_str()?.to_owned(),
                 amount: day.get("amount").and_then(Value::as_f64),
+                note: day
+                    .get("untrusted_text")
+                    .and_then(|words| words.get("note"))
+                    .and_then(Value::as_str)
+                    .filter(|note| !note.is_empty())
+                    .map(|note| note.chars().take(MAX_NOTE_CHARS).collect()),
             })
         })
         .collect()
@@ -112,6 +172,8 @@ fn date(value: &str) -> Result<NaiveDate, String> {
 #[serde(tag = "kind", content = "value", rename_all = "lowercase")]
 pub enum Entry {
     Done,
+    /// The two-minute version, which still counts.
+    Tiny,
     Skipped,
     Clear,
     /// Adds to the day's amount.
@@ -120,7 +182,7 @@ pub enum Entry {
     Set(f64),
 }
 
-fn body(day: &str, entry: &Entry) -> Result<Value, String> {
+fn body(day: &str, entry: &Entry, note: Option<&str>) -> Result<Value, String> {
     date(day)?;
     let amount = |value: f64, least: f64| {
         (value.is_finite() && value >= least && value <= MAX_AMOUNT)
@@ -129,12 +191,19 @@ fn body(day: &str, entry: &Entry) -> Result<Value, String> {
     };
     let mut body = match *entry {
         Entry::Done => json!({ "state": "done" }),
+        Entry::Tiny => json!({ "state": "tiny" }),
         Entry::Skipped => json!({ "state": "skipped" }),
         Entry::Clear => json!({ "state": "clear" }),
         Entry::Add(value) => json!({ "amount": amount(value, 0.001)? }),
         Entry::Set(value) => json!({ "set_amount": amount(value, 0.0)? }),
     };
     body["date"] = day.into();
+    if let Some(note) = note.map(str::trim).filter(|note| !note.is_empty()) {
+        if note.chars().count() > MAX_NOTE_CHARS || matches!(entry, Entry::Add(_) | Entry::Set(_)) {
+            return Err("A note can have at most 500 characters, and goes with a check-in.".into());
+        }
+        body["note"] = note.into();
+    }
     Ok(body)
 }
 
@@ -145,7 +214,19 @@ pub async fn habit_board(app: AppHandle, window: WebviewWindow) -> Result<Board,
     let token = account::token_for_api(&account.server_origin, &account.user_id)?;
     // Without a zone the server may count another day as today.
     let zone = iana_time_zone::get_timezone().ok();
-    let list = opentodo_api::list_habits(&account.server_origin, &token, zone.as_deref()).await?;
+    let list =
+        opentodo_api::list_habits(&account.server_origin, &token, zone.as_deref(), false).await?;
+    let ended =
+        opentodo_api::list_habits(&account.server_origin, &token, zone.as_deref(), true).await;
+    // The graduated ones are a courtesy: a server that refuses the filter shows none.
+    let graduated: Vec<Habit> = ended
+        .ok()
+        .and_then(|ended| ended.get("habits").and_then(Value::as_array).cloned())
+        .into_iter()
+        .flatten()
+        .filter_map(|raw| habit(&raw))
+        .take(MAX_HABITS)
+        .collect();
     let today = list
         .get("today")
         .and_then(Value::as_str)
@@ -179,16 +260,21 @@ pub async fn habit_board(app: AppHandle, window: WebviewWindow) -> Result<Board,
             .collect();
         for (habit, read) in chunk.iter_mut().zip(reads) {
             let response = read.await.map_err(|_| "Could not read the habits.")??;
-            habit.days = days(&response);
+            habit.days = days(&response, DAYS_SHOWN as usize);
         }
     }
-    *LISTED.lock().map_err(|_| "Could not read the habits.")? = Some((
+    remember(
         account.key(),
-        habits.iter().map(|habit| habit.id.clone()).collect(),
-    ));
+        habits
+            .iter()
+            .chain(&graduated)
+            .map(|habit| habit.id.clone())
+            .collect(),
+    )?;
     Ok(Board {
         today,
         habits,
+        graduated,
         more,
     })
 }
@@ -200,9 +286,10 @@ pub async fn log_habit_day(
     habit_id: String,
     day: String,
     entry: Entry,
+    note: Option<String>,
 ) -> Result<(), String> {
     desktop::require_task_window(&window)?;
-    let mut body = body(&day, &entry)?;
+    let mut body = body(&day, &entry, note.as_deref())?;
     let account = app.state::<AppState>().require_active_account()?;
     let listed = LISTED
         .lock()
@@ -243,9 +330,12 @@ mod tests {
             (None, None, Some(3), 2)
         );
         assert!(habit(&json!({ "id": "../x", "untrusted_text": { "title": "x" } })).is_none());
-        let found = days(&json!({ "days": [
-            { "date": "2026-12-07", "state": "partial", "amount": 3 }, { "date": "2026-12-06" }
-        ] }));
+        let found = days(
+            &json!({ "days": [
+                { "date": "2026-12-07", "state": "partial", "amount": 3 }, { "date": "2026-12-06" }
+            ] }),
+            14,
+        );
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].amount, Some(3.0));
     }
@@ -254,20 +344,20 @@ mod tests {
     fn writes_one_documented_field_for_a_day() {
         let day = "2026-12-07";
         assert_eq!(
-            body(day, &Entry::Done).unwrap(),
+            body(day, &Entry::Done, None).unwrap(),
             json!({ "state": "done", "date": day })
         );
         let entry: Entry = serde_json::from_value(json!({ "kind": "add", "value": 2 })).unwrap();
         assert_eq!(
-            body(day, &entry).unwrap(),
+            body(day, &entry, None).unwrap(),
             json!({ "amount": 2.0, "date": day })
         );
         assert_eq!(
-            body(day, &Entry::Set(0.0)).unwrap(),
+            body(day, &Entry::Set(0.0), None).unwrap(),
             json!({ "set_amount": 0.0, "date": day })
         );
-        assert!(body(day, &Entry::Add(0.0)).is_err());
-        assert!(body(day, &Entry::Set(f64::NAN)).is_err());
-        assert!(body("tomorrow", &Entry::Done).is_err());
+        assert!(body(day, &Entry::Add(0.0), None).is_err());
+        assert!(body(day, &Entry::Set(f64::NAN), None).is_err());
+        assert!(body("tomorrow", &Entry::Done, None).is_err());
     }
 }
