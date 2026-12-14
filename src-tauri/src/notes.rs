@@ -68,6 +68,8 @@ pub struct Row {
     created_at: i64,
     /// The day of a daily note, `YYYY-MM-DD`.
     day: Option<String>,
+    /// Cleared away in OpenTodo: out of the lists, still found by search.
+    shelved: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -202,6 +204,7 @@ fn list(response: &Value) -> Result<List, String> {
                 labels: labels(note),
                 created_at: created(note),
                 day: string(note, "day").filter(|day| desktop::is_day(day)),
+                shelved: note.get("shelved_at").is_some_and(|at| !at.is_null()),
             })
         })
         .collect();
@@ -301,6 +304,29 @@ pub async fn trash_note(
     opentodo_api::delete_note(&account.server_origin, &token, &note_id).await?;
     *TRASHED.lock().map_err(|_| "Could not read the notes.")? = Some((account.key(), note_id));
     Ok(())
+}
+
+/// Clears a note away from the lists, or brings it back. Nothing is deleted.
+#[tauri::command]
+pub async fn shelve_note(
+    app: AppHandle,
+    window: WebviewWindow,
+    note_id: String,
+    shelved: bool,
+) -> Result<(), String> {
+    desktop::require_task_window(&window)?;
+    crate::lookup::release();
+    let account = app.state::<AppState>().require_active_account()?;
+    require_listed(&account.key(), &note_id)?;
+    let token = account::token_for_api(&account.server_origin, &account.user_id)?;
+    let change = json!({ "shelved_at": shelved.then(now_millis) });
+    opentodo_api::patch_note(&account.server_origin, &token, &note_id, &change).await
+}
+
+fn now_millis() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |time| time.as_millis() as i64)
 }
 
 /// Makes a task with the note's title, text, project, and labels; the server
@@ -739,6 +765,22 @@ mod tests {
         assert!(note(json!({ "appends": [{ "id": "1", "text": "b" }] })).is_some());
         assert!(note(json!({ "description": "a".repeat(20_001) })).is_some());
         assert!(note(json!({ "body_version": "" })).is_some());
+    }
+
+    #[test]
+    fn marks_the_notes_shelved_in_opentodo() {
+        let found = list(&json!({ "notes": [
+            { "id": "a", "title": "On the page", "created_at": 3, "shelved_at": null },
+            { "id": "b", "title": "Cleared away", "created_at": 2, "shelved_at": 1_700_000_000_000_i64 },
+            { "id": "c", "title": "Never shelved", "created_at": 1 },
+        ] }))
+        .unwrap();
+        let shelved: Vec<(&str, bool)> = found
+            .notes
+            .iter()
+            .map(|note| (note.id.as_str(), note.shelved))
+            .collect();
+        assert_eq!(shelved, [("a", false), ("b", true), ("c", false)]);
     }
 
     #[test]

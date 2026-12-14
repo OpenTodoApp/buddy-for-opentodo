@@ -10,6 +10,8 @@ export type NoteRow = {
   createdAt: number;
   /** Set for a daily note. */
   day: string | null;
+  /** Cleared away in OpenTodo: out of the lists, still found by search. */
+  shelved: boolean;
 };
 
 /** The first words of a note, without its Markdown. */
@@ -53,12 +55,14 @@ export function notesShown(notes: readonly NoteRow[], projects: ReadonlySet<stri
   return notes.filter((note) => (note.projectId ? projects.has(note.projectId) : note.workspaceId ? note.workspaceId === workspace : inDefault));
 }
 
-/** `all`, `p:` and a project, or `l:` and a label. */
+/** `all`, `p:` and a project, `l:` and a label, or `shelved`. Shelved notes are in no list but their own. */
 export function filterNotes(notes: readonly NoteRow[], filter: string): NoteRow[] {
+  if (filter === "shelved") return notes.filter((note) => note.shelved);
+  const live = notes.filter((note) => !note.shelved);
   const id = filter.slice(2);
-  if (filter.startsWith("p:")) return notes.filter((note) => note.projectId === id);
-  if (filter.startsWith("l:")) return notes.filter((note) => note.labels.includes(id));
-  return [...notes];
+  if (filter.startsWith("p:")) return live.filter((note) => note.projectId === id);
+  if (filter.startsWith("l:")) return live.filter((note) => note.labels.includes(id));
+  return live;
 }
 
 /** The choices of the filter: the projects and labels that have notes, and the one chosen. */
@@ -68,6 +72,7 @@ export function noteFilters(notes: readonly NoteRow[], projects: readonly { id: 
     ["all", "All notes"],
     ...projects.filter((project) => used(`p:${project.id}`)).map((project): [string, string] => [`p:${project.id}`, `# ${project.name}`]),
     ...labels.filter((label) => used(`l:${label.id}`)).map((label): [string, string] => [`l:${label.id}`, `@ ${label.name}`]),
+    ...(used("shelved") ? [["shelved", "Shelved"] as [string, string]] : []),
   ];
 }
 

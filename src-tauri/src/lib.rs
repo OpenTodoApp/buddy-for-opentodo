@@ -684,6 +684,7 @@ pub fn run() {
             notes::undo_note_to_task,
             notes::rename_note,
             notes::trash_note,
+            notes::shelve_note,
             notes::restore_note,
             notes::remove_note_drawing,
             notes::remove_note_file,

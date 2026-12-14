@@ -142,12 +142,14 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
   drafting.current = fresh?.key ?? null;
   const creating = useRef<string | null>(null);
   /** The note just moved to the Trash, until it is brought back or another action. */
-  const [trashed, setTrashed] = useState<{ id: string; title: string ; taskId?: string } | null>(null);
+  const [trashed, setTrashed] = useState<{ id: string; title: string; taskId?: string; shelved?: boolean } | null>(null);
   const inWorkspace = list ? notesShown(list.notes, projects, workspace, inDefault) : [];
   const notes = filterNotes(inWorkspace, filter);
   const current = emptyDay || view === "journal" ? null : notes.find((item) => item.id === selected) ?? notes[0] ?? null;
   // The web's daily note carries its day; the note the daily shortcut fills is named after it.
-  const daily = new Map((view === "journal" ? inWorkspace : notes).flatMap((item) => { const found = dayOf(item); return found ? [[found, item.id] as const] : []; }));
+  // Shelved notes are out of the Journal too, as they are out of every list.
+  const unshelved = inWorkspace.filter((item) => !item.shelved);
+  const daily = new Map((view === "journal" ? unshelved : notes).flatMap((item) => { const found = dayOf(item); return found ? [[found, item.id] as const] : []; }));
   const shownText = note && note.id === current?.id ? draftOf(note.id)?.body ?? note.text : "";
   const pictures = usePictures(shownText);
 
@@ -304,6 +306,33 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
     if (next) select(next.id);
     else setSelected(null);
   };
+
+  /** Clears a note away, or brings it back. The row stays; only the filters tell. */
+  const shelve = async (row: NoteRow, shelved: boolean, undoing = false) => {
+    try {
+      await invoke("shelve_note", { noteId: row.id, shelved });
+      const at = notes.findIndex((item) => item.id === row.id);
+      const next = notes[at + 1] ?? notes[at - 1];
+      setList((all) => all && { ...all, notes: all.notes.map((item) => (item.id === row.id ? { ...item, shelved } : item)) });
+      if (undoing) {
+        setTrashed(null);
+        setFilter("all");
+        select(row.id);
+        return;
+      }
+      if (shelved) setTrashed({ id: row.id, title: row.title, shelved: true });
+      else {
+        onMessage("Brought back to the Notes list.");
+        // The Shelved filter has nothing left to show.
+        if (filter === "shelved" && !notes.some((item) => item.shelved && item.id !== row.id)) setFilter("all");
+      }
+      if (next) select(next.id);
+      else setSelected(null);
+    } catch (reason) {
+      onMessage(String(reason), true);
+    }
+  };
+
 
   const trash = async (row: NoteRow) => {
     await saveDraft(row.id, save, readAgain);
@@ -625,7 +654,7 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
           <div className="notes-panes" data-view="journal" data-calendar={calendar || undefined}>
             <Journal
               ref={journal}
-              rows={inWorkspace}
+              rows={unshelved}
               today={localDay()}
               day={journalDay}
               onDay={setJournalDay}
@@ -653,9 +682,9 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
             />
             {trashed && (
               <p className="note-trashed" role="status">
-                <span title={trashed.title || "Untitled"}>{trashed.taskId ? "Turned into a task." : "Moved to the Trash."}</span>
+                <span title={trashed.title || "Untitled"}>{trashed.shelved ? "Shelved." : trashed.taskId ? "Turned into a task." : "Moved to the Trash."}</span>
                 {trashed.taskId && <button type="button" onClick={() => onOpenTask(trashed.taskId!)}>Open</button>}
-                <button type="button" onClick={() => void restore(trashed.id, trashed.taskId)}>Undo</button>
+                <button type="button" onClick={() => void (trashed.shelved ? shelve({ id: trashed.id, title: trashed.title } as NoteRow, false, true) : restore(trashed.id, trashed.taskId))}>Undo</button>
               </p>
             )}
             <nav className="notes-list" aria-label="Notes">
@@ -709,7 +738,7 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
                   <div className="notes-meta">
                     {current && <NoteFiling note={current} suggestions={suggestions} onChange={(projectId, labels) => fileAs(current.id, projectId, labels)} />}
                     <button type="button" onClick={openInWeb}>Open in OpenTodo ({MOD_KEY}O)</button>
-                    {current && <NoteMenu attachments={attached.length} onToTask={() => void toTask(current)} onDelete={() => void trash(current)} />}
+                    {current && <NoteMenu attachments={attached.length} shelved={current.shelved} onShelve={() => void shelve(current, !current.shelved)} onToTask={() => void toTask(current)} onDelete={() => void trash(current)} />}
                   </div>
                   {shown.locked && <p className="search-hint">{shown.locked}</p>}
                   {mode !== "preview" && writable && <FormattingBar onChoose={(id) => editor.current?.format(id)} />}

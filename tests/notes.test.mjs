@@ -58,3 +58,17 @@ test("filters by project or label and offers only what has notes", () => {
   assert.deepEqual(noteFilters(notes, named, [], "all").map(([id]) => id), ["all", "p:p"]);
   assert.deepEqual(noteFilters(notes, named, [], "p:q").map(([id]) => id), ["all", "p:p", "p:q"]);
 });
+
+test("keeps shelved notes out of every list but their own", () => {
+  const notes = [
+    { id: "1", projectId: "p", labels: ["l"], shelved: false },
+    { id: "2", projectId: "p", labels: ["l"], shelved: true },
+  ];
+  assert.deepEqual(filterNotes(notes, "all").map((note) => note.id), ["1"]);
+  assert.deepEqual(filterNotes(notes, "p:p").map((note) => note.id), ["1"]);
+  assert.deepEqual(filterNotes(notes, "l:l").map((note) => note.id), ["1"]);
+  assert.deepEqual(filterNotes(notes, "shelved").map((note) => note.id), ["2"]);
+  const named = [{ id: "p", name: "Work" }];
+  assert.deepEqual(noteFilters(notes, named, [], "all").map(([id]) => id), ["all", "p:p", "shelved"]);
+  assert.deepEqual(noteFilters([notes[0]], named, [], "all").map(([id]) => id), ["all", "p:p"]);
+});
