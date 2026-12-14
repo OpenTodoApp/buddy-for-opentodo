@@ -248,6 +248,18 @@ pub fn row(task: &Value, suggestions: &opentodo_api::CaptureSuggestions) -> Opti
     })
 }
 
+/// Whether OpenTodo lists the task in its Inbox: it has no project and no
+/// schedule. A do-on date, a start date (or Someday), or a time sector places a
+/// task outside the Inbox; a deadline, a reminder, or a label alone does not.
+fn in_inbox(task: &Value) -> bool {
+    let present = |key: &str| task.get(key).is_some_and(|value| !value.is_null());
+    let text = |key: &str| task.get(key).and_then(Value::as_str).unwrap_or_default();
+    task.get("project_id").is_none_or(Value::is_null)
+        && !present("due")
+        && text("start").is_empty()
+        && text("sector").is_empty()
+}
+
 fn by_day(a: &Row, b: &Row) -> std::cmp::Ordering {
     // Within a day, timed tasks come first.
     (&a.date, a.time.is_none(), &a.time, a.priority, &a.title).cmp(&(
@@ -288,7 +300,7 @@ fn plan(
             }
             continue;
         }
-        if task.get("project_id").is_none_or(Value::is_null) && !row.subtask {
+        if in_inbox(task) && !row.subtask {
             sections.inbox.push(row.clone());
         }
         match &row.date {
@@ -581,6 +593,24 @@ mod tests {
     }
 
     #[test]
+    fn a_task_is_in_the_inbox_until_it_has_a_project_or_a_schedule() {
+        use super::in_inbox;
+        assert!(in_inbox(&json!({ "id": "a" })));
+        assert!(in_inbox(
+            &json!({ "id": "a", "project_id": null, "due": null, "start": "", "sector": "" })
+        ));
+        // A deadline alone does not place a task.
+        assert!(in_inbox(&json!({ "id": "a", "deadline": "2026-12-20" })));
+        assert!(!in_inbox(&json!({ "id": "a", "project_id": "p1" })));
+        assert!(!in_inbox(
+            &json!({ "id": "a", "due": { "date": "2026-12-15", "time": "17:00" } })
+        ));
+        assert!(!in_inbox(&json!({ "id": "a", "start": "2026-12-20" })));
+        assert!(!in_inbox(&json!({ "id": "a", "start": "someday" })));
+        assert!(!in_inbox(&json!({ "id": "a", "sector": "2026-W51" })));
+    }
+
+    #[test]
     fn sorts_tasks_into_the_planner_lists() {
         let today = NaiveDate::from_ymd_opt(2026, 12, 4).unwrap();
         let suggestions = CaptureSuggestions {
@@ -614,7 +644,8 @@ mod tests {
         assert_eq!(ids(&sections.due_today), ["now"]);
         assert_eq!(ids(&sections.upcoming), ["soon"]);
         assert_eq!(ids(&sections.done), ["done"]);
-        assert_eq!(ids(&sections.inbox), ["now", "first", "someday"]);
+        // "now" has a do-on date, so it is planned and not in the Inbox.
+        assert_eq!(ids(&sections.inbox), ["first", "someday"]);
         assert_eq!(sections.planned_minutes, 45);
     }
 }

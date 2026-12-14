@@ -7,15 +7,25 @@ This changelog records user-visible changes. Releases follow [Semantic Versionin
 ### Added
 
 - **A portable Buddy for Windows.** Download `…_x64-portable.zip`, unzip it anywhere, such as a USB drive, and open the program: no installer and no administrator rights. Its settings are kept in a `data` folder beside the program, and **Install and restart** replaces the program in place. Your token stays in each computer's credential store, so enter it again on every computer. ([#234](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/234))
+- **A Journal for your days.** Beside **List** in Notes, **Journal** shows your daily notes one after another, newest first, with today at the top and the calendar beside it. Move by day with the arrow keys, between notes with **j** and **k**, and press **Enter** to write in a day, which creates its note when it has none. The lines added by the daily note shortcut now show in the calendar too. ([#240](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/240))
 - **Show in the Dock on macOS.** Choose Menu bar only to hide Buddy's Dock icon, which also takes it out of the app switcher. The menu bar icon and the shortcuts still open Buddy, and the choice is kept on this computer.
 
 ### Fixed
 
-- **On Linux, Quick Add's window now shrinks to its card** on openbox, AwesomeWM, and sway, where 0.10.2 left it at its full height. ([#226](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/226), [#80](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/80))
+- **The Inbox lists what OpenTodo lists.** A task with no project but a do-on date, a start date or Someday, or a time sector is planned, so it is no longer in Buddy's Inbox or its count, as in OpenTodo. A repeating task or habit set for a day no longer shows there as something to sort.
 
 ### Changed
 
+- The website is now at `buddy.open-todo.app`, and the README and the site's own address point there. The old address keeps redirecting.
 - Buddy now lives in the OpenTodoApp organization, at `OpenTodoApp/buddy-for-opentodo`. The website is at `opentodoapp.github.io/buddy-for-opentodo`, and the links in the README, the guide, the issue forms, and the release notes point there. The README and the site describe Buddy as a community app for OpenTodo, hosted in that organization and maintained by @giba0.
+
+## [0.10.3] - 2026-12-13
+
+A fix for Linux desktops.
+
+### Fixed
+
+- **On Linux, Quick Add's window now shrinks to its card** on openbox, AwesomeWM, and sway, where 0.10.2 left it at its full height. ([#226](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/226), [#80](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/80))
 
 ## [0.10.2] - 2026-12-12
 

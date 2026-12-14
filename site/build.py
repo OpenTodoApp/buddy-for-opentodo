@@ -13,7 +13,7 @@ from pathlib import Path
 
 root = Path(__file__).resolve().parent.parent
 out = root / "_site"
-SITE = "https://opentodoapp.github.io/buddy-for-opentodo/"
+SITE = "https://buddy.open-todo.app/"
 REPO = "https://github.com/OpenTodoApp/buddy-for-opentodo"
 
 # Guide pages in reading order: (source file, short label for the menu)
