@@ -63,6 +63,8 @@ pub struct Habit {
     anchor: Option<String>,
     /// When it graduated, in milliseconds.
     graduated_at: Option<i64>,
+    /// Its own colour, or none for the automatic one.
+    color: String,
     pub(crate) days: Vec<Day>,
 }
 
@@ -133,6 +135,7 @@ pub(crate) fn habit(raw: &Value) -> Option<Habit> {
         tiny: written("tiny").filter(|words| !words.is_empty()),
         anchor: written("anchor").filter(|words| !words.is_empty()),
         graduated_at: raw.get("graduated_at").and_then(Value::as_i64),
+        color: String::new(),
         days: Vec::new(),
     })
 }
@@ -207,6 +210,23 @@ fn body(day: &str, entry: &Entry, note: Option<&str>) -> Result<Value, String> {
     Ok(body)
 }
 
+/// The own colour of each habit that has one, by id.
+fn habit_colors(tasks: &Value) -> std::collections::HashMap<String, String> {
+    tasks
+        .get("tasks")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|task| {
+            let color = task.get("habit_color")?.as_str()?;
+            let valid = color.len() == 7
+                && color.starts_with('#')
+                && color[1..].bytes().all(|byte| byte.is_ascii_hexdigit());
+            Some((task.get("id")?.as_str()?.to_owned(), color.to_owned())).filter(|_| valid)
+        })
+        .collect()
+}
+
 #[tauri::command]
 pub async fn habit_board(app: AppHandle, window: WebviewWindow) -> Result<Board, String> {
     desktop::require_task_window(&window)?;
@@ -241,6 +261,14 @@ pub async fn habit_board(app: AppHandle, window: WebviewWindow) -> Result<Board,
         .collect();
     let more = all.len().saturating_sub(MAX_HABITS);
     let mut habits: Vec<Habit> = all.into_iter().take(MAX_HABITS).collect();
+    let mut graduated = graduated;
+    // The list carries no colour, so one read of the tasks gives each habit its own.
+    if let Ok(tasks) = opentodo_api::list_tasks(&account.server_origin, &token).await {
+        let colors = habit_colors(&tasks);
+        for habit in habits.iter_mut().chain(graduated.iter_mut()) {
+            habit.color = colors.get(&habit.id).cloned().unwrap_or_default();
+        }
+    }
     let from = date(&today)?
         .checked_sub_days(Days::new(DAYS_SHOWN - 1))
         .ok_or("That is not a date.")?
@@ -338,6 +366,18 @@ mod tests {
         );
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].amount, Some(3.0));
+    }
+
+    #[test]
+    fn keeps_only_palette_colours() {
+        let colors = habit_colors(&json!({ "tasks": [
+            { "id": "a", "habit_color": "#22c55e" },
+            { "id": "b", "habit_color": "" },
+            { "id": "c", "habit_color": "red" },
+            { "id": "d" },
+        ] }));
+        assert_eq!(colors.len(), 1);
+        assert_eq!(colors["a"], "#22c55e");
     }
 
     #[test]

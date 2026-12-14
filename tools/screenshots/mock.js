@@ -232,11 +232,11 @@ function demoNotes() {
 // Habits with invented data, on the pictures' own date.
 function habitBoard() {
   const iso = (back) => { const day = new Date(); day.setDate(day.getDate() - back); return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`; };
-  const habit = (id, title, extra) => ({ id, title, unit: "", projectId: null, amount: null, step: null, todayAmount: null, current: iso(0), pending: true, target: null, period: null, kept: 0,
+  const habit = (id, title, extra) => ({ id, title, unit: "", projectId: null, amount: null, step: null, todayAmount: null, current: iso(0), pending: true, target: null, period: null, kept: 5, keptOf: 6, strength: 82, streak: 4, bestStreak: 12, atRisk: false, backOnTrack: false, dayPart: "", rule: "every day", tiny: null, anchor: null, graduatedAt: null, color: "",
     days: [0, 1, 2, 3, 4].map((back) => ({ date: iso(back), state: back === 0 ? "pending" : back === 3 ? "missed" : "done", amount: null })), ...extra });
-  return { today: iso(0), more: 0, habits: [
-    habit("h1", "Drink water", { amount: 8, step: 1, todayAmount: 3, unit: "glasses" }),
-    habit("h2", "Read ten pages", {}),
+  return { today: iso(0), more: 0, graduated: [habit("h9", "Cold showers", { graduatedAt: 1, pending: false, bestStreak: 21 })], habits: [
+    habit("h1", "Drink water", { dayPart: "morning", amount: 8, step: 1, todayAmount: 3, unit: "glasses" }),
+    habit("h2", "Read ten pages", { dayPart: "evening", tiny: "One page", color: "#7e22ce" }),
     habit("h3", "Run", { target: 3, period: "week", kept: 2 }),
     habit("h4", "Stretch", { current: iso(-1), pending: true, days: [{ date: iso(0), state: "done", amount: null }] }),
   ] };
@@ -264,6 +264,10 @@ window.__TAURI_INTERNALS__ = {
       // Pictures keep a 24-hour clock whatever the capturing machine's locale.
       case "time_format": return "24h";
       case "habit_board": return habitBoard();
+    case "habit_page": { const board = habitBoard(); const habit = board.habits[1]; const days = Array.from({ length: 120 }, (_, back) => { const d = new Date(); d.setDate(d.getDate() - back); const date = d.toISOString().slice(0, 10); return { date, state: back === 0 ? "pending" : back % 7 === 3 ? "missed" : back % 11 === 0 ? "tiny" : "done", amount: null, note: back === 2 ? "Finished chapter 4." : null }; }); return { habit, days, settings: { title: habit.title, rule: "every day", dayPart: "evening", tiny: "One page", anchor: "After dinner", color: "#7e22ce", target: 0, period: "", amount: 0, step: 0, unit: "" } }; }
+    case "habit_rule": return "every day";
+    case "save_habit": return "h-new";
+    case "graduate_habit": case "stop_habit": case "delete_habit": return null;
       case "trash_list": return window.__trash ??= { items: [
         { kind: "task", id: "t1", title: "Book the venue", deletedAt: Date.now() - 3 * 3600_000 },
         { kind: "note", id: "n1", title: "Meeting notes", deletedAt: Date.now() - 26 * 3600_000 },

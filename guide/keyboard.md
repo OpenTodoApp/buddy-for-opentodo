@@ -61,7 +61,7 @@ All four can be changed in Settings.
 | `m` | Move to a project |
 | **⇧ M** | Move to a section, in a project or the Inbox |
 | **Alt ↑ ↓** | Move the task up or down its list; with **Shift**, to the top or bottom (**Option** on a Mac) |
-| **g h** | Habits: **c** checks in, **Enter** corrects days |
+| **g h** | Habits: **c** checks in, **t** tiny version, **s** skips, **n** new habit, **Enter** opens the habit |
 | **g e** | Notes: **j** **k** choose, **Enter** writes in the note, **Esc** goes back to the list, **e** **s** **p** pick Edit, Split, or Preview, **Space** scrolls, **⌘ O** opens in OpenTodo, **v** switches to the Journal (see [Notes](planner.md#the-journal)) |
 | **g x** | Trash: **j** **k** choose, **r** restores, **Delete** removes for good after a question |
 | `y` | Start or stop the timer |
