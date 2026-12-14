@@ -336,6 +336,10 @@ Under the properties, **Subtasks** lists the direct subtasks of the task with ho
 
 Completing a task also completes its open subtasks, as OpenTodo does by default (if your OpenTodo account is set to keep open subtasks, Buddy leaves them open too), and the message says how many. **⌘ Z** reopens the task and those subtasks. If you turned off OpenTodo's **Complete subtasks with parent**, Buddy cannot see that setting and still completes them; use **⌘ Z** to put them back.
 
+### Custom fields
+
+If you defined custom fields in OpenTodo for the task's project, they are listed under the properties, in the order OpenTodo gives them: **text**, **number**, **date**, **choice**, **link**, and **checkbox**. Type a value and press **Enter** or leave the box to save it; empty the box to clear it. A choice opens its list with **None** at the top, and a checkbox saves when you tick it. If OpenTodo refuses a value, for example a word in a number field, Buddy shows its message and keeps the old value. Buddy does not define, change, or delete fields: that stays in OpenTodo.
+
 ### Reminders
 
 **Reminders** lists the reminders of the task with when each fires. **Add a reminder** offers *At the due time*, *10 minutes before*, *30 minutes before*, *1 hour before*, and *1 day before* when the task has a date and time; the same kind of choices counted from the deadline when it has one; and **At a chosen time**, which does not depend on the task's date. Click a reminder to change when it fires, or **×** to remove it; **Undo** brings it back for a few seconds. A task has at most ten.

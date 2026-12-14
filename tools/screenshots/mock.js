@@ -319,6 +319,14 @@ window.__TAURI_INTERNALS__ = {
         return { from: 1, to: 2 };
       }
       case "restore_position": return true;
+      case "task_fields": return [
+        { id: "f-client", name: "Client", kind: "text", options: [], value: "Acme" },
+        { id: "f-cost", name: "Cost", kind: "number", options: [], value: 120 },
+        { id: "f-stage", name: "Stage", kind: "choice", options: ["Draft", "Review", "Done"], value: "Review" },
+        { id: "f-due", name: "Invoice date", kind: "date", options: [], value: null },
+        { id: "f-paid", name: "Paid", kind: "checkbox", options: [], value: true },
+      ];
+      case "set_task_field": return args.value ?? null;
       case "task_people": return [{ id: "me", name: "Gil", you: true }, { id: "amy", name: "Amy Lee", you: false }, { id: "raj", name: "Raj Patel", you: false }];
       case "note_to_task": case "undo_note_to_task": case "file_note": case "rename_note": case "trash_note": case "restore_note": return null;
       case "shelve_note": window.__shelved = { ...(window.__shelved ?? {}), [args.noteId]: args.shelved }; return null;

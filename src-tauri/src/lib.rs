@@ -29,6 +29,7 @@ mod search;
 mod server_status;
 mod subtasks;
 mod task_comments;
+mod task_fields;
 mod task_history;
 mod task_reminders;
 mod task_view;
@@ -659,6 +660,8 @@ pub fn run() {
             reposition::restore_item,
             task_view::restore_position,
             task_view::task_people,
+            task_fields::task_fields,
+            task_fields::set_task_field,
             habit_board::habit_board,
             habit_board::log_habit_day,
             habit_page::habit_page,
