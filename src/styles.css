@@ -1436,3 +1436,5 @@ button.reminder-text { cursor: pointer; }
 .token-list li[data-current] { border-color: var(--accent); }
 .token-list strong { display: block; font-size: 13px; }
 .token-list small { color: var(--muted); font-size: 12px; }
+.cal-split { display: grid; gap: 10px; }
+.cal-split label { display: grid; gap: 4px; color: var(--muted); font-size: 12px; font-weight: 600; }

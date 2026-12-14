@@ -84,6 +84,8 @@ type Props = {
   onComplete: (row: PlanRow) => void;
   onChange: (change: Change) => Promise<void>;
   onDate: (task: CalendarTask, action: DateAction) => void;
+  /** Changes a repeating task from one of its dates on; true when it was written. */
+  onSplit: (task: CalendarTask, change: { time: string | null; rule: string | null }) => Promise<boolean>;
   onAdd: (day: string) => void;
   onMessage: (text: string) => void;
 };
@@ -159,6 +161,7 @@ export function Calendar(props: Props) {
   const listed = ready ? visibleItems(itemsFor(read!, range.days, hidden), choices) : [];
   const items = byDays || quarter ? monthOrder(listed) : agenda ? agendaOrder(listed) : listed;
   const [detail, setDetail] = useState<string | null>(null);
+  const [splitting, setSplitting] = useState<{ time: string; rule: string } | null>(null);
   /** The view menu, opened at its start or at the calendars. */
   const [menu, setMenu] = useState<"view" | "calendars" | null>(null);
   const [expanded, setExpanded] = useState(false);
@@ -449,6 +452,7 @@ export function Calendar(props: Props) {
   };
 
   const shown = detail ? items.find((item) => item.key === detail) : undefined;
+  useEffect(() => setSplitting(null), [detail]);
 
   useImperativeHandle(props.ref, () => ({
     moving: () => move !== null,
@@ -1176,14 +1180,42 @@ export function Calendar(props: Props) {
           <div className="cal-card" role="dialog" aria-label={heading(shown)}>
             {facts(shown)}
             <div className="cal-card-actions">
+              {splitting && shown.kind === "repeat" ? (
+                <form
+                  className="cal-split"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    const time = splitting.time || null;
+                    const rule = splitting.rule.trim() || null;
+                    if (!time && !rule) return;
+                    void props.onSplit(shown.task, { time, rule }).then((done) => done && setDetail(null));
+                  }}
+                >
+                  <h3>Change from {shown.task.occurrence} on</h3>
+                  <p>The dates before stay as they are. The series that starts here cannot be moved back from Buddy.</p>
+                  <label>New time<input type="time" className="picker-input" value={splitting.time} onChange={(event) => setSplitting({ ...splitting, time: event.target.value })} /></label>
+                  <label>
+                    New repeat
+                    <input type="text" className="picker-input" placeholder="every 2 weeks" maxLength={100} value={splitting.rule} onChange={(event) => setSplitting({ ...splitting, rule: event.target.value })} />
+                  </label>
+                  <div className="cal-card-actions">
+                    <button type="button" onClick={() => setSplitting(null)}>Back</button>
+                    <button type="submit" className="cal-card-main" disabled={!splitting.time && !splitting.rule.trim() || props.busy.has(shown.task.id)}>Change from here on</button>
+                  </div>
+                </form>
+              ) : (
+              <>
               <button type="button" onClick={() => setDetail(null)}>Close <kbd>Esc</kbd></button>
               {shown.kind === "repeat" && (
                 <>
                   <button type="button" onClick={() => { setDetail(null); actOnDate(shown, "complete"); }}>Complete <kbd>c</kbd></button>
                   <button type="button" onClick={() => { setDetail(null); actOnDate(shown, "skip"); }}>Skip <kbd>⇧K</kbd></button>
+                  <button type="button" onClick={() => setSplitting({ time: "", rule: "" })}>Change from here on…</button>
                   <button type="button" onClick={() => props.onOpenInWeb(shown.task.id)}>Open in OpenTodo</button>
                   <button type="button" className="cal-card-main" onClick={() => { setDetail(null); props.onOpen(shown.task.id); }}>Open the series <kbd>Enter</kbd></button>
                 </>
+              )}
+              </>
               )}
             </div>
           </div>

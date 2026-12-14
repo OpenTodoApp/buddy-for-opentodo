@@ -659,6 +659,7 @@ pub fn run() {
             reposition::restore_item,
             task_view::restore_position,
             task_view::task_people,
+            task_view::split_series,
             habit_board::habit_board,
             habit_board::log_habit_day,
             habit_page::habit_page,
