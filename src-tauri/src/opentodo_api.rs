@@ -1305,6 +1305,29 @@ pub async fn avatar_bytes(
         return Err(describe_api_error(status, &body, token));
     }
     Ok(body)
+/// The start of the full export, ready to be read in pieces. A refusal is described.
+pub async fn export_response(server_origin: &str, token: &str) -> Result<Response, String> {
+    let response = shared_client(server_origin)?
+        .get(endpoint(server_origin, "/export")?)
+        .bearer_auth(token)
+        .send()
+        .await
+        .map_err(|error| describe_transport_error(error, token))?;
+    let status = response.status();
+    if status.is_success() {
+        return Ok(response);
+    }
+    let body = read_response_with_limit(response, MAX_RESPONSE_BYTES).await?;
+    Err(describe_api_error(status, &body, token))
+}
+
+/// The next piece of a response, or none at its end.
+pub async fn next_chunk(response: &mut Response) -> Result<Option<Vec<u8>>, String> {
+    response
+        .chunk()
+        .await
+        .map(|chunk| chunk.map(|bytes| bytes.to_vec()))
+        .map_err(|_| "Could not read the OpenTodo response.".to_owned())
 }
 
 /// Sends one change of a project, label, or section and returns its id.

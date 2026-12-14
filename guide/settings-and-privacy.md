@@ -54,6 +54,9 @@ The request carries no token, server address, or task data. As with any web requ
 ## Your profile
 
 **Your profile** shows your name and picture as teammates see them in OpenTodo. Type a new name and press **Enter** or **Save name** (1 to 80 characters). **Add a picture** or **Change picture** opens a file chooser; Buddy crops the image to a centred square and makes it 256 × 256, the size OpenTodo takes, so a very large file is fine. **Remove picture** takes it away. If OpenTodo refuses a change, its message appears under the section. Your e-mail address is changed in OpenTodo, because that needs a signed-in session, which Buddy does not hold.
+## Export your data
+
+**Export your data** saves OpenTodo's full export of your account as one JSON file named `opentodo-export-YYYY-MM-DD.json` in your Downloads folder (a second one the same day gets `(2)`, and none replaces another). It asks first, because OpenTodo records every export in your server's security log and the file is not encrypted: keep it somewhere safe. The data goes from your server straight to the file; it never passes through Buddy's window. **Show in folder** opens the folder with the file selected. Attached files themselves stay in OpenTodo. If the export fails or is larger than 512 MB, no file is left behind.
 
 ## API tokens
 
