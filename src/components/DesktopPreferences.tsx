@@ -1,4 +1,5 @@
 import { ApiTokens } from "./ApiTokens";
+import { ChannelSettings } from "./ChannelSettings";
 import { ExportSettings } from "./ExportSettings";
 import { invoke } from "@tauri-apps/api/core";
 import { forgetAccountChoices } from "./signOut";
@@ -400,6 +401,8 @@ export function DesktopPreferences({ onChangeAccount, onSignedOut }: { onChangeA
         </section>
 
         {account && <ApiTokens />}
+
+        {account && <ChannelSettings />}
 
         {account && <ExportSettings />}
 
