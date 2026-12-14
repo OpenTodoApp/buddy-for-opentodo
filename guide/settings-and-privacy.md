@@ -51,6 +51,10 @@ While it runs, Buddy asks GitHub once a day for the latest releases of this proj
 
 The request carries no token, server address, or task data. As with any web request, GitHub sees your IP address, and the request names the app (`buddy-for-opentodo`). Clear **Check for new versions** in Settings to turn it off.
 
+## Weekly digest
+
+**Weekly digest** turns OpenTodo's summary e-mail on or off and sets the day and hour it arrives. **Show digest** reads the setting from your server. The e-mail itself comes from your server, which must be able to send mail; accounts with end-to-end encryption have no digest, and Buddy says so.
+
 ## Export your data
 
 **Export your data** saves OpenTodo's full export of your account as one JSON file named `opentodo-export-YYYY-MM-DD.json` in your Downloads folder (a second one the same day gets `(2)`, and none replaces another). It asks first, because OpenTodo records every export in your server's security log and the file is not encrypted: keep it somewhere safe. The data goes from your server straight to the file; it never passes through Buddy's window. **Show in folder** opens the folder with the file selected. Attached files themselves stay in OpenTodo. If the export fails or is larger than 512 MB, no file is left behind.

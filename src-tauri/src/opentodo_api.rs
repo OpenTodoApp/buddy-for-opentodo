@@ -1260,6 +1260,21 @@ pub async fn next_chunk(response: &mut Response) -> Result<Option<Vec<u8>>, Stri
         .map_err(|_| "Could not read the OpenTodo response.".to_owned())
 }
 
+/// Reads the weekly digest settings, or changes them with `change`.
+pub async fn email_digest(
+    server_origin: &str,
+    token: &str,
+    change: Option<&Value>,
+) -> Result<Value, String> {
+    let client = shared_client(server_origin)?;
+    let url = endpoint(server_origin, "/me/email-digest")?;
+    let request = match change {
+        Some(body) => client.put(url).json(body),
+        None => client.get(url),
+    };
+    Ok(send_json(request.bearer_auth(token), token).await?.0)
+}
+
 /// Sends one change of a project, label, or section and returns its id.
 pub async fn write_list(
     server_origin: &str,

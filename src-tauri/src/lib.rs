@@ -5,6 +5,7 @@ mod app_menu;
 mod calendar;
 mod daily;
 mod desktop;
+mod digest;
 mod dock_icon;
 mod export;
 mod file_drop;
@@ -660,6 +661,8 @@ pub fn run() {
             reposition::restore_item,
             task_view::restore_position,
             task_view::task_people,
+            digest::get_digest,
+            digest::set_digest,
             export::export_data,
             export::reveal_export,
             habit_board::habit_board,

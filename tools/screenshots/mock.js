@@ -321,6 +321,8 @@ window.__TAURI_INTERNALS__ = {
       case "restore_position": return true;
       case "export_data": return { fileName: "opentodo-export-2026-12-14.json", folder: "/Users/you/Downloads" };
       case "reveal_export": return null;
+      case "get_digest": return window.__digest ??= { available: true, encryption: false, enabled: true, weekday: 1, hour: 8, timeZone: "Europe/Lisbon", nextSendAt: Date.now() + 86400000 * 3, lastOutcome: "sent" };
+      case "set_digest": window.__digest = { ...window.__digest, ...args.change }; return window.__digest;
       case "task_people": return [{ id: "me", name: "Gil", you: true }, { id: "amy", name: "Amy Lee", you: false }, { id: "raj", name: "Raj Patel", you: false }];
       case "note_to_task": case "undo_note_to_task": case "file_note": case "rename_note": case "trash_note": case "restore_note": return null;
       case "shelve_note": window.__shelved = { ...(window.__shelved ?? {}), [args.noteId]: args.shelved }; return null;
