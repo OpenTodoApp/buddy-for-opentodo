@@ -12,11 +12,18 @@ This changelog records user-visible changes. Releases follow [Semantic Versionin
 ### Fixed
 
 - **The Inbox lists what OpenTodo lists.** A task with no project but a do-on date, a start date or Someday, or a time sector is planned, so it is no longer in Buddy's Inbox or its count, as in OpenTodo. A repeating task or habit set for a day no longer shows there as something to sort.
-- **On Linux, Quick Add's window now shrinks to its card** on openbox, AwesomeWM, and sway, where 0.10.2 left it at its full height. ([#226](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/226), [#80](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/80))
 
 ### Changed
 
 - Buddy now lives in the OpenTodoApp organization, at `OpenTodoApp/buddy-for-opentodo`. The website is at `opentodoapp.github.io/buddy-for-opentodo`, and the links in the README, the guide, the issue forms, and the release notes point there. The README and the site describe Buddy as a community app for OpenTodo, hosted in that organization and maintained by @giba0.
+
+## [0.10.3] - 2026-12-13
+
+A fix for Linux desktops.
+
+### Fixed
+
+- **On Linux, Quick Add's window now shrinks to its card** on openbox, AwesomeWM, and sway, where 0.10.2 left it at its full height. ([#226](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/226), [#80](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/80))
 
 ## [0.10.2] - 2026-12-12
 
