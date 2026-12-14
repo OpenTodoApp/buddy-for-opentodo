@@ -1,4 +1,5 @@
 import { ApiTokens } from "./ApiTokens";
+import { ExportSettings } from "./ExportSettings";
 import { invoke } from "@tauri-apps/api/core";
 import { forgetAccountChoices } from "./signOut";
 import { useEffect, useState } from "react";
@@ -399,6 +400,8 @@ export function DesktopPreferences({ onChangeAccount, onSignedOut }: { onChangeA
         </section>
 
         {account && <ApiTokens />}
+
+        {account && <ExportSettings />}
 
         {renderShortcut("quick-add", "New task shortcut", "Open the floating task capture palette from any app. The OpenTodo server parses the task as you type.")}
         {renderShortcut("new-note", "New note shortcut", "Open a new note from any app. The first line is the title; paste or drop files to attach them.")}

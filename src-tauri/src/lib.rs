@@ -6,6 +6,7 @@ mod calendar;
 mod daily;
 mod desktop;
 mod dock_icon;
+mod export;
 mod file_drop;
 mod habit_board;
 mod habit_page;
@@ -660,6 +661,8 @@ pub fn run() {
             task_view::restore_position,
             task_view::task_people,
             task_view::split_series,
+            export::export_data,
+            export::reveal_export,
             habit_board::habit_board,
             habit_board::log_habit_day,
             habit_page::habit_page,
