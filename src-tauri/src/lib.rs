@@ -3,6 +3,7 @@ mod api_tokens;
 #[cfg(target_os = "macos")]
 mod app_menu;
 mod calendar;
+mod calendar_subscriptions;
 mod daily;
 mod desktop;
 mod dock_icon;
@@ -660,6 +661,10 @@ pub fn run() {
             reposition::restore_item,
             task_view::restore_position,
             task_view::task_people,
+            calendar_subscriptions::list_calendar_subscriptions,
+            calendar_subscriptions::save_calendar_subscription,
+            calendar_subscriptions::refresh_calendar_subscription,
+            calendar_subscriptions::delete_calendar_subscription,
             export::export_data,
             export::reveal_export,
             habit_board::habit_board,

@@ -321,6 +321,15 @@ window.__TAURI_INTERNALS__ = {
       case "restore_position": return true;
       case "export_data": return { fileName: "opentodo-export-2026-12-14.json", folder: "/Users/you/Downloads" };
       case "reveal_export": return null;
+      case "list_calendar_subscriptions": return { disabled: false, subscriptions: (window.__feeds ??= [
+        { id: "f1", name: "Team holidays", color: "#10b981", enabled: true, host: "calendar.example.org", eventCount: 12, lastSuccessAt: Date.now() - 3600000, lastError: null, stoppedReason: null, warnings: [] },
+        { id: "f2", name: "", color: "#f59e0b", enabled: true, host: "feeds.example.com", eventCount: null, lastSuccessAt: null, lastError: "http_404", stoppedReason: null, warnings: [] },
+      ]) };
+      case "save_calendar_subscription": { const d = args.draft; window.__sent = d; const list = (window.__feeds ??= []);
+        const saved = { id: d.id ?? "f" + (list.length + 1), name: d.name, color: d.color, enabled: d.enabled, host: d.url ? new URL(d.url.replace("webcal://", "https://")).host : (list.find((f) => f.id === d.id)?.host ?? ""), eventCount: 0, lastSuccessAt: Date.now(), lastError: null, stoppedReason: null, warnings: [] };
+        const at = list.findIndex((f) => f.id === saved.id); if (at >= 0) list[at] = saved; else list.push(saved); return saved; }
+      case "refresh_calendar_subscription": { const f = window.__feeds.find((x) => x.id === args.id); f.lastError = null; f.lastSuccessAt = Date.now(); return f; }
+      case "delete_calendar_subscription": window.__feeds = window.__feeds.filter((f) => f.id !== args.id); return null;
       case "task_people": return [{ id: "me", name: "Gil", you: true }, { id: "amy", name: "Amy Lee", you: false }, { id: "raj", name: "Raj Patel", you: false }];
       case "note_to_task": case "undo_note_to_task": case "file_note": case "rename_note": case "trash_note": case "restore_note": return null;
       case "shelve_note": window.__shelved = { ...(window.__shelved ?? {}), [args.noteId]: args.shelved }; return null;
