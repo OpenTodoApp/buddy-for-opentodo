@@ -23,6 +23,7 @@ mod planner;
 mod planner_window;
 mod pointer;
 mod portable;
+mod profile;
 mod reminders;
 mod reposition;
 mod search;
@@ -659,6 +660,11 @@ pub fn run() {
             reposition::restore_item,
             task_view::restore_position,
             task_view::task_people,
+            profile::get_profile,
+            profile::set_profile_name,
+            profile::profile_picture,
+            profile::set_profile_picture,
+            profile::remove_profile_picture,
             habit_board::habit_board,
             habit_board::log_habit_day,
             habit_page::habit_page,

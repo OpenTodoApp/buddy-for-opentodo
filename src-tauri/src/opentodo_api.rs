@@ -1235,6 +1235,78 @@ pub async fn list_sections(server_origin: &str, token: &str) -> Result<Value, St
     Ok(sections)
 }
 
+/// The profile document of the account: `{user, avatarVersion, ...}`.
+pub async fn get_profile(server_origin: &str, token: &str) -> Result<Value, String> {
+    let client = shared_client(server_origin)?;
+    let request = client
+        .get(endpoint(server_origin, "/me/profile")?)
+        .bearer_auth(token);
+    Ok(send_json(request, token).await?.0)
+}
+
+/// Changes the name; the server answers with the profile document.
+pub async fn patch_profile_name(
+    server_origin: &str,
+    token: &str,
+    name: &str,
+) -> Result<Value, String> {
+    let client = shared_client(server_origin)?;
+    let request = client
+        .patch(endpoint(server_origin, "/me/profile")?)
+        .bearer_auth(token)
+        .json(&json!({ "name": name }));
+    Ok(send_json(request, token).await?.0)
+}
+
+/// Replaces the picture with a 256 × 256 PNG or JPEG sent as the body.
+pub async fn put_avatar(
+    server_origin: &str,
+    token: &str,
+    bytes: Vec<u8>,
+    content_type: &'static str,
+) -> Result<Value, String> {
+    let client = shared_client(server_origin)?;
+    let request = client
+        .put(endpoint(server_origin, "/me/avatar")?)
+        .bearer_auth(token)
+        .header(reqwest::header::CONTENT_TYPE, content_type)
+        .body(bytes);
+    Ok(send_json(request, token).await?.0)
+}
+
+pub async fn delete_avatar(server_origin: &str, token: &str) -> Result<Value, String> {
+    let client = shared_client(server_origin)?;
+    let request = client
+        .delete(endpoint(server_origin, "/me/avatar")?)
+        .bearer_auth(token);
+    Ok(send_json(request, token).await?.0)
+}
+
+/// The picture of an account, at the version the profile names.
+pub async fn avatar_bytes(
+    server_origin: &str,
+    token: &str,
+    user_id: &str,
+    version: u64,
+) -> Result<Vec<u8>, String> {
+    if !valid_path_id(user_id) {
+        return Err("The account identifier is invalid.".into());
+    }
+    let path = format!("/users/{user_id}/avatar?v={version}");
+    let response = shared_client(server_origin)?
+        .get(endpoint(server_origin, &path)?)
+        .bearer_auth(token)
+        .send()
+        .await
+        .map_err(|error| describe_transport_error(error, token))?;
+    let status = response.status();
+    let body = read_response_with_limit(response, MAX_PICTURE_BYTES).await?;
+    if !status.is_success() {
+        return Err(describe_api_error(status, &body, token));
+    }
+    Ok(body)
+}
+
 /// Sends one change of a project, label, or section and returns its id.
 pub async fn write_list(
     server_origin: &str,
