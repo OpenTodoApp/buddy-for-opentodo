@@ -99,7 +99,7 @@ type Group = {
 
 type Toast = {
   /** A task put in another place of its list, and where it was. */
-  placed?: { id: string; from: number; to: number; kind?: "label" | "section" };
+  placed?: { id: string; from: number; to: number; kind?: "project" | "label" | "section" };
   /** A task moved to another section, and where it was. */
   filed?: { row: PlanRow; back: string | null };
   text: string;
@@ -509,7 +509,7 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
   };
 
   // A label or a section moves between its neighbours the same way, and is put back the same way.
-  const placeItem = (kind: "label" | "section", id: string, slot: Slot) => {
+  const placeItem = (kind: "project" | "label" | "section", id: string, slot: Slot) => {
     void act(`${kind}:${id}`, async () => {
       const result = await invoke<{ from: number; to: number }>("place_item", { kind, id, previous: slot.previous, next: slot.next });
       return { text: "Moved.", placed: { id, kind, ...result } };
@@ -776,6 +776,14 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
     if (archived) changeView("today");
     else if (!made.id && made.title === "New project" && !otherWorkspace) openList({ kind: "project", id });
     else if (!made.id && made.title === "New label") openList({ kind: "label", id });
+    void load();
+  };
+
+  const deletedList = (made: Form) => {
+    setForm(null);
+    // A project or label that was open is gone; a section's list stays.
+    if (made.removable?.kind !== "section") changeView("today");
+    setToast({ text: made.removable?.kind === "project" ? "Moved to the Trash." : "Deleted." });
     void load();
   };
 
@@ -1217,6 +1225,7 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
           onFinding={setFinding}
           onNew={(kind) => data && setForm(kind === "project" ? newProject(otherWorkspace !== undefined) : newLabel(data.suggestions, otherWorkspace))}
           onPlaceLabel={(id, slot) => placeItem("label", id, slot)}
+          onPlaceProject={(id, slot) => placeItem("project", id, slot)}
         >
           <button type="button" className="planner-add" onClick={addTask}>
             <Icon path="M10 4v12M4 10h12" />
@@ -1559,7 +1568,7 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
         </div>
       )}
 
-      {form && <ListForm form={form} onSaved={(id, archived) => savedList(form, id, archived)} onClose={() => setForm(null)} />}
+      {form && <ListForm form={form} onDeleted={deletedList} onSaved={(id, archived) => savedList(form, id, archived)} onClose={() => setForm(null)} />}
 
       {filing && (
         <SectionPicker title={filing.title} choices={sectionChoices} current={filing.section ?? null} onChoose={(section) => fileUnder(filing, section)} onClose={() => setFiling(null)} />

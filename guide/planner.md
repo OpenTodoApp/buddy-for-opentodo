@@ -151,9 +151,9 @@ These two lists start ordered by date and priority, as the button at the top rig
 
 ### Create and change
 
-The **+** beside **Projects** or **Labels** creates one, with a name and a colour. On an open project or label, `e` or the pencil renames it or changes its colour; a project can also be archived there, together with its sub-projects, and is brought back in OpenTodo. In a project, **Add section** (or **⇧ S**) adds a section and **Rename** on its heading renames it.
+The **+** beside **Projects** or **Labels** creates one, with a name and a colour. On an open project or label, `e` or the pencil renames it or changes its colour; a project, label, or section can also be deleted there, after Buddy asks (a project goes to the OpenTodo Trash and comes back from Buddy's Trash; a section leaves its open tasks under No section; a label cannot be undone here), and a project can be archived there, together with its sub-projects, and is brought back in OpenTodo. In a project, **Add section** (or **⇧ S**) adds a section and **Rename** on its heading renames it.
 
-Sub-projects and Inbox sections are made in OpenTodo. With a shared project, OpenTodo lets only its owner or an admin change or archive it, and says so if you cannot. A new project always goes to your default workspace.
+Drag a project, or press **Alt ↑ ↓** on it, to move it among the projects of the same parent; to give it another parent, use OpenTodo. Sub-projects and Inbox sections are made in OpenTodo. With a shared project, OpenTodo lets only its owner or an admin change or archive it, and says so if you cannot. A new project always goes to your default workspace.
 
 ### Activity of a project
 
