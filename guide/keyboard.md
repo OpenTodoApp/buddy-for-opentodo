@@ -53,6 +53,7 @@ All four can be changed in Settings.
 | `j` / `k` or **↓ ↑** | Move |
 | **Enter** | Open the task |
 | `c` | Complete or reopen |
+| `x` | Mark the task, to change several together (Shift with an arrow marks as you move) |
 | **⌫** | Move to the Trash, with its subtasks (**⌘ Z** undoes) |
 | `1`–`4` | Priority |
 | `s` | Schedule (do date) |
