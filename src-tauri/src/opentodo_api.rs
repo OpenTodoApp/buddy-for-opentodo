@@ -1305,6 +1305,8 @@ pub async fn avatar_bytes(
         return Err(describe_api_error(status, &body, token));
     }
     Ok(body)
+}
+
 /// The start of the full export, ready to be read in pieces. A refusal is described.
 pub async fn export_response(server_origin: &str, token: &str) -> Result<Response, String> {
     let response = shared_client(server_origin)?
