@@ -115,3 +115,67 @@ export function withDrawing(text: string, name: string, id: string, replaced: st
   const line = `![${name}](attachment:${id})`;
   return text.trim() ? `${text.replace(/\s+$/, "")}\n\n${line}` : line;
 }
+
+/** The title Buddy gives the note of a day, which the daily note shortcut fills. */
+export const DAILY_PREFIX = "Daily · ";
+
+/**
+ * The day a note belongs to in the Journal: the web's daily note carries its day,
+ * and Buddy's own note of the day is named after it.
+ */
+export function dayOf(note: Pick<NoteRow, "day" | "title">): string | null {
+  if (note.day) return note.day;
+  const found = /^Daily · (\d{4}-\d{2}-\d{2})$/.exec(note.title);
+  return found ? found[1]! : null;
+}
+
+export type JournalItem =
+  | { kind: "day"; day: string; notes: NoteRow[] }
+  | { kind: "quiet"; from: string; to: string; count: number };
+
+/**
+ * The Journal from the newest day down: every day with a note, today even without
+ * one, and the days between them folded into one quiet line. A day with two notes
+ * (the web's and Buddy's) lists the web's first.
+ */
+export function journalFlow(rows: readonly NoteRow[], today: string): JournalItem[] {
+  const byDay = new Map<string, NoteRow[]>();
+  for (const row of rows) {
+    const day = dayOf(row);
+    if (day) byDay.set(day, [...(byDay.get(day) ?? []), row]);
+  }
+  if (!byDay.has(today)) byDay.set(today, []);
+  const days = [...byDay.keys()].sort().reverse();
+  const flow: JournalItem[] = [];
+  days.forEach((day, at) => {
+    const before = days[at - 1];
+    if (before) {
+      const first = addDays(day, 1);
+      const last = addDays(before, -1);
+      if (first <= last) flow.push({ kind: "quiet", from: first, to: last, count: daysBetween(first, last) + 1 });
+    }
+    const notes = byDay.get(day)!;
+    flow.push({ kind: "day", day, notes: [...notes.filter((note) => note.day), ...notes.filter((note) => !note.day)] });
+  });
+  return flow;
+}
+
+function daysBetween(from: string, to: string): number {
+  const at = (day: string) => Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8))) / 86_400_000;
+  return at(to) - at(from);
+}
+
+/** The element a day is shown in: its own section, or the quiet line it falls in. */
+export function journalAnchor(flow: readonly JournalItem[], day: string): string | null {
+  for (const item of flow) {
+    if (item.kind === "day" && item.day === day) return `journal-${day}`;
+    if (item.kind === "quiet" && item.from <= day && day <= item.to) return `journal-quiet-${item.from}`;
+  }
+  return null;
+}
+
+/** The nearest day with a note before or after `from`; `older` looks down the page. */
+export function nextWritten(flow: readonly JournalItem[], from: string, older: boolean): string | null {
+  const written = flow.flatMap((item) => (item.kind === "day" && (item.notes.length > 0 || item.day === from) ? [item.day] : []));
+  return (older ? written.find((day) => day < from) : [...written].reverse().find((day) => day > from)) ?? null;
+}

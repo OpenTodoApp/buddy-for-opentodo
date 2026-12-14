@@ -86,11 +86,17 @@ Drop files from your desktop on an open note to attach them (up to 25 MB each; y
 
 <img src="images/drawing.png" alt="The drawing editor opened from a note" width="860">
 
-The calendar on the right marks the days that have a daily note: choose one to read it, or press **t** for today's. For a day without one, **Write it in OpenTodo** opens that day's page, because Buddy cannot create a daily note yet. Press **c** to hide or show the calendar.
+The calendar on the right marks the days that have a daily note, OpenTodo's own or the "Daily · date" note that the daily note shortcut fills: choose one to read it, or press **t** for today's. For a day without one, **Write it in OpenTodo** opens that day's page, because Buddy cannot create a daily note yet. Press **c** to hide or show the calendar.
 
 Under it, the week of the chosen day lists its tasks and events: check a task off, open it, add one for that day through Quick Add, or go to that **Day** or **Week** in the calendar. It is not shown in a workspace with the calendar turned off.
 
 <img src="images/notes.png" alt="The Notes screen with a list of notes and one open to read" width="860">
+
+### The Journal
+
+**Journal**, beside **List** above the notes (or **v**), shows your days one after another, newest first, with today at the top. Each day shows its daily note, and a day with both OpenTodo's daily note and the "Daily · date" note that the daily note shortcut fills shows both. Days without a note fold into one line. The calendar marks every day that has a note.
+
+Move with **←** and **→** by a day, **↑** and **↓** by a week, **j** and **k** to the next note, and **t** for today. **Enter** writes in the chosen day, with the cursor after the last line; on a day without a note it creates one, named "Daily · date" like the one the shortcut fills, because Buddy cannot create OpenTodo's own daily note. **Esc** stops writing and the keys move again. What you write is saved as you leave the day. Clicking a day's text also starts writing. **v** goes back to the list.
 
 A note has a **History** at the bottom, closed until you open it. It reads from OpenTodo only then and lists who changed the note and when, as a task's history does. Only that the text changed is shown, not the text.
 
