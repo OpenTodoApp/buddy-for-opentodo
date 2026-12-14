@@ -1,4 +1,4 @@
-//! Moving a label or a section to another place in its list, by writing only its sort
+//! Moving a project, a label, or a section to another place in its list, by writing only its sort
 //! `position`, the way OpenTodo's own app does and the way tasks are moved. The window
 //! sends the neighbours it dropped the item between, never a position: Rust reads theirs.
 
@@ -18,6 +18,7 @@ pub struct Placed {
 
 fn collection(kind: &str) -> Result<&'static str, String> {
     match kind {
+        "project" => Ok("projects"),
         "label" => Ok("labels"),
         "section" => Ok("sections"),
         _ => Err("This cannot be reordered.".into()),
@@ -110,10 +111,11 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn only_labels_and_sections_are_reordered_here() {
+    fn only_projects_labels_and_sections_are_reordered_here() {
+        assert_eq!(super::collection("project"), Ok("projects"));
         assert_eq!(super::collection("label"), Ok("labels"));
         assert_eq!(super::collection("section"), Ok("sections"));
-        assert!(super::collection("project").is_err());
+        assert!(super::collection("note").is_err());
     }
 
     #[test]

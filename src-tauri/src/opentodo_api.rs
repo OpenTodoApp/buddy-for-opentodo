@@ -250,7 +250,7 @@ pub async fn get_list_item(
     collection: &str,
     id: &str,
 ) -> Result<Value, String> {
-    if !matches!(collection, "labels" | "sections") || !valid_path_id(id) {
+    if !matches!(collection, "projects" | "labels" | "sections") || !valid_path_id(id) {
         return Err("The identifier is invalid.".into());
     }
     let (item, _) = send_json(
@@ -271,7 +271,7 @@ pub async fn write_list_position(
     id: &str,
     position: f64,
 ) -> Result<(), String> {
-    if !matches!(collection, "labels" | "sections") || !valid_path_id(id) {
+    if !matches!(collection, "projects" | "labels" | "sections") || !valid_path_id(id) {
         return Err("The identifier is invalid.".into());
     }
     send_json(
@@ -283,6 +283,31 @@ pub async fn write_list_position(
     )
     .await
     .map(|_| ())
+}
+
+/// Deletes a project, a label, or a section. A project and a label are tombstoned (a
+/// project goes to the Trash); a section is tombstoned and its open tasks lose their section.
+pub async fn delete_list_item(
+    server_origin: &str,
+    token: &str,
+    collection: &str,
+    id: &str,
+) -> Result<(), String> {
+    if !matches!(collection, "projects" | "labels" | "sections") || !valid_path_id(id) {
+        return Err("The identifier is invalid.".into());
+    }
+    let response = shared_client(server_origin)?
+        .delete(endpoint(server_origin, &format!("/{collection}/{id}"))?)
+        .bearer_auth(token)
+        .send()
+        .await
+        .map_err(|_| "Could not reach OpenTodo.".to_owned())?;
+    let status = response.status();
+    if status.is_success() {
+        return Ok(());
+    }
+    let body = response.bytes().await.unwrap_or_default();
+    Err(describe_api_error(status, &body, token))
 }
 
 /// The id of the token a request is made with, from `GET /api/v1/me`.

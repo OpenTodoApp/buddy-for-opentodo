@@ -1,5 +1,5 @@
-//! Creating and changing projects, labels, and sections from the Planner. Nothing
-//! is deleted here, and each change is one write to the server.
+//! Creating, changing, and deleting projects, labels, and sections from the Planner. Nothing
+//! is deleted without the window asking first, and each change is one write to the server.
 
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
@@ -75,7 +75,7 @@ fn color(value: &str) -> Result<&str, String> {
         .ok_or_else(|| "Choose one of the colours.".into())
 }
 
-fn id(value: &str) -> Result<&str, String> {
+fn id_of(value: &str) -> Result<&str, String> {
     if opentodo_api::valid_path_id(value) {
         Ok(value)
     } else {
@@ -119,11 +119,15 @@ impl Change {
                 id: project,
                 name: new,
                 color: hue,
-            } => edit(format!("/projects/{}", id(project)?), new, hue.as_deref())?,
+            } => edit(
+                format!("/projects/{}", id_of(project)?),
+                new,
+                hue.as_deref(),
+            )?,
             // The server takes this field only by itself.
             Change::ArchiveProject { id: project } => Write {
                 create: false,
-                path: format!("/projects/{}", id(project)?),
+                path: format!("/projects/{}", id_of(project)?),
                 body: json!({ "archived": true }),
             },
             Change::CreateLabel {
@@ -133,7 +137,7 @@ impl Change {
             } => {
                 let mut body = json!({ "name": name(new)?, "color": color(hue)? });
                 if let Some(workspace) = workspace {
-                    body["workspace_id"] = id(workspace)?.into();
+                    body["workspace_id"] = id_of(workspace)?.into();
                 }
                 create("/labels", body)
             }
@@ -141,20 +145,49 @@ impl Change {
                 id: label,
                 name: new,
                 color: hue,
-            } => edit(format!("/labels/{}", id(label)?), new, hue.as_deref())?,
+            } => edit(format!("/labels/{}", id_of(label)?), new, hue.as_deref())?,
             Change::CreateSection {
                 project_id,
                 name: new,
             } => create(
                 "/sections",
-                json!({ "project_id": id(project_id)?, "name": name(new)? }),
+                json!({ "project_id": id_of(project_id)?, "name": name(new)? }),
             ),
             Change::RenameSection {
                 id: section,
                 name: new,
-            } => edit(format!("/sections/{}", id(section)?), new, None)?,
+            } => edit(format!("/sections/{}", id_of(section)?), new, None)?,
         })
     }
+}
+
+fn collection(kind: &str) -> Result<&'static str, String> {
+    match kind {
+        "project" => Ok("projects"),
+        "label" => Ok("labels"),
+        "section" => Ok("sections"),
+        _ => Err("This cannot be deleted here.".into()),
+    }
+}
+
+/// Deletes a project (to the OpenTodo Trash), a label, or a section. The window asks first.
+#[tauri::command]
+pub async fn delete_list(
+    app: AppHandle,
+    window: WebviewWindow,
+    kind: String,
+    id: String,
+) -> Result<(), String> {
+    desktop::require_task_window(&window)?;
+    let collection = collection(&kind)?;
+    let id = id_of(&id)?;
+    let account = app.state::<AppState>().require_active_account()?;
+    let token = account::token_for_api(&account.server_origin, &account.user_id)?;
+    let deleted =
+        opentodo_api::delete_list_item(&account.server_origin, &token, collection, id).await;
+    // Even a failed answer may follow a write that happened.
+    name_cache::forget();
+    deleted
 }
 
 /// Writes one change and returns the id of what was created or changed.
@@ -167,7 +200,7 @@ pub async fn manage_list(
 ) -> Result<String, String> {
     desktop::require_task_window(&window)?;
     let write = change.write()?;
-    let key = id(&request_key)?;
+    let key = id_of(&request_key)?;
     let account = app.state::<AppState>().require_active_account()?;
     let token = account::token_for_api(&account.server_origin, &account.user_id)?;
     let saved = opentodo_api::write_list(&account.server_origin, &token, &write, key).await;
@@ -184,6 +217,14 @@ mod tests {
         serde_json::from_value::<Change>(change)
             .map_err(|error| error.to_string())?
             .write()
+    }
+
+    #[test]
+    fn deletes_only_projects_labels_and_sections() {
+        assert_eq!(collection("project"), Ok("projects"));
+        assert_eq!(collection("label"), Ok("labels"));
+        assert_eq!(collection("section"), Ok("sections"));
+        assert!(collection("task").is_err());
     }
 
     #[test]

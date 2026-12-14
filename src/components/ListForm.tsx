@@ -3,14 +3,16 @@ import { invoke } from "@tauri-apps/api/core";
 import { formProblem, LIST_COLORS, type ListForm as Form } from "./manageModel";
 
 /** Names and colours a project, label, or section, and archives a project. */
-export function ListForm({ form, onSaved, onClose }: {
+export function ListForm({ form, onSaved, onDeleted, onClose }: {
   form: Form;
   onSaved: (id: string, archived: boolean) => void;
+  onDeleted: (form: Form) => void;
   onClose: () => void;
 }) {
   const [name, setName] = useState(form.name);
   const [color, setColor] = useState(form.color);
   const [archiving, setArchiving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const input = useRef<HTMLInputElement>(null);
@@ -25,6 +27,19 @@ export function ListForm({ form, onSaved, onClose }: {
     setError("");
     try {
       onSaved(await invoke<string>("manage_list", { change, requestKey: request.current.key }), archived);
+    } catch (reason) {
+      setError(String(reason));
+      setBusy(false);
+    }
+  };
+
+  const remove = async () => {
+    if (!form.removable || !form.id) return;
+    setBusy(true);
+    setError("");
+    try {
+      await invoke("delete_list", { kind: form.removable.kind, id: form.id });
+      onDeleted(form);
     } catch (reason) {
       setError(String(reason));
       setBusy(false);
@@ -61,7 +76,13 @@ export function ListForm({ form, onSaved, onClose }: {
         )}
         {form.note && <p>{form.note}</p>}
         {error && <p className="list-error" role="alert">{error}</p>}
-        {archiving ? (
+        {deleting && form.removable ? (
+          <div className="list-actions">
+            <span>{form.removable.warning}</span>
+            <button type="button" className="list-danger" disabled={busy} onClick={() => void remove()}>Delete</button>
+            <button type="button" disabled={busy} onClick={() => setDeleting(false)}>Keep</button>
+          </div>
+        ) : archiving ? (
           <div className="list-actions">
             <span>Archive it and its sub-projects? Bring it back in OpenTodo.</span>
             <button type="button" className="list-danger" disabled={busy} onClick={() => void send({ action: "archiveProject", id: form.id }, true)}>Archive</button>
@@ -70,6 +91,7 @@ export function ListForm({ form, onSaved, onClose }: {
         ) : (
           <div className="list-actions">
             {form.archivable && <button type="button" className="list-archive" disabled={busy} onClick={() => setArchiving(true)}>Archive…</button>}
+            {form.removable && form.id && <button type="button" className="list-archive" disabled={busy} onClick={() => setDeleting(true)}>Delete…</button>}
             <button type="button" disabled={busy} onClick={onClose}>Cancel</button>
             <button type="submit" className="list-save" disabled={busy}>{form.id ? "Save" : "Create"}</button>
           </div>
