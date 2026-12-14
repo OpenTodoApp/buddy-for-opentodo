@@ -91,6 +91,13 @@ export function projectTree(projects: readonly CaptureProject[], counts: Record<
   return rows;
 }
 
+/** The ids of a project and the others under the same parent, in the order the sidebar lists them. */
+export function siblingIds(projects: readonly CaptureProject[], id: string): { id: string }[] {
+  const children = childrenOf(projects);
+  for (const group of children.values()) if (group.some((project) => project.id === id)) return group.map((project) => ({ id: project.id }));
+  return [];
+}
+
 export function subProjects(projects: readonly CaptureProject[], id: string): CaptureProject[] {
   return childrenOf(projects).get(id) ?? [];
 }

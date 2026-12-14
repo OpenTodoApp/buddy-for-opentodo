@@ -21,6 +21,8 @@ export type ListForm = {
   color: string | null;
   note?: string;
   archivable?: boolean;
+  /** Deleting it, which the window asks about first. */
+  removable?: { kind: "project" | "label" | "section"; warning: string };
   /** Names it may not take. */
   taken: string[];
   change: (name: string, color: string | undefined) => Record<string, unknown>;
@@ -66,6 +68,9 @@ export function editList(suggestions: CaptureSuggestions, kind: "project" | "lab
     name: item.name,
     color: item.color ?? "",
     archivable: kind === "project",
+    removable: kind === "project"
+      ? { kind, warning: `Move “${item.name}” to the OpenTodo Trash? Its tasks are hidden until you restore it from the Trash.` }
+      : { kind, warning: `Delete the label “${item.name}”? Its tasks keep their other labels. This cannot be undone here.` },
     // Projects may share a name; labels may not.
     taken: kind === "label" ? others(items, id) : [],
     change: (name, color) => ({ action: kind === "project" ? "editProject" : "editLabel", id, name, color }),
@@ -77,5 +82,5 @@ export function newSection(projectId: string): ListForm {
 }
 
 export function renameSection(id: string, name: string): ListForm {
-  return { title: "Rename section", id, name, color: null, taken: [], change: (next) => ({ action: "renameSection", id, name: next }) };
+  return { title: "Rename section", id, name, color: null, taken: [], removable: { kind: "section", warning: `Delete the section “${name}”? Its open tasks stay in the project, under No section. This cannot be undone here.` }, change: (next) => ({ action: "renameSection", id, name: next }) };
 }

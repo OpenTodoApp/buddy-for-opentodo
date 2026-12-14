@@ -624,6 +624,7 @@ pub fn run() {
             tray_tasks::take_requested_task,
             planner::planner_load,
             manage::manage_list,
+            manage::delete_list,
             task_view::move_task,
             task_view::unplan_task,
             time_log::time_entries,

@@ -2,7 +2,7 @@ import { slotForStep, slotNear, type Slot } from "./reorderModel";
 import { useSectionDrag } from "./useSectionDrag";
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import type { CaptureSuggestions } from "./captureSuggestions";
-import { favouriteLists, findLists, projectTree, type Finding, type ListCounts, type ListRef, type SidebarChoices } from "./sidebarModel";
+import { favouriteLists, findLists, projectTree, siblingIds, type Finding, type ListCounts, type ListRef, type SidebarChoices } from "./sidebarModel";
 
 const hue = (color: string | null) => (color?.startsWith("#") ? { "--hue": color } as CSSProperties : undefined);
 
@@ -86,7 +86,7 @@ function Finder({ suggestions, finding, onOpen, onClose }: {
   );
 }
 
-export function Sidebar({ suggestions, counts, current, choices, finding, onChoose, onOpen, onFinding, onNew, onPlaceLabel, children }: {
+export function Sidebar({ suggestions, counts, current, choices, finding, onChoose, onOpen, onFinding, onNew, onPlaceLabel, onPlaceProject, children }: {
   suggestions: CaptureSuggestions | null;
   counts: ListCounts | null;
   current: ListRef | null;
@@ -98,6 +98,8 @@ export function Sidebar({ suggestions, counts, current, choices, finding, onChoo
   onNew: (kind: ListRef["kind"]) => void;
   /** A label put between two others, or at an end. */
   onPlaceLabel: (id: string, slot: Slot) => void;
+  /** A project put between two others of the same parent, or at an end. */
+  onPlaceProject: (id: string, slot: Slot) => void;
   /** The destinations above the lists. */
   children: ReactNode;
 }) {
@@ -107,6 +109,11 @@ export function Sidebar({ suggestions, counts, current, choices, finding, onChoo
     const slot = near && slotNear(labelIds, id, near.id, near.after);
     if (slot) onPlaceLabel(id, slot);
   }, "label");
+  // A project moves among the projects of its own parent: moving it to another parent is done in OpenTodo.
+  const projectDrag = useSectionDrag((id, _section, near) => {
+    const slot = near && slotNear(siblingIds(suggestions?.projects ?? [], id), id, near.id, near.after);
+    if (slot) onPlaceProject(id, slot);
+  }, "project");
   const fold = (id: string, closed: boolean) => {
     if (closed === folded.has(id)) return;
     onChoose({ ...choices, folded: closed ? [...choices.folded, id] : choices.folded.filter((other) => other !== id) });
@@ -149,7 +156,14 @@ export function Sidebar({ suggestions, counts, current, choices, finding, onChoo
             {choices.projectsOpen && (
               <ul>
                 {projectTree(suggestions.projects, counts?.projects ?? {}, folded).map((row) => (
-                  <li key={row.project.id} style={{ "--depth": row.depth } as CSSProperties}>
+                  <li
+                    key={row.project.id}
+                    style={{ "--depth": row.depth } as CSSProperties}
+                    data-project={row.project.id}
+                    data-dragged={projectDrag.drag?.id === row.project.id || undefined}
+                    data-drop-before={(projectDrag.drag?.near?.id === row.project.id && projectDrag.drag.id !== row.project.id && !projectDrag.drag.near.after) || undefined}
+                    data-drop-after={(projectDrag.drag?.near?.id === row.project.id && projectDrag.drag.id !== row.project.id && projectDrag.drag.near.after) || undefined}
+                  >
                     {row.parent && (
                       <button type="button" className="side-twist" tabIndex={-1} aria-label={`${row.folded ? "Show" : "Hide"} the sub-projects of ${row.project.name}`} aria-expanded={!row.folded} onClick={() => fold(row.project.id, !row.folded)} />
                     )}
@@ -158,8 +172,18 @@ export function Sidebar({ suggestions, counts, current, choices, finding, onChoo
                       className="side-row"
                       aria-current={isCurrent("project", row.project.id)}
                       data-folded={row.folded || undefined}
+                      title="Drag to reorder, or Alt ↑ ↓"
+                      {...(siblingIds(suggestions.projects, row.project.id).length > 1 ? projectDrag.handlers(row.project.id) : {})}
                       onClick={() => onOpen({ kind: "project", id: row.project.id })}
                       onKeyDown={(event) => {
+                        if (event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+                          event.preventDefault();
+                          event.stopPropagation();
+                          const step = event.shiftKey ? (event.key === "ArrowUp" ? "top" : "bottom") : event.key === "ArrowUp" ? "up" : "down";
+                          const slot = slotForStep(siblingIds(suggestions.projects, row.project.id), row.project.id, step);
+                          if (slot) onPlaceProject(row.project.id, slot);
+                          return;
+                        }
                         if (!row.parent || (event.key !== "ArrowLeft" && event.key !== "ArrowRight")) return;
                         event.preventDefault();
                         fold(row.project.id, event.key === "ArrowLeft");

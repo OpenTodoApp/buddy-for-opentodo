@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { favouriteLists, findLists, isFavourite, listToken, pathText, projectTree, toggleFavourite } from "../src/components/sidebarModel.ts";
+import { favouriteLists, findLists, isFavourite, listToken, pathText, projectTree, siblingIds, toggleFavourite } from "../src/components/sidebarModel.ts";
 import { chordStep } from "../src/components/shortcuts.ts";
 
 const project = (id, name, parentId = null) => ({ id, name, parentId, color: null });
@@ -49,4 +49,10 @@ test("keeps favourites in the order added and skips those that are not here", ()
   const stored = { favourites: [...added.favourites, "project:elsewhere", "view:v", "nonsense"] };
   assert.deepEqual(favouriteLists(suggestions, stored).map((item) => item.name), ["call", "Home"]);
   assert.deepEqual(toggleFavourite(added, { kind: "label", id: "c" }).favourites, ["project:h"]);
+});
+
+test("lists a project with the others under its parent, in order", () => {
+  assert.deepEqual(siblingIds(suggestions.projects, "d"), [{ id: "d" }, { id: "r" }]);
+  assert.deepEqual(siblingIds(suggestions.projects, "h"), [{ id: "w" }, { id: "h" }, { id: "o" }]);
+  assert.deepEqual(siblingIds(suggestions.projects, "nobody"), []);
 });
