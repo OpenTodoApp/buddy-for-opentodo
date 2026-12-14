@@ -321,6 +321,9 @@ window.__TAURI_INTERNALS__ = {
       case "restore_position": return true;
       case "export_data": return { fileName: "opentodo-export-2026-12-14.json", folder: "/Users/you/Downloads" };
       case "reveal_export": return null;
+      case "get_email_inbox": return window.__inbox ??= { available: true, address: "k7f3-9xq2@in.example.org", enabled: true, allowlist: ["me@example.com"], hourlyLimit: 30 };
+      case "set_email_inbox": window.__sent = args; window.__inbox = { ...window.__inbox, ...(args.enabled !== undefined && args.enabled !== null ? { enabled: args.enabled } : {}), ...(args.allowlist ? { allowlist: args.allowlist } : {}) }; return window.__inbox;
+      case "rotate_email_inbox": window.__inbox = { ...window.__inbox, address: "new1-new2@in.example.org" }; return window.__inbox;
       case "task_people": return [{ id: "me", name: "Gil", you: true }, { id: "amy", name: "Amy Lee", you: false }, { id: "raj", name: "Raj Patel", you: false }];
       case "note_to_task": case "undo_note_to_task": case "file_note": case "rename_note": case "trash_note": case "restore_note": return null;
       case "shelve_note": window.__shelved = { ...(window.__shelved ?? {}), [args.noteId]: args.shelved }; return null;

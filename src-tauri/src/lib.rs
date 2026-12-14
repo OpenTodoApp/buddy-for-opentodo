@@ -6,6 +6,7 @@ mod calendar;
 mod daily;
 mod desktop;
 mod dock_icon;
+mod email_inbox;
 mod export;
 mod file_drop;
 mod habit_board;
@@ -660,6 +661,9 @@ pub fn run() {
             reposition::restore_item,
             task_view::restore_position,
             task_view::task_people,
+            email_inbox::get_email_inbox,
+            email_inbox::set_email_inbox,
+            email_inbox::rotate_email_inbox,
             export::export_data,
             export::reveal_export,
             habit_board::habit_board,

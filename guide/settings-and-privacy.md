@@ -51,6 +51,10 @@ While it runs, Buddy asks GitHub once a day for the latest releases of this proj
 
 The request carries no token, server address, or task data. As with any web request, GitHub sees your IP address, and the request names the app (`buddy-for-opentodo`). Clear **Check for new versions** in Settings to turn it off.
 
+## E-mail to task
+
+**E-mail to task** is a secret address: an e-mail sent to it becomes a task in your Inbox. **Show address** reads it from your server and **Copy** puts it on your clipboard; **Hide** removes it from the window. Anyone who has the address can add tasks, so Buddy hides it until you ask, and you can list the senders that are allowed (empty means anyone with the address). **New address…** makes a new one and the old one stops working at once. The server must have e-mail capture turned on.
+
 ## Export your data
 
 **Export your data** saves OpenTodo's full export of your account as one JSON file named `opentodo-export-YYYY-MM-DD.json` in your Downloads folder (a second one the same day gets `(2)`, and none replaces another). It asks first, because OpenTodo records every export in your server's security log and the file is not encrypted: keep it somewhere safe. The data goes from your server straight to the file; it never passes through Buddy's window. **Show in folder** opens the folder with the file selected. Attached files themselves stay in OpenTodo. If the export fails or is larger than 512 MB, no file is left behind.
