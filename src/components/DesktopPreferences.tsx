@@ -1,5 +1,6 @@
 import { ApiTokens } from "./ApiTokens";
 import { ProfileSettings } from "./ProfileSettings";
+import { ChannelSettings } from "./ChannelSettings";
 import { ExportSettings } from "./ExportSettings";
 import { CalendarSubscriptions } from "./CalendarSubscriptions";
 import { ConnectedApps } from "./ConnectedApps";
@@ -407,6 +408,7 @@ export function DesktopPreferences({ onChangeAccount, onSignedOut }: { onChangeA
         {account && <ApiTokens />}
 
         {account && <CalendarSubscriptions />}
+        {account && <ChannelSettings />}
         {account && <ConnectedApps />}
 
         {account && <ExportSettings />}

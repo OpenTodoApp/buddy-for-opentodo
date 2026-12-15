@@ -343,6 +343,20 @@ window.__TAURI_INTERNALS__ = {
         const at = list.findIndex((f) => f.id === saved.id); if (at >= 0) list[at] = saved; else list.push(saved); return saved; }
       case "refresh_calendar_subscription": { const f = window.__feeds.find((x) => x.id === args.id); f.lastError = null; f.lastSuccessAt = Date.now(); return f; }
       case "delete_calendar_subscription": window.__feeds = window.__feeds.filter((f) => f.id !== args.id); return null;
+      case "list_channels": return { disabled: false, channels: (window.__channels ??= [
+        { id: "c1", kind: "ntfy", name: "My phone", url: "https://ntfy.sh", topic: "gil-todo", events: ["reminder", "assigned"], includeTitles: false, enabled: true, disabledReason: null, tokenSet: false, userKeySet: false, secretSet: false, lastOkAt: 5, lastError: null },
+        { id: "c2", kind: "webhook", name: "Home server", url: "https://hooks.example.org/opentodo", topic: "", events: ["mentioned"], includeTitles: true, enabled: false, disabledReason: "too_many_failures", tokenSet: false, userKeySet: false, secretSet: true, lastOkAt: null, lastError: "timeout" },
+      ]) };
+      case "save_channel": {
+        const d = args.draft; const list = (window.__channels ??= []);
+        const saved = { id: d.id ?? "c" + (list.length + 1), kind: d.kind, name: d.name, url: d.url, topic: d.topic, events: d.events, includeTitles: d.includeTitles, enabled: d.enabled, disabledReason: null, tokenSet: !!d.token, userKeySet: !!d.userKey, secretSet: d.kind === "webhook", lastOkAt: null, lastError: null };
+        window.__saved = d;
+        const at = list.findIndex((c) => c.id === saved.id); if (at >= 0) list[at] = saved; else list.push(saved);
+        return { channel: saved, secret: d.id === null && d.kind === "webhook" ? "whsec_demo_0123456789abcdef" : null };
+      }
+      case "delete_channel": window.__channels = window.__channels.filter((c) => c.id !== args.id); return null;
+      case "test_channel": return args.id === "c2" ? { delivered: false, statusCode: 500, error: "server error" } : { delivered: true, statusCode: 200, error: null };
+      case "channel_deliveries": return [{ id: "d1", event: "reminder", status: "delivered", attempts: 1, lastStatusCode: 200, lastError: null, createdAt: Date.now() - 3600000, deliveredAt: Date.now() - 3590000 }];
       case "list_connected_apps": return (window.__apps ??= [
         { id: "a1", kind: "app", name: "Firefox on macOS", scope: null, allWorkspaces: true, createdAt: Date.now() - 9e8, lastUsedAt: Date.now() - 3600000 },
         { id: "g1", kind: "ai", name: "Gemini", scope: "agent", allWorkspaces: true, createdAt: Date.now() - 9e8, lastUsedAt: Date.now() - 6 * 86400000 },

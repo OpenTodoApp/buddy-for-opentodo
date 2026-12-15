@@ -4,6 +4,7 @@ mod api_tokens;
 mod app_menu;
 mod calendar;
 mod calendar_subscriptions;
+mod channels;
 mod connected_apps;
 mod daily;
 mod desktop;
@@ -676,6 +677,11 @@ pub fn run() {
             profile::set_profile_picture,
             profile::remove_profile_picture,
             task_view::split_series,
+            channels::list_channels,
+            channels::save_channel,
+            channels::delete_channel,
+            channels::test_channel,
+            channels::channel_deliveries,
             connected_apps::list_connected_apps,
             connected_apps::sign_out_connected_app,
             export::export_data,

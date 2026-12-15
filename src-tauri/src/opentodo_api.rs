@@ -1420,6 +1420,55 @@ pub async fn calendar_subscriptions(
                 .json(&json!({}))
         }
         FeedCall::Delete(id) => {
+/// One call to the notification channels of the account.
+pub enum ChannelCall<'a> {
+    List,
+    Create(&'a Value, &'a str),
+    Change(&'a str, &'a Value),
+    Delete(&'a str),
+    Test(&'a str),
+    Deliveries(&'a str),
+}
+
+/// Reads or writes the channels that deliver the account's notifications. A secret
+/// in a body is sent and never kept; an answer never carries one back apart from the
+/// signing secret of a webhook, once.
+pub async fn notification_channels(
+    server_origin: &str,
+    token: &str,
+    call: ChannelCall<'_>,
+) -> Result<Value, String> {
+    let client = shared_client(server_origin)?;
+    let url = |tail: &str| endpoint(server_origin, &format!("/notification-channels{tail}"));
+    let checked = |id: &str| {
+        if valid_path_id(id) {
+            Ok(())
+        } else {
+            Err("This channel is no longer available.".to_owned())
+        }
+    };
+    let request = match call {
+        ChannelCall::List => client.get(url("")?),
+        ChannelCall::Create(body, key) => {
+            validate_idempotency_key(key)?;
+            client
+                .post(url("")?)
+                .header("Idempotency-Key", key)
+                .json(body)
+        }
+        ChannelCall::Change(id, body) => {
+            checked(id)?;
+            client.patch(url(&format!("/{id}"))?).json(body)
+        }
+        ChannelCall::Test(id) => {
+            checked(id)?;
+            client.post(url(&format!("/{id}/test"))?).json(&json!({}))
+        }
+        ChannelCall::Deliveries(id) => {
+            checked(id)?;
+            client.get(url(&format!("/{id}/deliveries"))?)
+        }
+        ChannelCall::Delete(id) => {
             checked(id)?;
             let response = client
                 .delete(url(&format!("/{id}"))?)

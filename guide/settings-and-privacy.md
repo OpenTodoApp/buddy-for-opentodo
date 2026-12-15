@@ -62,6 +62,11 @@ The request carries no token, server address, or task data. As with any web requ
 
 **Export your data** saves OpenTodo's full export of your account as one JSON file named `opentodo-export-YYYY-MM-DD.json` in your Downloads folder (a second one the same day gets `(2)`, and none replaces another). It asks first, because OpenTodo records every export in your server's security log and the file is not encrypted: keep it somewhere safe. The data goes from your server straight to the file; it never passes through Buddy's window. **Show in folder** opens the folder with the file selected. Attached files themselves stay in OpenTodo. If the export fails or is larger than 512 MB, no file is left behind.
 
+## Notification channels
+
+**Notification channels** sends your OpenTodo notifications to somewhere you already look: **ntfy**, **Pushover**, **Gotify**, or a **signed webhook** that your own service can check. **Show channels** reads them from your server; **Add a channel** asks for what the kind needs (an address and topic for ntfy, an application token and your user key for Pushover, an address and token for Gotify, an address for a webhook), the events to deliver, and whether to include task titles. **Test** sends a message now, **History** lists the last deliveries, **Turn off** and **Turn on** pause a channel, and **Delete…** asks first. OpenTodo turns a channel off after 20 failed messages in a row; turn it on again once it is fixed.
+
+Tokens and keys are sent to your server and nowhere else. Buddy does not keep them, and the server never shows one again, so to replace one you type a new one. A webhook's **signing secret** is shown once, right after you add it (or ask for a new one): copy it then. A server's owner can switch channels off, and then Buddy says so. Each account has up to six channels.
 ## Connected apps
 
 **Connected apps** lists the apps and AI apps signed in to your OpenTodo account: each with its name, for an AI app whether it can only read or can also change your tasks, and when it was last used. **Sign out…** asks first and ends that app's access, so it must connect again. Buddy never sees an app's token. An API token you made yourself is under **API tokens**.
