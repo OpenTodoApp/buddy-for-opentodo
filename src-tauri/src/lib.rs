@@ -4,6 +4,7 @@ mod api_tokens;
 mod app_menu;
 mod calendar;
 mod calendar_subscriptions;
+mod connected_apps;
 mod daily;
 mod desktop;
 mod dock_icon;
@@ -665,6 +666,8 @@ pub fn run() {
             calendar_subscriptions::save_calendar_subscription,
             calendar_subscriptions::refresh_calendar_subscription,
             calendar_subscriptions::delete_calendar_subscription,
+            connected_apps::list_connected_apps,
+            connected_apps::sign_out_connected_app,
             export::export_data,
             export::reveal_export,
             habit_board::habit_board,
