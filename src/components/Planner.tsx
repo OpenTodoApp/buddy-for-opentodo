@@ -19,6 +19,7 @@ import { calendarShortcuts, isTyping, plannerShortcuts, type Destination, type P
 import { ActivityList } from "./ActivityList";
 import { SearchEverything } from "./SearchEverything";
 import { Sidebar } from "./Sidebar";
+import { BulkBar } from "./BulkBar";
 import { ListForm } from "./ListForm";
 import { Habits, type HabitsHandle } from "./Habits";
 import { Trash, type TrashHandle } from "./Trash";
@@ -256,6 +257,8 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
   const [toggled, setToggled] = useState<ReadonlySet<string>>(readFolded);
   const [selected, setSelected] = useState<string | null>(null);
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
+  // Tasks marked in a list, to change together.
+  const [marked, setMarked] = useState<ReadonlySet<string>>(new Set());
   const [toast, setToast] = useState<Toast | null>(null);
   /** `from` is the task a subtask was opened from, to go back to. */
   const [opened, setOpened] = useState<{ id: string; start?: TaskMenu | "title"; from?: string } | null>(null);
@@ -543,6 +546,44 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
     }, "Could not move the task.");
   };
 
+  /** Runs one change on every marked task, one request each, and says how many it reached. */
+  const bulk = async (what: string, run: (row: PlanRow) => Promise<void>, skip?: (row: PlanRow) => string | null) => {
+    const rows = visible.filter((row) => marked.has(row.id));
+    if (rows.length === 0) return;
+    holding.current = true;
+    let changed = 0;
+    let failure = "";
+    const left = new Set(marked);
+    const skipped: string[] = [];
+    for (const row of rows) {
+      const reason = skip?.(row);
+      if (reason) { skipped.push(reason); continue; }
+      hold(row.id, true);
+      try {
+        await run(row);
+        changed += 1;
+        left.delete(row.id);
+      } catch (error) {
+        failure = problem(error, `Could not ${what}.`);
+      }
+    }
+    holding.current = false;
+    await load();
+    setBusy(new Set());
+    // The tasks that were not reached stay marked, so the change can be tried again.
+    for (const row of rows) if (skip?.(row)) left.delete(row.id);
+    setMarked(left);
+    const total = rows.length;
+    const extra = skipped.length > 0 ? ` ${skipped.length} left out: ${skipped[0]}` : "";
+    setToast(failure
+      ? { text: `Changed ${changed} of ${total}. ${failure}${extra}`, failed: true }
+      : { text: `${changed} ${changed === 1 ? "task" : "tasks"}: ${what}.${extra}` });
+  };
+
+  const bulkEdit = (what: string, edit: Record<string, unknown>, skip?: (row: PlanRow) => string | null) =>
+    bulk(what, (row) => invoke("update_task", { taskId: row.id, edit }).then(() => undefined), skip);
+  const repeating = (row: PlanRow) => (row.recurring ? "a repeating task keeps its dates in OpenTodo." : null);
+
   const moveToToday = async (rows: PlanRow[]) => {
     if (!data) return;
     setConfirmMove(false);
@@ -677,6 +718,7 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
   }, [load]);
 
   const changeView = (next: View) => {
+    setMarked(new Set());
     setList(null);
     // The Plan and the Agenda look ahead from today.
     if (next === "plan" || next === "agenda") setCursor(data?.today ?? isoDate(new Date()));
@@ -826,8 +868,26 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
     }
   };
 
+  const toggleMark = (id: string) => setMarked((current) => {
+    const next = new Set(current);
+    if (!next.delete(id)) next.add(id);
+    return next;
+  });
+
   const rowKey = (event: KeyboardEvent, row: PlanRow): boolean => {
     if (busy.has(row.id)) return false;
+    // With tasks marked, the keys that change a task change all of them.
+    if (marked.size > 0 && marked.has(row.id)) {
+      if (event.key === "c") void bulk("completed", (target) => invoke("set_task_completed", { taskId: target.id, completed: true, expectedDue: target.due }).then(() => undefined));
+      else if (["1", "2", "3", "4"].includes(event.key)) void bulkEdit(`priority ${event.key}`, { field: "priority", value: Number(event.key) });
+      else if (event.key !== "Delete" && event.key !== "Backspace") return rowKeyOne(event, row);
+      else return false;
+      return true;
+    }
+    return rowKeyOne(event, row);
+  };
+
+  const rowKeyOne = (event: KeyboardEvent, row: PlanRow): boolean => {
     const anchor = () => document.querySelector<HTMLElement>(`#plan-${CSS.escape(row.id)} .plan-date`)
       ?? document.getElementById(`plan-${row.id}`)
       ?? document.getElementById(`plan-deadline-${row.id}`);
@@ -869,6 +929,7 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
         setConfirmMove(false);
       } else if (event.key === "Escape") {
         if (chord.pending) chord.cancel();
+        else if (marked.size > 0) setMarked(new Set());
         // In its own window, Escape never leaves the Planner.
         else if (!calendar?.cancel() && !habitsRef.current?.cancel() && !trashRef.current?.cancel() && !windowed) onQuickAdd();
       } else if (modifier) {
@@ -901,10 +962,14 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
         else if (event.key === "q") addTask();
         else if (event.key === "[") chooseSidebar({ ...sidebar, hidden: !sidebar.hidden });
         else if (!page?.handle(event)) return;
+      } else if (event.key === "x" && row && !mode) {
+        toggleMark(row.id);
       } else if (["ArrowDown", "ArrowUp", "j", "k"].includes(event.key)) {
         const down = event.key === "ArrowDown" || event.key === "j";
         const next = index < 0 ? 0 : index + (down ? 1 : -1);
         const target = visible[Math.max(0, Math.min(next, visible.length - 1))];
+        // Shift with an arrow marks the row it leaves and the one it reaches.
+        if (event.shiftKey && target && row) setMarked((current) => new Set([...current, row.id, target.id]));
         if (target) select(target.id);
       } else if (event.key === "q") addTask();
       else if (event.key === "[") chooseSidebar({ ...sidebar, hidden: !sidebar.hidden });
@@ -1002,6 +1067,7 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
         data-drop-before={(near && !near.after) || undefined}
         data-drop-after={near?.after || undefined}
         data-selected={row.id === selected || undefined}
+        data-marked={marked.has(row.id) || undefined}
         style={row.depth ? { "--depth": Math.min(row.depth, 4) } as React.CSSProperties : undefined}
         data-nested={row.depth ? true : undefined}
         data-completed={row.completed || undefined}
@@ -1009,6 +1075,7 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
         data-dragged={sectionDrag.drag?.id === row.id || undefined}
         onMouseMove={() => { if (selected !== row.id) setSelected(row.id); }}
       >
+        <input type="checkbox" className="plan-mark" checked={marked.has(row.id)} aria-label={`Mark ${row.title}`} title="Mark to change several (x)" tabIndex={-1} onChange={() => toggleMark(row.id)} />
         <button
           type="button"
           className="tray-check"
@@ -1523,6 +1590,22 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
       {chord.pending && <GoCard onChoose={goTo} />}
       {help && <ShortcutSheet sections={mode ? calendarShortcuts(MOD_KEY) : plannerShortcuts(MOD_KEY)} onClose={() => setHelp(false)} />}
 
+      {marked.size > 0 && (
+        <BulkBar
+          count={marked.size}
+          suggestions={data?.suggestions ?? null}
+          busy={holding.current || busy.size > 0}
+          onComplete={() => void bulk("completed", (row) => invoke("set_task_completed", { taskId: row.id, completed: true, expectedDue: row.due }).then(() => undefined))}
+          onDue={(change) => {
+            if (change.date === undefined) return;
+            void bulkEdit(change.date === null ? "date cleared" : "date set", change.date === null ? { field: "dueClear" } : { field: "dueDate", value: change.date }, repeating);
+          }}
+          onPriority={(priority) => void bulkEdit(priority < 4 ? `priority ${priority}` : "priority removed", { field: "priority", value: priority })}
+          onProject={(id) => void bulk(id ? "moved to the project" : "taken out of their project", (row) => invoke("update_task", { taskId: row.id, edit: { field: "project", id } }).then(() => undefined))}
+          onLabel={(id) => void bulkEdit("label added", { field: "label", id, selected: true })}
+          onClear={() => setMarked(new Set())}
+        />
+      )}
       {toast && (
         <div className="tray-toast planner-toast" role="status" data-failed={toast.failed || undefined}>
           <span>{toast.text}</span>

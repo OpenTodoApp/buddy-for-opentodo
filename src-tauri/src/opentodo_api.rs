@@ -1280,6 +1280,59 @@ pub async fn next_chunk(response: &mut Response) -> Result<Option<Vec<u8>>, Stri
         .map_err(|_| "Could not read the OpenTodo response.".to_owned())
 }
 
+/// Which list of signed-in apps a call is about.
+#[derive(Clone, Copy)]
+pub enum AppList {
+    /// Apps signed in with their own token (`/me/apps`).
+    Apps,
+    /// AI apps connected through OAuth (`/me/oauth-grants`).
+    Grants,
+}
+
+impl AppList {
+    fn path(self) -> &'static str {
+        match self {
+            Self::Apps => "/me/apps",
+            Self::Grants => "/me/oauth-grants",
+        }
+    }
+}
+
+pub async fn list_signed_in_apps(
+    server_origin: &str,
+    token: &str,
+    list: AppList,
+) -> Result<Value, String> {
+    let request = shared_client(server_origin)?
+        .get(endpoint(server_origin, list.path())?)
+        .bearer_auth(token);
+    Ok(send_json(request, token).await?.0)
+}
+
+/// Signs one app out. The server answers 204.
+pub async fn sign_out_app(
+    server_origin: &str,
+    token: &str,
+    list: AppList,
+    id: &str,
+) -> Result<(), String> {
+    if !valid_path_id(id) {
+        return Err("This app is no longer available.".into());
+    }
+    let response = shared_client(server_origin)?
+        .delete(endpoint(server_origin, &format!("{}/{id}", list.path()))?)
+        .bearer_auth(token)
+        .send()
+        .await
+        .map_err(|error| describe_transport_error(error, token))?;
+    let status = response.status();
+    if status.is_success() {
+        return Ok(());
+    }
+    let body = response.bytes().await.unwrap_or_default();
+    Err(describe_api_error(status, &body, token))
+}
+
 /// Sends one change of a project, label, or section and returns its id.
 pub async fn write_list(
     server_origin: &str,
