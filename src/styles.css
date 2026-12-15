@@ -1440,3 +1440,10 @@ button.reminder-text { cursor: pointer; }
 .profile-row input { flex: 1; min-width: 0; }
 .profile-avatar { display: grid; flex: 0 0 44px; width: 44px; height: 44px; place-items: center; overflow: hidden; border-radius: 50%; background: var(--sunken); color: var(--muted); font-size: 18px; font-weight: 650; }
 .profile-avatar img { width: 100%; height: 100%; object-fit: cover; }
+
+.plan-row:has(> .plan-mark) { position: relative; }
+.plan-mark { position: absolute; left: -20px; top: 50%; width: 14px; height: 14px; margin: -7px 0 0; accent-color: var(--accent); opacity: 0; cursor: pointer; }
+.plan-row:hover .plan-mark, .plan-row[data-selected] .plan-mark, .plan-row[data-marked] .plan-mark { opacity: 1; }
+.plan-row[data-marked] { background: color-mix(in oklab, var(--accent) 11%, transparent); }
+.bulk-bar { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 30; display: flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--edge); border-radius: 12px; background: var(--surface); box-shadow: 0 6px 24px rgb(0 0 0 / .14); }
+.bulk-bar > button { border: 1px solid var(--control-edge); border-radius: 7px; padding: 4px 10px; background: var(--surface); font: inherit; font-size: 12.5px; cursor: pointer; }

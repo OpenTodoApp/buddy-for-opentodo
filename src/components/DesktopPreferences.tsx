@@ -1,6 +1,7 @@
 import { ApiTokens } from "./ApiTokens";
 import { ProfileSettings } from "./ProfileSettings";
 import { ExportSettings } from "./ExportSettings";
+import { ConnectedApps } from "./ConnectedApps";
 import { invoke } from "@tauri-apps/api/core";
 import { forgetAccountChoices } from "./signOut";
 import { useEffect, useState } from "react";
@@ -403,6 +404,8 @@ export function DesktopPreferences({ onChangeAccount, onSignedOut }: { onChangeA
         {account && <ProfileSettings />}
 
         {account && <ApiTokens />}
+
+        {account && <ConnectedApps />}
 
         {account && <ExportSettings />}
 
