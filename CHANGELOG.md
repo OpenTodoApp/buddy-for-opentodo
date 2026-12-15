@@ -4,7 +4,7 @@ This changelog records user-visible changes. Releases follow [Semantic Versionin
 
 ## [Unreleased]
 
-## [0.11.0] - 2026-12-16
+## [0.11.0] - 2026-12-15
 
 Buddy 0.11.0 brings more of OpenTodo to your desktop: change many tasks at once, habits you can make and shape, your own fields on a task, a Journal for your days, and a Settings page that covers your notification channels, weekly digest, e-mail to task, calendars, and connected apps.
 
