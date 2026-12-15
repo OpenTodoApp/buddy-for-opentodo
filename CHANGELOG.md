@@ -4,6 +4,10 @@ This changelog records user-visible changes. Releases follow [Semantic Versionin
 
 ## [Unreleased]
 
+### Fixed
+
+- Settings no longer jumps back to Quick Add right after opening from the tray on some Wayland setups: a repeating Escape key event is now ignored instead of going back a page (#80).
+
 ### Changed
 
 - Releases and CI build faster and recover from a failed platform without starting over: a version mismatch fails in seconds, platforms build independently, a single platform can be built again by hand, and the Rust build is cached (#271).
