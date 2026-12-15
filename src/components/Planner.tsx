@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from "react";
 import { Calendar, placeText, readHidden, type CalendarHandle, type Change } from "./Calendar";
 import { addDays, clock, daysBetween, daysText, rangeFor, type CalendarData, type CalendarMode, type CalendarTask, type DateAction, type Place } from "./calendarModel";
 import { readDayHours, readFirstDay, readViewChoices, writeViewChoices, type ViewChoices } from "./calendarSettings";
@@ -9,6 +9,11 @@ import { NowNext, type Schedule } from "./NowNext";
 import { Face, WorkspaceSwitcher } from "./WorkspaceSwitcher";
 import { ALL_WORKSPACES, allowedInAll, readWorkspace, rememberWorkspaces, workspaceOf, writeWorkspace, type WorkspaceInfo } from "./workspaceModel";
 import { PageButtons } from "./PageBar";
+import { ProjectNotePanel, ProjectNotes } from "./ProjectNotes";
+import { findNoteLinks } from "./noteLinks";
+import { peekNote } from "./noteIo";
+import { internalLink } from "./notesModel";
+import { useProjectNotes } from "./useProjectNotes";
 import { MOD_KEY } from "./platform";
 import { byDay, minutesText, movable, shortened, SHORT_LIST, type PlanRow, inboxGroups, type Heading } from "./plannerModel";
 import { DateMenu, type DueChange } from "./QuickToolbar";
@@ -279,6 +284,12 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
   const trashRef = useRef<TrashHandle>(null);
   const notesRef = useRef<NotesHandle>(null);
   const [wantedNote, setWantedNote] = useState<{ id: string } | null>(null);
+  /** The note of the open project that is read beside its list, and whether it starts in writing. */
+  const [projectNote, setProjectNote] = useState<{ id: string; writing: boolean } | null>(null);
+  const [, redrawDrafts] = useReducer((count: number) => count + 1, 0);
+  const inProject = view === "list" && list?.kind === "project" ? list.id : null;
+  const projectNotesData = useProjectNotes(inProject, data);
+  useEffect(() => setProjectNote(null), [inProject]);
   const [searching, setSearching] = useState(false);
   const [firstDay, setFirstDay] = useState(readFirstDay);
   const [dayMinutes, setDayMinutes] = useState(() => readDayHours() * 60);
@@ -805,6 +816,19 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
     setFinding(null);
     lastIndex.current = 0;
     (document.activeElement as HTMLElement | null)?.blur();
+  };
+
+  /** A link followed from a note read beside a project's list. */
+  const openProjectNoteLink = (link: string) => {
+    const inside = internalLink(link);
+    if (!inside) void invoke("open_note_link", { link }).catch((reason) => setToast({ text: problem(reason, "Could not open the link."), failed: true }));
+    else if (inside.kind === "task") void invoke("reach_task", { taskId: inside.id }).then(() => setOpened({ id: inside.id })).catch((reason) => setToast({ text: problem(reason, "Could not open the task."), failed: true }));
+    else if (inside.kind === "project") openList({ kind: "project", id: inside.id });
+    else if (projectNotesData.rows?.some((row) => row.id === inside.id)) setProjectNote({ id: inside.id, writing: false });
+    else {
+      setWantedNote({ id: inside.id });
+      changeView("notes");
+    }
   };
 
   /** Quick Add, filing into the list in view. */
@@ -1368,7 +1392,7 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
           onMessage={(text, failed) => setToast({ text, failed })}
         />
       ) : (
-      <main className="planner-main" onScroll={() => setDating(null)}>
+      <main className="planner-main" data-pane={Boolean(inProject && projectNote) || undefined} onScroll={() => setDating(null)}>
         <div className="planner-content" style={columns}>
           <header className="planner-header" data-tauri-drag-region>
             <div data-tauri-drag-region>
@@ -1414,6 +1438,17 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
                 </button>
               ))}
             </div>
+          )}
+
+          {inProject && (
+            <ProjectNotes
+              rows={projectNotesData.rows}
+              openId={projectNote?.id ?? null}
+              onOpen={(id, writing = false) => setProjectNote({ id, writing })}
+              projectId={inProject}
+              onAdded={projectNotesData.reload}
+              onMessage={(text, failed) => setToast({ text, failed })}
+            />
           )}
 
           {!data || ((view === "list" || view === "anytime") && !shown) ? (!error && <p className="planner-loading">Loading your tasks…</p>)
@@ -1498,6 +1533,23 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
           )}
           {hidden > 0 && <p className="planner-loading">{hidden} more in OpenTodo.</p>}
         </div>
+        {inProject && projectNote && projectNotesData.rows?.find((row) => row.id === projectNote.id) && (
+          <ProjectNotePanel
+            row={projectNotesData.rows.find((row) => row.id === projectNote.id)!}
+            writing={projectNote.writing}
+            stamp={data}
+            keep={projectNotesData.keep}
+            redraw={redrawDrafts}
+            onClose={() => setProjectNote(null)}
+            onOpenInNotes={() => {
+              setWantedNote({ id: projectNote.id });
+              changeView("notes");
+            }}
+            onOpenLink={openProjectNoteLink}
+            links={(query) => findNoteLinks(query, data?.suggestions.projects ?? [], projectNotesData.rows ?? [], projectNote.id)}
+            readNote={peekNote}
+          />
+        )}
       </main>
       )}
 

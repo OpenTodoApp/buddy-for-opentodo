@@ -4,6 +4,10 @@ This changelog records user-visible changes. Releases follow [Semantic Versionin
 
 ## [Unreleased]
 
+### Added
+
+- **Notes inside a project.** A project's page lists its notes as a Notes group above its tasks, with **Add note** that files the new note in the project. A click opens a note beside the list, where you read it and write in it with a click; it saves as you type, and **Open in Notes** goes to the full page.
+
 ## [0.11.0] - 2026-12-15
 
 Buddy 0.11.0 brings more of OpenTodo to your desktop: change many tasks at once, habits you can make and shape, your own fields on a task, a Journal for your days, and a Settings page that covers your notification channels, weekly digest, e-mail to task, calendars, and connected apps.

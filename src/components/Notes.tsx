@@ -5,13 +5,12 @@ import { DailyCalendar } from "./DailyCalendar";
 import { Drawing } from "./LazyDrawing";
 import { MarkdownEditor } from "./LazyMarkdownEditor";
 import type { MarkdownEditorHandle } from "./MarkdownEditor";
-import type { LinkTarget } from "./linkModel";
-import type { NoteReader } from "./noteEmbeds";
-import { PRIORITY_HUES } from "./SearchPanel";
-import { anyUnsaved, draftOf, dropDraft, editDraft, isUnsaved, saveDraft, type Saver, type Reader } from "./noteDrafts";
+import { findNoteLinks } from "./noteLinks";
+import { peekNote, readNoteAgain, saveNoteText } from "./noteIo";
+import { anyUnsaved, draftOf, dropDraft, editDraft, isUnsaved, saveDraft } from "./noteDrafts";
 import { FormattingBar } from "./FormattingBar";
 import { Journal, type JournalHandle } from "./Journal";
-import { foldName, type CaptureSuggestions } from "./captureSuggestions";
+import type { CaptureSuggestions } from "./captureSuggestions";
 import { NoteFiling } from "./NoteFiling";
 import { NewNoteDraft, type FreshNote } from "./NewNoteDraft";
 import { NoteListTools } from "./NoteListTools";
@@ -78,10 +77,9 @@ const CALENDAR_KEY = "buddy.notesCalendar";
 const MODE_KEY = "buddy.noteMode";
 const VIEW_KEY = "buddy.notesView";
 
-const save: Saver = (noteId, text, version) => invoke("save_note", { noteId, text, version });
-const readAgain: Reader = (noteId) => invoke("read_note", { noteId });
-/** A note shown inside another, without becoming the one shown. */
-const peek: NoteReader = (noteId) => invoke("peek_note", { noteId });
+const save = saveNoteText;
+const readAgain = readNoteAgain;
+const peek = peekNote;
 
 function localDay(): string {
   const now = new Date();
@@ -469,17 +467,7 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
     } else onMessage("That note is not in this list.");
   };
 
-  const findLinks = async (query: string): Promise<LinkTarget[]> => {
-    const found = await invoke<{ tasks: { id: string; title: string; completed: boolean; priority: number; projectId: string | null }[]; notes: { id: string; title: string }[] }>("look_up", { query });
-    const projects = suggestions?.projects ?? [];
-    const named = (id: string | null | undefined) => projects.find((item) => item.id === id)?.name;
-    const wanted = foldName(query.trim());
-    return [
-      ...found.tasks.slice(0, 6).map((task): LinkTarget => ({ kind: "task", id: task.id, title: task.title, hue: PRIORITY_HUES[task.priority - 1], detail: task.completed ? "Done" : named(task.projectId) })),
-      ...found.notes.filter((item) => item.id !== selected).slice(0, 6).map((item): LinkTarget => ({ kind: "note", id: item.id, title: item.title, detail: named(list?.notes.find((row) => row.id === item.id)?.projectId) })),
-      ...projects.filter((item) => foldName(item.name).includes(wanted)).slice(0, 4).map((item): LinkTarget => ({ kind: "project", id: item.id, title: item.name, color: item.color })),
-    ];
-  };
+  const findLinks = (query: string) => findNoteLinks(query, suggestions?.projects ?? [], list?.notes ?? [], selected);
 
   const chooseMode = (next: Mode, focus = next !== "preview") => {
     focusEditor.current = focus;

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { drawingName, filterNotes, internalLink, noteFilters, monthWeeks, noteGroups, notesShown, pictureIds, plainPreview, withDrawing } from "../src/components/notesModel.ts";
+import { drawingName, filterNotes, internalLink, noteFilters, monthWeeks, noteGroups, notesShown, pictureIds, plainPreview, projectNotes, withDrawing } from "../src/components/notesModel.ts";
 
 test("shows the first words without Markdown", () => {
   assert.equal(plainPreview("# Plan\n\n- [ ] Send **the** ==summary==\n> [!note]\n> See [[Atlas|the map]] and [docs](https://example.com)"), "Plan Send the summary See the map and docs");
@@ -71,4 +71,16 @@ test("keeps shelved notes out of every list but their own", () => {
   const named = [{ id: "p", name: "Work" }];
   assert.deepEqual(noteFilters(notes, named, [], "all").map(([id]) => id), ["all", "p:p", "shelved"]);
   assert.deepEqual(noteFilters([notes[0]], named, [], "all").map(([id]) => id), ["all", "p:p"]);
+});
+
+test("lists a project's notes newest first, without shelved ones or other projects'", () => {
+  const rows = [
+    note("old", 1, { projectId: "p1", shelved: false }),
+    note("new", 3, { projectId: "p1", shelved: false }),
+    note("away", 5, { projectId: "p2", shelved: false }),
+    note("loose", 4, { shelved: false }),
+    note("shelved", 6, { projectId: "p1", shelved: true }),
+  ];
+  assert.deepEqual(projectNotes(rows, "p1").map((row) => row.id), ["new", "old"]);
+  assert.deepEqual(projectNotes(rows, "none"), []);
 });
