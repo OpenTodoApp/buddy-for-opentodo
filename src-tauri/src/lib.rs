@@ -8,6 +8,7 @@ mod channels;
 mod connected_apps;
 mod daily;
 mod desktop;
+mod digest;
 mod dock_icon;
 mod export;
 mod file_drop;
@@ -682,6 +683,8 @@ pub fn run() {
             channels::delete_channel,
             channels::test_channel,
             channels::channel_deliveries,
+            digest::get_digest,
+            digest::set_digest,
             connected_apps::list_connected_apps,
             connected_apps::sign_out_connected_app,
             export::export_data,

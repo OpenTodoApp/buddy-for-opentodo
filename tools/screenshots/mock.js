@@ -357,6 +357,8 @@ window.__TAURI_INTERNALS__ = {
       case "delete_channel": window.__channels = window.__channels.filter((c) => c.id !== args.id); return null;
       case "test_channel": return args.id === "c2" ? { delivered: false, statusCode: 500, error: "server error" } : { delivered: true, statusCode: 200, error: null };
       case "channel_deliveries": return [{ id: "d1", event: "reminder", status: "delivered", attempts: 1, lastStatusCode: 200, lastError: null, createdAt: Date.now() - 3600000, deliveredAt: Date.now() - 3590000 }];
+      case "get_digest": return window.__digest ??= { available: true, encryption: false, enabled: true, weekday: 1, hour: 8, timeZone: "Europe/Lisbon", nextSendAt: Date.now() + 86400000 * 3, lastOutcome: "sent" };
+      case "set_digest": window.__digest = { ...window.__digest, ...args.change }; return window.__digest;
       case "list_connected_apps": return (window.__apps ??= [
         { id: "a1", kind: "app", name: "Firefox on macOS", scope: null, allWorkspaces: true, createdAt: Date.now() - 9e8, lastUsedAt: Date.now() - 3600000 },
         { id: "g1", kind: "ai", name: "Gemini", scope: "agent", allWorkspaces: true, createdAt: Date.now() - 9e8, lastUsedAt: Date.now() - 6 * 86400000 },

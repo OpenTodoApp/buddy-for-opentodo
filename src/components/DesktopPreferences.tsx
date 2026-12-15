@@ -3,6 +3,7 @@ import { ProfileSettings } from "./ProfileSettings";
 import { ChannelSettings } from "./ChannelSettings";
 import { ExportSettings } from "./ExportSettings";
 import { CalendarSubscriptions } from "./CalendarSubscriptions";
+import { DigestSettings } from "./DigestSettings";
 import { ConnectedApps } from "./ConnectedApps";
 import { invoke } from "@tauri-apps/api/core";
 import { forgetAccountChoices } from "./signOut";
@@ -409,6 +410,7 @@ export function DesktopPreferences({ onChangeAccount, onSignedOut }: { onChangeA
 
         {account && <CalendarSubscriptions />}
         {account && <ChannelSettings />}
+        {account && <DigestSettings />}
         {account && <ConnectedApps />}
 
         {account && <ExportSettings />}

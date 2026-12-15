@@ -1483,6 +1483,17 @@ pub async fn notification_channels(
             let body = response.bytes().await.unwrap_or_default();
             return Err(describe_api_error(status, &body, token));
         }
+/// Reads the weekly digest settings, or changes them with `change`.
+pub async fn email_digest(
+    server_origin: &str,
+    token: &str,
+    change: Option<&Value>,
+) -> Result<Value, String> {
+    let client = shared_client(server_origin)?;
+    let url = endpoint(server_origin, "/me/email-digest")?;
+    let request = match change {
+        Some(body) => client.put(url).json(body),
+        None => client.get(url),
     };
     Ok(send_json(request.bearer_auth(token), token).await?.0)
 }

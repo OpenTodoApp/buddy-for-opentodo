@@ -1466,3 +1466,4 @@ button.reminder-text { cursor: pointer; }
 .bulk-bar { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 30; display: flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--edge); border-radius: 12px; background: var(--surface); box-shadow: 0 6px 24px rgb(0 0 0 / .14); }
 .bulk-bar > button { border: 1px solid var(--control-edge); border-radius: 7px; padding: 4px 10px; background: var(--surface); font: inherit; font-size: 12.5px; cursor: pointer; }
 .feed-dot { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; }
+.digest-when { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; color: var(--muted); font-size: 12px; font-weight: 600; }
