@@ -1235,6 +1235,26 @@ pub async fn list_sections(server_origin: &str, token: &str) -> Result<Value, St
     Ok(sections)
 }
 
+/// The definitions of custom fields, as `{fields}`.
+pub async fn list_fields(server_origin: &str, token: &str) -> Result<Value, String> {
+    let client = shared_client(server_origin)?;
+    let request = client
+        .get(endpoint(server_origin, "/fields")?)
+        .bearer_auth(token);
+    let (fields, _) = send_json_with_limit(request, token, MAX_SUGGESTION_RESPONSE_BYTES).await?;
+    Ok(fields)
+}
+
+/// The projects, as `{projects}`.
+pub async fn list_projects(server_origin: &str, token: &str) -> Result<Value, String> {
+    let client = shared_client(server_origin)?;
+    let request = client
+        .get(endpoint(server_origin, "/projects")?)
+        .bearer_auth(token);
+    let (projects, _) = send_json_with_limit(request, token, MAX_SUGGESTION_RESPONSE_BYTES).await?;
+    Ok(projects)
+}
+
 /// The start of the full export, ready to be read in pieces. A refusal is described.
 pub async fn export_response(server_origin: &str, token: &str) -> Result<Response, String> {
     let response = shared_client(server_origin)?

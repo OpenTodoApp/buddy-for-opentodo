@@ -32,6 +32,7 @@ mod search;
 mod server_status;
 mod subtasks;
 mod task_comments;
+mod task_fields;
 mod task_history;
 mod task_reminders;
 mod task_view;
@@ -666,6 +667,8 @@ pub fn run() {
             calendar_subscriptions::save_calendar_subscription,
             calendar_subscriptions::refresh_calendar_subscription,
             calendar_subscriptions::delete_calendar_subscription,
+            task_fields::task_fields,
+            task_fields::set_task_field,
             connected_apps::list_connected_apps,
             connected_apps::sign_out_connected_app,
             export::export_data,
