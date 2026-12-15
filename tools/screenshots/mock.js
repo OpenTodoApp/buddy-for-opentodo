@@ -327,6 +327,11 @@ window.__TAURI_INTERNALS__ = {
         { id: "f-paid", name: "Paid", kind: "checkbox", options: [], value: true },
       ];
       case "set_task_field": return args.value ?? null;
+      case "get_profile": return window.__profile ??= { userId: "me", name: "Gil Ibarra", avatarVersion: 0 };
+      case "set_profile_name": window.__profile = { ...(window.__profile ?? { userId: "me", avatarVersion: 0 }), name: args.name }; return window.__profile;
+      case "set_profile_picture": window.__profile = { ...(window.__profile ?? { userId: "me", name: "Gil Ibarra" }), avatarVersion: (window.__profile?.avatarVersion ?? 0) + 1 }; return window.__profile;
+      case "remove_profile_picture": window.__profile = { ...window.__profile, avatarVersion: 0 }; return window.__profile;
+      case "profile_picture": return Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="), (c) => c.charCodeAt(0)).buffer;
       case "export_data": return { fileName: "opentodo-export-2026-12-14.json", folder: "/Users/you/Downloads" };
       case "reveal_export": return null;
       case "list_calendar_subscriptions": return { disabled: false, subscriptions: (window.__feeds ??= [

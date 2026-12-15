@@ -26,6 +26,7 @@ mod planner;
 mod planner_window;
 mod pointer;
 mod portable;
+mod profile;
 mod reminders;
 mod reposition;
 mod search;
@@ -669,6 +670,11 @@ pub fn run() {
             calendar_subscriptions::delete_calendar_subscription,
             task_fields::task_fields,
             task_fields::set_task_field,
+            profile::get_profile,
+            profile::set_profile_name,
+            profile::profile_picture,
+            profile::set_profile_picture,
+            profile::remove_profile_picture,
             connected_apps::list_connected_apps,
             connected_apps::sign_out_connected_app,
             export::export_data,

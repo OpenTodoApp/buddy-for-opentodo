@@ -1,4 +1,5 @@
 import { ApiTokens } from "./ApiTokens";
+import { ProfileSettings } from "./ProfileSettings";
 import { ExportSettings } from "./ExportSettings";
 import { CalendarSubscriptions } from "./CalendarSubscriptions";
 import { ConnectedApps } from "./ConnectedApps";
@@ -400,6 +401,8 @@ export function DesktopPreferences({ onChangeAccount, onSignedOut }: { onChangeA
             </div>
           )}
         </section>
+
+        {account && <ProfileSettings />}
 
         {account && <ApiTokens />}
 
