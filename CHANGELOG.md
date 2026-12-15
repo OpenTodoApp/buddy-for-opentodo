@@ -4,6 +4,10 @@ This changelog records user-visible changes. Releases follow [Semantic Versionin
 
 ## [Unreleased]
 
+### Fixed
+
+- Settings no longer jumps back to Quick Add right after opening from the tray on some Wayland setups: a repeating Escape key event is now ignored instead of going back a page (#80).
+
 ## [0.11.0] - 2026-12-15
 
 Buddy 0.11.0 brings more of OpenTodo to your desktop: change many tasks at once, habits you can make and shape, your own fields on a task, a Journal for your days, and a Settings page that covers your notification channels, weekly digest, e-mail to task, calendars, and connected apps.

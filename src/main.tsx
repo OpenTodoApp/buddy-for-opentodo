@@ -3,9 +3,11 @@ import { App } from "./App";
 import { IS_MAC } from "./components/platform";
 import "./styles.css";
 import { followTimeFormat } from "./components/timeFormatSync";
+import { ignoreHeldEscape } from "./components/heldEscape";
 
 if (!IS_MAC) document.documentElement.classList.add("flat-cards");
 followTimeFormat();
+ignoreHeldEscape(window);
 
 const rootElement = document.getElementById("root");
 
