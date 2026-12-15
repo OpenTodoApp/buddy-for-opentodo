@@ -1,5 +1,6 @@
 import { ApiTokens } from "./ApiTokens";
 import { ExportSettings } from "./ExportSettings";
+import { CalendarSubscriptions } from "./CalendarSubscriptions";
 import { ConnectedApps } from "./ConnectedApps";
 import { invoke } from "@tauri-apps/api/core";
 import { forgetAccountChoices } from "./signOut";
@@ -402,6 +403,7 @@ export function DesktopPreferences({ onChangeAccount, onSignedOut }: { onChangeA
 
         {account && <ApiTokens />}
 
+        {account && <CalendarSubscriptions />}
         {account && <ConnectedApps />}
 
         {account && <ExportSettings />}

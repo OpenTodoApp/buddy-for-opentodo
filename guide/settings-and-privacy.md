@@ -51,6 +51,10 @@ While it runs, Buddy asks GitHub once a day for the latest releases of this proj
 
 The request carries no token, server address, or task data. As with any web request, GitHub sees your IP address, and the request names the app (`buddy-for-opentodo`). Clear **Check for new versions** in Settings to turn it off.
 
+## Calendar subscriptions
+
+**Calendar subscriptions** lists the calendars from other places that OpenTodo reads, such as a team or holiday calendar. **Add a calendar** takes its iCalendar address (`https://` or `webcal://`), a name, and a colour; OpenTodo fetches it once before saving, so a wrong address is reported at once. **Update now** fetches again, **Edit** renames or recolours it (type a new address only to replace the current one), and **Remove…** asks first. These addresses are often private, so Buddy shows only the site, never the full address. Up to 10 calendars per account; the server's owner must have the feature on. The events show in the Planner's calendar and cannot be edited there.
+
 ## Export your data
 
 **Export your data** saves OpenTodo's full export of your account as one JSON file named `opentodo-export-YYYY-MM-DD.json` in your Downloads folder (a second one the same day gets `(2)`, and none replaces another). It asks first, because OpenTodo records every export in your server's security log and the file is not encrypted: keep it somewhere safe. The data goes from your server straight to the file; it never passes through Buddy's window. **Show in folder** opens the folder with the file selected. Attached files themselves stay in OpenTodo. If the export fails or is larger than 512 MB, no file is left behind.
