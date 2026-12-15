@@ -212,26 +212,6 @@ pub async fn write_occurrence(
     Ok(task)
 }
 
-/// Changes a repeating task from `from` on: its rule ends the day before and a new
-/// series, returned as a task, starts there with the changes.
-pub async fn split_task(
-    server_origin: &str,
-    token: &str,
-    task_id: &str,
-    from: &str,
-    changes: &Value,
-) -> Result<Value, String> {
-    if from.len() != 10 || chrono::NaiveDate::parse_from_str(from, "%Y-%m-%d").is_err() {
-        return Err("That is not a valid date.".into());
-    }
-    let url = format!("{}/split", task_endpoint(server_origin, task_id)?);
-    let request = shared_client(server_origin)?
-        .post(url)
-        .bearer_auth(token)
-        .json(&json!({ "from": from, "changes": changes }));
-    Ok(send_json(request, token).await?.0)
-}
-
 /// Whether the account keeps the open subtasks of a task that is completed,
 /// from `GET /api/v1/me`. A server that does not send the field completes them.
 pub async fn keeps_open_subtasks(server_origin: &str, token: &str) -> Result<bool, String> {
@@ -1255,6 +1235,150 @@ pub async fn list_sections(server_origin: &str, token: &str) -> Result<Value, St
     Ok(sections)
 }
 
+/// The start of the full export, ready to be read in pieces. A refusal is described.
+pub async fn export_response(server_origin: &str, token: &str) -> Result<Response, String> {
+    let response = shared_client(server_origin)?
+        .get(endpoint(server_origin, "/export")?)
+        .bearer_auth(token)
+        .send()
+        .await
+        .map_err(|error| describe_transport_error(error, token))?;
+    let status = response.status();
+    if status.is_success() {
+        return Ok(response);
+    }
+    let body = read_response_with_limit(response, MAX_RESPONSE_BYTES).await?;
+    Err(describe_api_error(status, &body, token))
+}
+
+/// The next piece of a response, or none at its end.
+pub async fn next_chunk(response: &mut Response) -> Result<Option<Vec<u8>>, String> {
+    response
+        .chunk()
+        .await
+        .map(|chunk| chunk.map(|bytes| bytes.to_vec()))
+        .map_err(|_| "Could not read the OpenTodo response.".to_owned())
+}
+
+/// One call to the account's calendar subscriptions (iCalendar addresses).
+pub enum FeedCall<'a> {
+    List,
+    Create(&'a Value, &'a str),
+    Change(&'a str, &'a Value),
+    Refresh(&'a str),
+    Delete(&'a str),
+}
+
+pub async fn calendar_subscriptions(
+    server_origin: &str,
+    token: &str,
+    call: FeedCall<'_>,
+) -> Result<Value, String> {
+    let client = shared_client(server_origin)?;
+    let url = |tail: &str| {
+        endpoint(
+            server_origin,
+            &format!("/calendar-feeds/subscriptions{tail}"),
+        )
+    };
+    let checked = |id: &str| {
+        if valid_path_id(id) {
+            Ok(())
+        } else {
+            Err("This calendar is no longer available.".to_owned())
+        }
+    };
+    let request = match call {
+        FeedCall::List => client.get(url("")?),
+        FeedCall::Create(body, key) => {
+            validate_idempotency_key(key)?;
+            client
+                .post(url("")?)
+                .header("Idempotency-Key", key)
+                .json(body)
+        }
+        FeedCall::Change(id, body) => {
+            checked(id)?;
+            client.patch(url(&format!("/{id}"))?).json(body)
+        }
+        FeedCall::Refresh(id) => {
+            checked(id)?;
+            client
+                .post(url(&format!("/{id}/refresh"))?)
+                .json(&json!({}))
+        }
+        FeedCall::Delete(id) => {
+            checked(id)?;
+            let response = client
+                .delete(url(&format!("/{id}"))?)
+                .bearer_auth(token)
+                .send()
+                .await
+                .map_err(|error| describe_transport_error(error, token))?;
+            let status = response.status();
+            if status.is_success() {
+                return Ok(Value::Null);
+            }
+            let body = response.bytes().await.unwrap_or_default();
+            return Err(describe_api_error(status, &body, token));
+        }
+    };
+    Ok(send_json(request.bearer_auth(token), token).await?.0)
+}
+
+/// Which list of signed-in apps a call is about.
+#[derive(Clone, Copy)]
+pub enum AppList {
+    /// Apps signed in with their own token (`/me/apps`).
+    Apps,
+    /// AI apps connected through OAuth (`/me/oauth-grants`).
+    Grants,
+}
+
+impl AppList {
+    fn path(self) -> &'static str {
+        match self {
+            Self::Apps => "/me/apps",
+            Self::Grants => "/me/oauth-grants",
+        }
+    }
+}
+
+pub async fn list_signed_in_apps(
+    server_origin: &str,
+    token: &str,
+    list: AppList,
+) -> Result<Value, String> {
+    let request = shared_client(server_origin)?
+        .get(endpoint(server_origin, list.path())?)
+        .bearer_auth(token);
+    Ok(send_json(request, token).await?.0)
+}
+
+/// Signs one app out. The server answers 204.
+pub async fn sign_out_app(
+    server_origin: &str,
+    token: &str,
+    list: AppList,
+    id: &str,
+) -> Result<(), String> {
+    if !valid_path_id(id) {
+        return Err("This app is no longer available.".into());
+    }
+    let response = shared_client(server_origin)?
+        .delete(endpoint(server_origin, &format!("{}/{id}", list.path()))?)
+        .bearer_auth(token)
+        .send()
+        .await
+        .map_err(|error| describe_transport_error(error, token))?;
+    let status = response.status();
+    if status.is_success() {
+        return Ok(());
+    }
+    let body = response.bytes().await.unwrap_or_default();
+    Err(describe_api_error(status, &body, token))
+}
+
 /// The definitions of custom fields, as `{fields}`.
 pub async fn list_fields(server_origin: &str, token: &str) -> Result<Value, String> {
     let client = shared_client(server_origin)?;
@@ -1347,79 +1471,26 @@ pub async fn avatar_bytes(
     Ok(body)
 }
 
-/// The start of the full export, ready to be read in pieces. A refusal is described.
-pub async fn export_response(server_origin: &str, token: &str) -> Result<Response, String> {
-    let response = shared_client(server_origin)?
-        .get(endpoint(server_origin, "/export")?)
-        .bearer_auth(token)
-        .send()
-        .await
-        .map_err(|error| describe_transport_error(error, token))?;
-    let status = response.status();
-    if status.is_success() {
-        return Ok(response);
-    }
-    let body = read_response_with_limit(response, MAX_RESPONSE_BYTES).await?;
-    Err(describe_api_error(status, &body, token))
-}
-
-/// The next piece of a response, or none at its end.
-pub async fn next_chunk(response: &mut Response) -> Result<Option<Vec<u8>>, String> {
-    response
-        .chunk()
-        .await
-        .map(|chunk| chunk.map(|bytes| bytes.to_vec()))
-        .map_err(|_| "Could not read the OpenTodo response.".to_owned())
-}
-
-/// One call to the account's calendar subscriptions (iCalendar addresses).
-pub enum FeedCall<'a> {
-    List,
-    Create(&'a Value, &'a str),
-    Change(&'a str, &'a Value),
-    Refresh(&'a str),
-    Delete(&'a str),
-}
-
-pub async fn calendar_subscriptions(
+/// Changes a repeating task from `from` on: its rule ends the day before and a new
+/// series, returned as a task, starts there with the changes.
+pub async fn split_task(
     server_origin: &str,
     token: &str,
-    call: FeedCall<'_>,
+    task_id: &str,
+    from: &str,
+    changes: &Value,
 ) -> Result<Value, String> {
-    let client = shared_client(server_origin)?;
-    let url = |tail: &str| {
-        endpoint(
-            server_origin,
-            &format!("/calendar-feeds/subscriptions{tail}"),
-        )
-    };
-    let checked = |id: &str| {
-        if valid_path_id(id) {
-            Ok(())
-        } else {
-            Err("This calendar is no longer available.".to_owned())
-        }
-    };
-    let request = match call {
-        FeedCall::List => client.get(url("")?),
-        FeedCall::Create(body, key) => {
-            validate_idempotency_key(key)?;
-            client
-                .post(url("")?)
-                .header("Idempotency-Key", key)
-                .json(body)
-        }
-        FeedCall::Change(id, body) => {
-            checked(id)?;
-            client.patch(url(&format!("/{id}"))?).json(body)
-        }
-        FeedCall::Refresh(id) => {
-            checked(id)?;
-            client
-                .post(url(&format!("/{id}/refresh"))?)
-                .json(&json!({}))
-        }
-        FeedCall::Delete(id) => {
+    if from.len() != 10 || chrono::NaiveDate::parse_from_str(from, "%Y-%m-%d").is_err() {
+        return Err("That is not a valid date.".into());
+    }
+    let url = format!("{}/split", task_endpoint(server_origin, task_id)?);
+    let request = shared_client(server_origin)?
+        .post(url)
+        .bearer_auth(token)
+        .json(&json!({ "from": from, "changes": changes }));
+    Ok(send_json(request, token).await?.0)
+}
+
 /// One call to the notification channels of the account.
 pub enum ChannelCall<'a> {
     List,
@@ -1483,6 +1554,10 @@ pub async fn notification_channels(
             let body = response.bytes().await.unwrap_or_default();
             return Err(describe_api_error(status, &body, token));
         }
+    };
+    Ok(send_json(request.bearer_auth(token), token).await?.0)
+}
+
 /// Reads the weekly digest settings, or changes them with `change`.
 pub async fn email_digest(
     server_origin: &str,
@@ -1494,6 +1569,10 @@ pub async fn email_digest(
     let request = match change {
         Some(body) => client.put(url).json(body),
         None => client.get(url),
+    };
+    Ok(send_json(request.bearer_auth(token), token).await?.0)
+}
+
 /// One call to the account's e-mail-to-task inbox.
 pub enum InboxCall<'a> {
     Read,
@@ -1517,59 +1596,6 @@ pub async fn email_inbox(
             .json(&json!({})),
     };
     Ok(send_json(request.bearer_auth(token), token).await?.0)
-}
-
-/// Which list of signed-in apps a call is about.
-#[derive(Clone, Copy)]
-pub enum AppList {
-    /// Apps signed in with their own token (`/me/apps`).
-    Apps,
-    /// AI apps connected through OAuth (`/me/oauth-grants`).
-    Grants,
-}
-
-impl AppList {
-    fn path(self) -> &'static str {
-        match self {
-            Self::Apps => "/me/apps",
-            Self::Grants => "/me/oauth-grants",
-        }
-    }
-}
-
-pub async fn list_signed_in_apps(
-    server_origin: &str,
-    token: &str,
-    list: AppList,
-) -> Result<Value, String> {
-    let request = shared_client(server_origin)?
-        .get(endpoint(server_origin, list.path())?)
-        .bearer_auth(token);
-    Ok(send_json(request, token).await?.0)
-}
-
-/// Signs one app out. The server answers 204.
-pub async fn sign_out_app(
-    server_origin: &str,
-    token: &str,
-    list: AppList,
-    id: &str,
-) -> Result<(), String> {
-    if !valid_path_id(id) {
-        return Err("This app is no longer available.".into());
-    }
-    let response = shared_client(server_origin)?
-        .delete(endpoint(server_origin, &format!("{}/{id}", list.path()))?)
-        .bearer_auth(token)
-        .send()
-        .await
-        .map_err(|error| describe_transport_error(error, token))?;
-    let status = response.status();
-    if status.is_success() {
-        return Ok(());
-    }
-    let body = response.bytes().await.unwrap_or_default();
-    Err(describe_api_error(status, &body, token))
 }
 
 /// Sends one change of a project, label, or section and returns its id.
