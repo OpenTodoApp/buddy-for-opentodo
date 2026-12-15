@@ -2,23 +2,12 @@ import { invoke } from "@tauri-apps/api/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 const SLIDES = [
-  { clip: "capture", title: "A note or a task, one shortcut each", text: "Press Command Option Space, type a title, and Shift Enter for the text. Drop or paste files to attach them. Command Option X turns it into a task, and back. Both shortcuts are yours to choose in Settings." },
-  { clip: "daily", title: "One note for your whole day", text: "Press Command Option J all day long. Each line joins today's note with its time, and you see the day grow below it. Files you paste or drop are attached." },
-  { clip: "task", title: "Everything about a task, in one screen", text: "Subtasks with their progress, comments, reminders, and the time you spent, without opening the browser. Press Enter on any task." },
-  { clip: "mention", title: "Mention a teammate", text: "Type @ in a comment and pick a member of a shared project. OpenTodo tells them, and comments now show who wrote them." },
-  { clip: "assign", title: "Hand a task over", text: "Press Shift A to give a task in a shared project to one of its members, or to nobody." },
-  { clip: "repeat", title: "Repeat a task", text: "Press r to choose how a task repeats, or write it in your own words. OpenTodo turns the words into its own rule." },
-  { clip: "reorder", title: "Your own order", text: "Drag tasks, sections, and labels, or press Alt with an arrow. Today and Upcoming can follow your manual order too." },
-  { clip: "dictate", title: "Say it, and it is a task", text: "Press the microphone or Command Shift D in Quick Add, speak for up to a minute, and your server writes it down." },
-  { clip: "append", title: "Add a line to a note", text: "Type >a in Quick Add, pick a note or a task, and write a line at its end without opening it." },
-  { clip: "files", title: "Drop files on a note", text: "Drag files from your desktop onto a note or a task to attach them, as you already could in Quick Add." },
-  { clip: "search", title: "Search everything", text: "Press Command K in the Planner to find tasks, notes, projects, and labels in one place." },
-  { clip: "links", title: "Link your notes", text: "Type [[ in a note to link a task, another note, or a project, and see which notes link to a task." },
-  { clip: "slash", title: "Write faster", text: "Type / for tables, callouts, and more, or use the formatting bar and Command B, I, and K." },
-  { clip: "bell", title: "Notifications in the Planner", text: "The bell shows what OpenTodo tells you: tasks assigned to you and mentions. Click one to open its task." },
-  { clip: "activity", title: "Who did what", text: "The clock beside a project's title lists what people did in it, comments included. A task has its own Activity." },
-  { clip: "trash", title: "A Trash you can open", text: "Deleted tasks and notes wait in the Trash. Restore one, delete it for good, or empty it. Press g then x." },
-  { clip: "tokens", title: "Know what has access", text: "Settings lists your API tokens and when each was last used, so you can revoke the ones you no longer need." },
+  { clip: "bulk", title: "Change many tasks at once", text: "Press x on a task, mark a few more, then complete them or set their date, priority, project, or label together." },
+  { clip: "habits", title: "Habits, complete", text: "Make a habit, log it with a tap, and watch your streaks and your week grow. Graduate a habit when it has become yours." },
+  { clip: "fields", title: "Your own fields on a task", text: "The fields you defined in OpenTodo, such as a client, a cost, or a stage, show on the task and change in place." },
+  { clip: "split", title: "Change a repeating task from a date on", text: "Open a coming date in the calendar and choose Change from here on to give the series a new time or rhythm." },
+  { clip: "journal", title: "Your days in a Journal", text: "Beside List in Notes, Journal shows your daily notes one after another, with the calendar beside them." },
+  { clip: "settings", title: "More of OpenTodo in Settings", text: "Notification channels, your weekly digest, e-mail to task, calendar subscriptions, connected apps, your picture, and an export of your data." },
 ];
 const OPEN = "buddy-for-opentodo-whats-new";
 
