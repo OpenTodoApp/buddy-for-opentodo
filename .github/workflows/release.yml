@@ -4,26 +4,68 @@ on:
   push:
     tags:
       - "v*"
+  # Build an existing tag again, or only some platforms, without a new commit and tag.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to build, for example v0.12.0
+        required: true
+        type: string
+      platforms:
+        description: "all, or a comma-separated list of: macos-arm64, macos-x64, linux, windows"
+        required: false
+        default: all
+        type: string
 
 permissions:
   contents: read
 
+# One run per tag, and never cancel a release that is already building.
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+
 jobs:
-  validate:
-    name: Validate release source
-    runs-on: macos-latest
+  # Seconds on Linux: a wrong version or a Cargo.lock out of step fails here,
+  # before any installer waits for a runner.
+  plan:
+    name: Plan the release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      windows: ${{ steps.plan.outputs.windows }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-          cache: npm
-          cache-dependency-path: package-lock.json
-      - uses: dtolnay/rust-toolchain@master
+      - id: plan
+        run: node scripts/release-plan.mjs
+        env:
+          PLATFORMS: ${{ inputs.platforms }}
+
+  # The same checks as CI, once, on Linux, beside the installers rather than in front of
+  # them. The release stays a pre-release until it is promoted by hand, so a red run is
+  # seen before anyone can install it.
+  verify:
+    name: Release checks (Linux)
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
         with:
-          toolchain: 1.94.0
+          ref: refs/tags/${{ env.RELEASE_TAG }}
+      - uses: ./.github/actions/setup
+        with:
           components: rustfmt, clippy
-      - run: npm ci
+          cache-key: ubuntu-24.04
       - run: npm run check
       - run: npm test
       - run: npm run build
@@ -31,76 +73,25 @@ jobs:
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --locked
 
-  build-and-release:
-    name: Build ${{ matrix.platform }} (${{ matrix.architecture }})
-    needs: validate
+  build:
+    name: Build ${{ matrix.name }}
+    needs: plan
     permissions:
       contents: write
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - platform: macos-latest
-            architecture: arm64
-            rust-target: aarch64-apple-darwin
-            args: --target aarch64-apple-darwin
-          - platform: macos-latest
-            architecture: x64
-            rust-target: x86_64-apple-darwin
-            args: --target x86_64-apple-darwin
-          - platform: ubuntu-24.04
-            architecture: x64
-            rust-target: x86_64-unknown-linux-gnu
-            args: ""
-          - platform: windows-latest
-            architecture: x64
-            rust-target: x86_64-pc-windows-msvc
-            args: --config src-tauri/tauri.windows.release.conf.json
-    runs-on: ${{ matrix.platform }}
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
-
-      - uses: actions/setup-node@v7
         with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: package-lock.json
+          ref: refs/tags/${{ env.RELEASE_TAG }}
 
-      - name: Install Linux dependencies
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev \
-            libssl-dev libayatana-appindicator3-dev librsvg2-dev patchelf
-
-      - uses: dtolnay/rust-toolchain@master
+      - uses: ./.github/actions/setup
         with:
-          toolchain: 1.94.0
-          targets: ${{ startsWith(matrix.platform, 'macos-') && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
-
-      - name: Install frontend dependencies
-        run: npm ci
-
-      - name: Validate release tag and package versions
-        env:
-          RELEASE_TAG: ${{ github.ref_name }}
-        shell: bash
-        run: |
-          node --input-type=module <<'NODE'
-          import { readFileSync } from 'node:fs';
-
-          const packageVersion = JSON.parse(readFileSync('package.json', 'utf8')).version;
-          const tauriVersion = JSON.parse(readFileSync('src-tauri/tauri.conf.json', 'utf8')).version;
-          const cargoVersion = readFileSync('Cargo.toml', 'utf8').match(/^version = "([^"]+)"/m)?.[1];
-          const versions = [packageVersion, tauriVersion, cargoVersion];
-          if (versions.some((version) => !version) || new Set(versions).size !== 1) {
-            throw new Error(`Product versions do not match: ${versions.join(', ')}`);
-          }
-          if (process.env.RELEASE_TAG !== `v${packageVersion}`) {
-            throw new Error(`Release tag ${process.env.RELEASE_TAG} must match v${packageVersion}`);
-          }
-          NODE
+          targets: ${{ startsWith(matrix.runner, 'macos-') && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+          cache-key: ${{ matrix.cache }}
 
       - name: Configure numeric MSI version
         if: runner.os == 'Windows'
@@ -137,10 +128,10 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-          APPLE_SIGNING_IDENTITY: ${{ startsWith(matrix.platform, 'macos-') && '-' || '' }}
+          APPLE_SIGNING_IDENTITY: ${{ startsWith(matrix.runner, 'macos-') && '-' || '' }}
         with:
-          tagName: ${{ github.ref_name }}
-          releaseName: Buddy for OpenTodo ${{ github.ref_name }}
+          tagName: ${{ env.RELEASE_TAG }}
+          releaseName: Buddy for OpenTodo ${{ env.RELEASE_TAG }}
           releaseBody: |
             Buddy for OpenTodo is a community app for OpenTodo, hosted in the OpenTodoApp organization and maintained by @giba0, still before 1.0. For the full workspace, use the OpenTodo web app. We built it because we love OpenTodo.
 
@@ -166,27 +157,30 @@ jobs:
           path: target/release/buddy-for-opentodo.exe
           if-no-files-found: error
 
+  # Needs only the Windows program: it runs when the installers of other platforms
+  # failed, and runs again, with the rest, when a failed job is re-run.
   portable:
     name: Portable build for Windows
-    needs: build-and-release
+    needs: [plan, build]
+    if: ${{ !cancelled() && needs.plan.outputs.windows == 'true' }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 20
     permissions:
       contents: write
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      TAG: ${{ github.ref_name }}
+      TAG: ${{ inputs.tag || github.ref_name }}
       TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
       TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
     steps:
       - uses: actions/checkout@v7
-
-      - uses: actions/setup-node@v6
         with:
-          node-version: 24
-          cache: npm
-          cache-dependency-path: package-lock.json
+          ref: refs/tags/${{ env.RELEASE_TAG }}
 
-      - run: npm ci
+      - uses: ./.github/actions/setup
+        with:
+          rust: "false"
+          cache-key: portable
 
       - uses: actions/download-artifact@v4
         with:

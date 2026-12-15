@@ -8,6 +8,14 @@ This changelog records user-visible changes. Releases follow [Semantic Versionin
 
 - **Notes inside a project.** A project's page lists its notes as a Notes group above its tasks, with **Add note** that files the new note in the project. A click opens a note beside the list, where you read it and write in it with a click; it saves as you type, and **Open in Notes** goes to the full page.
 
+### Fixed
+
+- Settings no longer jumps back to Quick Add right after opening from the tray on some Wayland setups: a repeating Escape key event is now ignored instead of going back a page (#80).
+
+### Changed
+
+- Releases and CI build faster and recover from a failed platform without starting over: a version mismatch fails in seconds, platforms build independently, a single platform can be built again by hand, and the Rust build is cached (#271).
+
 ## [0.11.0] - 2026-12-15
 
 Buddy 0.11.0 brings more of OpenTodo to your desktop: change many tasks at once, habits you can make and shape, your own fields on a task, a Journal for your days, and a Settings page that covers your notification channels, weekly digest, e-mail to task, calendars, and connected apps.

@@ -182,6 +182,18 @@ A PR describes the problem, resulting behavior, validation, compatibility effect
 
 GitHub Actions runs companion frontend checks and builds, Rust formatting, Clippy, workspace tests, and Tauri compilation on macOS, Windows, and Linux. Tagged releases build platform installers; see [Desktop Architecture](ARCHITECTURE.md) for the matrix and validation limits. A passing package build does not prove runtime behavior on that operating system. Report the exact checks you ran and their results.
 
+### Release workflow
+
+Pushing a `v*` tag runs `.github/workflows/release.yml`:
+
+1. **Plan** (Linux, seconds) checks that the tag, `package.json`, `tauri.conf.json`, `Cargo.toml` and the workspace packages in `Cargo.lock` all name the same version, and builds the platform list. A mismatch fails here, before any installer is queued. Run `RELEASE_TAG=v<version> node scripts/release-plan.mjs` to try it locally.
+2. **Release checks** (Linux) repeat the CI checks once, beside the installers. They do not gate them: the release stays a pre-release until it is promoted, so look at this job before promoting.
+3. **Build** makes each platform's installers independently. When one fails, re-run only the failed jobs (`gh run rerun <id> --failed`); the others and their assets stay. The portable Windows build needs only the Windows program.
+
+To build an existing tag again, or only some platforms, start the workflow by hand (Actions, Desktop release, Run workflow) with the tag and a list such as `linux,windows`; `all` builds everything. A diagnostic build for one person needs only the platform they use.
+
+CI and releases of one operating system share a Rust build cache, saved only from `main`; a pull request or a tag restores it. If a build misbehaves in a way that looks like stale cache, change the `cache-key` input or delete the cache from the repository's Actions page.
+
 Never commit secrets, customer data, generated build output, or ignored planning documents. Commit lockfiles once dependency manifests exist. Public code reuse requires a license and attribution review of the exact source revision. Do not copy upstream UI source into the active companion without a separate license and architecture review.
 
 ## Completion
