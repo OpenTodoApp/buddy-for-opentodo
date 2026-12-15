@@ -287,6 +287,8 @@ Move with `j` and `k`, then press a [key](keyboard.md#tasks-in-a-list): `c` comp
 
 <img src="images/edit.gif" alt="Changing priority, project, and date" width="860">
 
+**Several at once.** Press `x` to mark the task you are on, or hold Shift with `j`/`k` or an arrow, or tick the box that shows on a row. A bar at the bottom completes the marked tasks, sets their date, priority, or project, or adds a label; with tasks marked, `c` and `1`–`4` change all of them. Each task is a separate request to OpenTodo, the message says how many were changed, and one that failed stays marked. Repeating tasks keep their dates in OpenTodo. Changes made together have no Undo. Esc clears the marks.
+
 When a picker is open, just type to filter it. The date picker also accepts written dates such as `next monday`.
 
 ## The task screen

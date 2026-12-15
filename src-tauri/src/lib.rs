@@ -3,6 +3,7 @@ mod api_tokens;
 #[cfg(target_os = "macos")]
 mod app_menu;
 mod calendar;
+mod connected_apps;
 mod daily;
 mod desktop;
 mod dock_icon;
@@ -663,6 +664,8 @@ pub fn run() {
             task_view::task_people,
             task_fields::task_fields,
             task_fields::set_task_field,
+            connected_apps::list_connected_apps,
+            connected_apps::sign_out_connected_app,
             export::export_data,
             export::reveal_export,
             habit_board::habit_board,

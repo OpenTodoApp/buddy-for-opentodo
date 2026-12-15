@@ -329,6 +329,12 @@ window.__TAURI_INTERNALS__ = {
       case "set_task_field": return args.value ?? null;
       case "export_data": return { fileName: "opentodo-export-2026-12-14.json", folder: "/Users/you/Downloads" };
       case "reveal_export": return null;
+      case "list_connected_apps": return (window.__apps ??= [
+        { id: "a1", kind: "app", name: "Firefox on macOS", scope: null, allWorkspaces: true, createdAt: Date.now() - 9e8, lastUsedAt: Date.now() - 3600000 },
+        { id: "g1", kind: "ai", name: "Gemini", scope: "agent", allWorkspaces: true, createdAt: Date.now() - 9e8, lastUsedAt: Date.now() - 6 * 86400000 },
+        { id: "g2", kind: "ai", name: "Claude", scope: "read", allWorkspaces: false, createdAt: Date.now() - 9e8, lastUsedAt: null },
+      ]);
+      case "sign_out_connected_app": window.__apps = window.__apps.filter((a) => !(a.id === args.id && a.kind === args.kind)); return null;
       case "task_people": return [{ id: "me", name: "Gil", you: true }, { id: "amy", name: "Amy Lee", you: false }, { id: "raj", name: "Raj Patel", you: false }];
       case "note_to_task": case "undo_note_to_task": case "file_note": case "rename_note": case "trash_note": case "restore_note": return null;
       case "shelve_note": window.__shelved = { ...(window.__shelved ?? {}), [args.noteId]: args.shelved }; return null;
