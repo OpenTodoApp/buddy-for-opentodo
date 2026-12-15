@@ -1467,3 +1467,5 @@ button.reminder-text { cursor: pointer; }
 .bulk-bar > button { border: 1px solid var(--control-edge); border-radius: 7px; padding: 4px 10px; background: var(--surface); font: inherit; font-size: 12.5px; cursor: pointer; }
 .feed-dot { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; }
 .digest-when { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; color: var(--muted); font-size: 12px; font-weight: 600; }
+.inbox-address { overflow-wrap: anywhere; user-select: all; font-size: 12px; }
+.inbox-senders { display: grid; gap: 4px; margin-top: 8px; color: var(--muted); font-size: 12px; font-weight: 600; }

@@ -1494,6 +1494,27 @@ pub async fn email_digest(
     let request = match change {
         Some(body) => client.put(url).json(body),
         None => client.get(url),
+/// One call to the account's e-mail-to-task inbox.
+pub enum InboxCall<'a> {
+    Read,
+    Change(&'a Value),
+    Rotate,
+}
+
+pub async fn email_inbox(
+    server_origin: &str,
+    token: &str,
+    call: InboxCall<'_>,
+) -> Result<Value, String> {
+    let client = shared_client(server_origin)?;
+    let request = match call {
+        InboxCall::Read => client.get(endpoint(server_origin, "/email-inbox")?),
+        InboxCall::Change(body) => client
+            .patch(endpoint(server_origin, "/email-inbox")?)
+            .json(body),
+        InboxCall::Rotate => client
+            .post(endpoint(server_origin, "/email-inbox/rotate")?)
+            .json(&json!({})),
     };
     Ok(send_json(request.bearer_auth(token), token).await?.0)
 }

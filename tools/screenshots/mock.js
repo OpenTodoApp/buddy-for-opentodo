@@ -359,6 +359,9 @@ window.__TAURI_INTERNALS__ = {
       case "channel_deliveries": return [{ id: "d1", event: "reminder", status: "delivered", attempts: 1, lastStatusCode: 200, lastError: null, createdAt: Date.now() - 3600000, deliveredAt: Date.now() - 3590000 }];
       case "get_digest": return window.__digest ??= { available: true, encryption: false, enabled: true, weekday: 1, hour: 8, timeZone: "Europe/Lisbon", nextSendAt: Date.now() + 86400000 * 3, lastOutcome: "sent" };
       case "set_digest": window.__digest = { ...window.__digest, ...args.change }; return window.__digest;
+      case "get_email_inbox": return window.__inbox ??= { available: true, address: "k7f3-9xq2@in.example.org", enabled: true, allowlist: ["me@example.com"], hourlyLimit: 30 };
+      case "set_email_inbox": window.__sent = args; window.__inbox = { ...window.__inbox, ...(args.enabled !== undefined && args.enabled !== null ? { enabled: args.enabled } : {}), ...(args.allowlist ? { allowlist: args.allowlist } : {}) }; return window.__inbox;
+      case "rotate_email_inbox": window.__inbox = { ...window.__inbox, address: "new1-new2@in.example.org" }; return window.__inbox;
       case "list_connected_apps": return (window.__apps ??= [
         { id: "a1", kind: "app", name: "Firefox on macOS", scope: null, allWorkspaces: true, createdAt: Date.now() - 9e8, lastUsedAt: Date.now() - 3600000 },
         { id: "g1", kind: "ai", name: "Gemini", scope: "agent", allWorkspaces: true, createdAt: Date.now() - 9e8, lastUsedAt: Date.now() - 6 * 86400000 },

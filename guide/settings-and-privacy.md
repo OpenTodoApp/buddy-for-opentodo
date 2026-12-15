@@ -61,6 +61,9 @@ The request carries no token, server address, or task data. As with any web requ
 ## Weekly digest
 
 **Weekly digest** turns OpenTodo's summary e-mail on or off and sets the day and hour it arrives. **Show digest** reads the setting from your server. The e-mail itself comes from your server, which must be able to send mail; accounts with end-to-end encryption have no digest, and Buddy says so.
+## E-mail to task
+
+**E-mail to task** is a secret address: an e-mail sent to it becomes a task in your Inbox. **Show address** reads it from your server and **Copy** puts it on your clipboard; **Hide** removes it from the window. Anyone who has the address can add tasks, so Buddy hides it until you ask, and you can list the senders that are allowed (empty means anyone with the address). **New address…** makes a new one and the old one stops working at once. The server must have e-mail capture turned on.
 
 ## Export your data
 

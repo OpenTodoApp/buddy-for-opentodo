@@ -10,6 +10,7 @@ mod daily;
 mod desktop;
 mod digest;
 mod dock_icon;
+mod email_inbox;
 mod export;
 mod file_drop;
 mod habit_board;
@@ -685,6 +686,9 @@ pub fn run() {
             channels::channel_deliveries,
             digest::get_digest,
             digest::set_digest,
+            email_inbox::get_email_inbox,
+            email_inbox::set_email_inbox,
+            email_inbox::rotate_email_inbox,
             connected_apps::list_connected_apps,
             connected_apps::sign_out_connected_app,
             export::export_data,
