@@ -512,6 +512,116 @@ const clips = {
       await wait(2600);
     },
   },
+  bulk: {
+    ready: async () => {
+      await key("g");
+      await key("t");
+      await wait(900);
+      await find("[data-row]");
+    },
+    film: async () => {
+      await wait(1000);
+      for (let marked = 0; marked < 3; marked += 1) {
+        await key("x");
+        await wait(550);
+        await key("j");
+        await wait(250);
+      }
+      await find(".bulk-bar");
+      await wait(1300);
+      await click(".bulk-bar button", "Complete");
+      await wait(2000);
+    },
+  },
+  habits: {
+    ready: async () => {
+      await key("g");
+      await key("h");
+      await find(".habit-row");
+    },
+    film: async () => {
+      await wait(1300);
+      await click(".habit-row .tray-check:not([aria-pressed=true])");
+      await wait(1500);
+      await click(".habit-row:nth-child(2) .tray-check:not([aria-pressed=true])");
+      await wait(2200);
+    },
+  },
+  fields: {
+    ready: async () => {
+      await key("g");
+      await key("t");
+      await wait(700);
+      await key("j");
+      await key("Enter");
+      await find(".task-fields");
+      await evaluate(`document.querySelector(".task-fields").scrollIntoView({ block: "center" })`);
+    },
+    film: async () => {
+      await wait(1400);
+      await click(".task-fields input.picker-input");
+      await write(" Inc", 90);
+      await key("Enter");
+      await wait(2400);
+    },
+  },
+  split: {
+    ready: async () => {
+      await key("g");
+      await key("w");
+      await wait(1200);
+      await find('[aria-label*="Morning run"]');
+    },
+    film: async () => {
+      await wait(1000);
+      await click('[aria-label*="Morning run"]');
+      await key("Enter");
+      await wait(1100);
+      await wait(500);
+      await click(".cal-card-actions button", "Change from here on…");
+      await wait(900);
+      await click('.cal-split input[type="text"]');
+      await write("every 2 weeks", 70);
+      await wait(1400);
+      await click(".cal-split button[type=submit]");
+      await wait(2000);
+    },
+  },
+  journal: {
+    ready: async () => {
+      await openNotes();
+      await click(".notes-views button", "Journal");
+      await find(".journal-day");
+    },
+    film: async () => {
+      await wait(1200);
+      await evaluate(`document.querySelector(".notes-journal").scrollTo({ top: 420, behavior: "smooth" })`);
+      await wait(1500);
+      await evaluate(`document.querySelector(".notes-journal").scrollTo({ top: 900, behavior: "smooth" })`);
+      await wait(1800);
+    },
+  },
+  settings: {
+    ready: async () => {
+      await find(".digest-setting");
+      await evaluate(`document.querySelector(".channel-setting").scrollIntoView({ block: "start" })`);
+    },
+    film: async () => {
+      const scroll = (selector) => evaluate(`document.querySelector(${JSON.stringify(selector)})?.scrollIntoView({ behavior: "smooth", block: "start" })`);
+      await wait(1000);
+      await click(".channel-setting button", "Show channels");
+      await wait(1300);
+      await scroll(".digest-setting");
+      await click(".digest-setting button", "Show digest");
+      await wait(1300);
+      await scroll(".feeds-setting");
+      await click(".feeds-setting button", "Show calendars");
+      await wait(1300);
+      await scroll(".apps-setting");
+      await click(".apps-setting button", "Show apps");
+      await wait(2200);
+    },
+  },
   window: {
     ready: async () => {
       await find(".choice > button[aria-describedby='planner-setting-title']:not(:disabled)");
