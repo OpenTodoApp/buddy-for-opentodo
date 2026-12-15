@@ -890,6 +890,20 @@ fn fit_requested(window: &WebviewWindow) {
     fit_page(window, requested.unwrap_or(Page::Capture));
 }
 
+/// Temporary diagnostics for issue #80: the page asks the log to note a step.
+/// Only short names built from letters, digits, and a few marks are written.
+#[tauri::command]
+pub fn diag_note(window: WebviewWindow, message: String) -> Result<(), String> {
+    require_capture_window(&window)?;
+    let clean: String = message
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || " _:>=().-".contains(*c))
+        .take(60)
+        .collect();
+    diag(&format!("page: {clean}"));
+    Ok(())
+}
+
 #[tauri::command]
 pub fn set_capture_page(window: WebviewWindow, page: Page) -> Result<Shift, String> {
     require_capture_window(&window)?;

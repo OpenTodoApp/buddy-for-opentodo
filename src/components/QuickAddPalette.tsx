@@ -1,3 +1,4 @@
+import { diag } from "./diag";
 import { refocus } from "./refocus";
 import { inboxNotice } from "./workspaceModel";
 import { invoke } from "@tauri-apps/api/core";
@@ -414,7 +415,9 @@ export function QuickAddPalette() {
 
   const dismiss = useCallback(async () => {
     try {
+      diag("dismiss start");
       await invoke("dismiss_capture_window");
+      diag("dismiss resolved");
       // Dismissing releases the pin on the native side as well.
       setPinned(false);
       // The next opening starts on Quick Add, without showing the page left behind.
@@ -428,6 +431,7 @@ export function QuickAddPalette() {
 
   /** Shows a page and sizes the window for it. */
   const showPage = useCallback((next: Page | null) => {
+    diag(`showPage ${next ?? "capture"}`);
     setPage(next);
     void invoke("set_capture_page", { page: next ?? "capture" }).catch(() => undefined);
   }, []);
@@ -441,6 +445,7 @@ export function QuickAddPalette() {
 
   /** Moves between pages, growing out of the bar and shrinking back into it. */
   const goPage = useCallback((next: Page | null) => {
+    diag(`goPage ${next ?? "capture"} from ${pageRef.current ?? "capture"} moving=${moving.current}`);
     if (moving.current) return;
     refocusAfterNote.current = true;
     setStatus("");
@@ -470,6 +475,19 @@ export function QuickAddPalette() {
     if (page !== null && growFrom.current && cardRef.current) grow(cardRef.current, growFrom.current);
     growFrom.current = null;
   }, [page]);
+
+  useEffect(() => {
+    const note = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape") diag(`keydown Escape page=${pageRef.current ?? "capture"} repeat=${event.repeat}`);
+    };
+    const seen = () => diag(`visibility ${document.visibilityState} page=${pageRef.current ?? "capture"}`);
+    window.addEventListener("keydown", note, true);
+    document.addEventListener("visibilitychange", seen);
+    return () => {
+      window.removeEventListener("keydown", note, true);
+      document.removeEventListener("visibilitychange", seen);
+    };
+  }, []);
 
   useLayoutEffect(() => {
     document.documentElement.classList.add("capture-mode");
@@ -889,6 +907,7 @@ export function QuickAddPalette() {
       // Read before anything is awaited: it belongs to this activation only.
       const mode = window.__buddyCaptureMode ?? "";
       window.__buddyCaptureMode = "";
+      diag(`activate event mode=${mode || "none"} page=${pageRef.current ?? "capture"}`);
       void (async () => {
         const handoff = await invoke<{ to: "add" | "search"; context: string | null } | null>("take_handoff");
         if (handoff) {
@@ -896,6 +915,7 @@ export function QuickAddPalette() {
           return;
         }
         const requested = await invoke<Page | "capture" | null>("take_requested_page");
+        diag(`open requested=${requested ?? "none"} page=${pageRef.current ?? "capture"}`);
         const taskId = await invoke<string | null>("take_requested_task");
         if (dailyOpenRef.current && (mode === "task" || mode === "note")) {
           // Another shortcut: what is typed on the line goes with you.
@@ -1214,6 +1234,7 @@ export function QuickAddPalette() {
                 setStatus("Account connected.");
               }}
               onBack={() => {
+                diag(`onBack page=${page}`);
                 if (page !== "settings") {
                   goPage(page === "account" && accountConnected === true ? "settings" : null);
                   return;
