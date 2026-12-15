@@ -263,6 +263,8 @@ The coming dates of a repeating task are drawn with a dashed edge, as the server
 
 The block on the series' own date can be completed (`c`), skipped (**⇧ K**), and made shorter or longer; the length applies to the series. Completing or skipping it moves the series on, which cannot be undone here. Moving it, and changing the rule, stay in OpenTodo. A server without this list, or more than 40 repeating tasks in a range, leaves some out, and the calendar says so.
 
+**Change from here on.** Open a coming date (**Enter**) and choose **Change from here on…** to give the series a new time, a new repeat, or both, starting on that date. Type the repeat in words, such as *every 2 weeks*; OpenTodo reads it, as it does everywhere else. The dates before stay as they are, and dates already done, skipped, or moved stay too. The series that starts there cannot be moved back from Buddy, so open the date in OpenTodo to change it again. Only the first date after the series' current one and later ones can be chosen; to change the current date's series, use the task screen.
+
 ### Moving with the mouse
 
 Everything the arrows do, the mouse does too, and the same rules and the same **⌘ Z** apply. A drop saves at once; **Esc** during a drag cancels it.
@@ -337,6 +339,10 @@ In every list, a task with subtasks shows how many are done, such as `1/3`, next
 Under the properties, **Subtasks** lists the direct subtasks of the task with how many are done, such as **1 of 3**. Click the circle to complete or reopen one, click its title to open it (**Esc** goes back to the task), and type in **Add a subtask** and press **Enter** to add another; the line stays ready for the next. **a** jumps to that line. A subtask is added in the same project as its task.
 
 Completing a task also completes its open subtasks, as OpenTodo does by default (if your OpenTodo account is set to keep open subtasks, Buddy leaves them open too), and the message says how many. **⌘ Z** reopens the task and those subtasks. If you turned off OpenTodo's **Complete subtasks with parent**, Buddy cannot see that setting and still completes them; use **⌘ Z** to put them back.
+
+### Custom fields
+
+If you defined custom fields in OpenTodo for the task's project, they are listed under the properties, in the order OpenTodo gives them: **text**, **number**, **date**, **choice**, **link**, and **checkbox**. Type a value and press **Enter** or leave the box to save it; empty the box to clear it. A choice opens its list with **None** at the top, and a checkbox saves when you tick it. If OpenTodo refuses a value, for example a word in a number field, Buddy shows its message and keeps the old value. Buddy does not define, change, or delete fields: that stays in OpenTodo.
 
 ### Reminders
 

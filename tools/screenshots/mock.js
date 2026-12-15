@@ -319,6 +319,19 @@ window.__TAURI_INTERNALS__ = {
         return { from: 1, to: 2 };
       }
       case "restore_position": return true;
+      case "task_fields": return [
+        { id: "f-client", name: "Client", kind: "text", options: [], value: "Acme" },
+        { id: "f-cost", name: "Cost", kind: "number", options: [], value: 120 },
+        { id: "f-stage", name: "Stage", kind: "choice", options: ["Draft", "Review", "Done"], value: "Review" },
+        { id: "f-due", name: "Invoice date", kind: "date", options: [], value: null },
+        { id: "f-paid", name: "Paid", kind: "checkbox", options: [], value: true },
+      ];
+      case "set_task_field": return args.value ?? null;
+      case "get_profile": return window.__profile ??= { userId: "me", name: "Gil Ibarra", avatarVersion: 0 };
+      case "set_profile_name": window.__profile = { ...(window.__profile ?? { userId: "me", avatarVersion: 0 }), name: args.name }; return window.__profile;
+      case "set_profile_picture": window.__profile = { ...(window.__profile ?? { userId: "me", name: "Gil Ibarra" }), avatarVersion: (window.__profile?.avatarVersion ?? 0) + 1 }; return window.__profile;
+      case "remove_profile_picture": window.__profile = { ...window.__profile, avatarVersion: 0 }; return window.__profile;
+      case "profile_picture": return Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="), (c) => c.charCodeAt(0)).buffer;
       case "export_data": return { fileName: "opentodo-export-2026-12-14.json", folder: "/Users/you/Downloads" };
       case "reveal_export": return null;
       case "list_calendar_subscriptions": return { disabled: false, subscriptions: (window.__feeds ??= [
@@ -330,6 +343,25 @@ window.__TAURI_INTERNALS__ = {
         const at = list.findIndex((f) => f.id === saved.id); if (at >= 0) list[at] = saved; else list.push(saved); return saved; }
       case "refresh_calendar_subscription": { const f = window.__feeds.find((x) => x.id === args.id); f.lastError = null; f.lastSuccessAt = Date.now(); return f; }
       case "delete_calendar_subscription": window.__feeds = window.__feeds.filter((f) => f.id !== args.id); return null;
+      case "list_channels": return { disabled: false, channels: (window.__channels ??= [
+        { id: "c1", kind: "ntfy", name: "My phone", url: "https://ntfy.sh", topic: "gil-todo", events: ["reminder", "assigned"], includeTitles: false, enabled: true, disabledReason: null, tokenSet: false, userKeySet: false, secretSet: false, lastOkAt: 5, lastError: null },
+        { id: "c2", kind: "webhook", name: "Home server", url: "https://hooks.example.org/opentodo", topic: "", events: ["mentioned"], includeTitles: true, enabled: false, disabledReason: "too_many_failures", tokenSet: false, userKeySet: false, secretSet: true, lastOkAt: null, lastError: "timeout" },
+      ]) };
+      case "save_channel": {
+        const d = args.draft; const list = (window.__channels ??= []);
+        const saved = { id: d.id ?? "c" + (list.length + 1), kind: d.kind, name: d.name, url: d.url, topic: d.topic, events: d.events, includeTitles: d.includeTitles, enabled: d.enabled, disabledReason: null, tokenSet: !!d.token, userKeySet: !!d.userKey, secretSet: d.kind === "webhook", lastOkAt: null, lastError: null };
+        window.__saved = d;
+        const at = list.findIndex((c) => c.id === saved.id); if (at >= 0) list[at] = saved; else list.push(saved);
+        return { channel: saved, secret: d.id === null && d.kind === "webhook" ? "whsec_demo_0123456789abcdef" : null };
+      }
+      case "delete_channel": window.__channels = window.__channels.filter((c) => c.id !== args.id); return null;
+      case "test_channel": return args.id === "c2" ? { delivered: false, statusCode: 500, error: "server error" } : { delivered: true, statusCode: 200, error: null };
+      case "channel_deliveries": return [{ id: "d1", event: "reminder", status: "delivered", attempts: 1, lastStatusCode: 200, lastError: null, createdAt: Date.now() - 3600000, deliveredAt: Date.now() - 3590000 }];
+      case "get_digest": return window.__digest ??= { available: true, encryption: false, enabled: true, weekday: 1, hour: 8, timeZone: "Europe/Lisbon", nextSendAt: Date.now() + 86400000 * 3, lastOutcome: "sent" };
+      case "set_digest": window.__digest = { ...window.__digest, ...args.change }; return window.__digest;
+      case "get_email_inbox": return window.__inbox ??= { available: true, address: "k7f3-9xq2@in.example.org", enabled: true, allowlist: ["me@example.com"], hourlyLimit: 30 };
+      case "set_email_inbox": window.__sent = args; window.__inbox = { ...window.__inbox, ...(args.enabled !== undefined && args.enabled !== null ? { enabled: args.enabled } : {}), ...(args.allowlist ? { allowlist: args.allowlist } : {}) }; return window.__inbox;
+      case "rotate_email_inbox": window.__inbox = { ...window.__inbox, address: "new1-new2@in.example.org" }; return window.__inbox;
       case "list_connected_apps": return (window.__apps ??= [
         { id: "a1", kind: "app", name: "Firefox on macOS", scope: null, allWorkspaces: true, createdAt: Date.now() - 9e8, lastUsedAt: Date.now() - 3600000 },
         { id: "g1", kind: "ai", name: "Gemini", scope: "agent", allWorkspaces: true, createdAt: Date.now() - 9e8, lastUsedAt: Date.now() - 6 * 86400000 },
@@ -386,6 +418,7 @@ window.__TAURI_INTERNALS__ = {
       case "set_planner_window": return args.enabled;
       case "planner_load": return keepCompleted(structuredClone(inSpaces({ ...planner, counts, schedule: calendarData(day(0), day(0)), list: args?.list ? (args.list.kind === "anytime" ? anytimeList() : designList()) : null, calendar: args?.from ? calendarData(args.from, args.to) : null }, args?.workspace)));
       case "move_task": return { applied: true, task: { ...taskFor(args.taskId), due: args.date ?? args.expectedDue } };
+      case "split_series": return { applied: true, seriesDue: `${args.from} ${args.time ?? "09:00"}` };
       case "change_date": return { applied: true, record: { id: "record", due: args.date }, seriesDue: null };
       case "reopen_date": return null;
       case "get_task": return taskFor(args.taskId);

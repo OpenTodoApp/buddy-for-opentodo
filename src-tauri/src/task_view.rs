@@ -1113,6 +1113,105 @@ pub async fn change_date(
     })
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SplitChange {
+    /// False when the series no longer read as shown and nothing was written.
+    applied: bool,
+    /// The first date of the new series.
+    series_due: Option<String>,
+}
+
+/// The `changes` of a split: the new time on the date it starts, and the rule OpenTodo
+/// read from words. Only these two are sent; Buddy never builds a rule.
+fn split_changes(
+    task: &Value,
+    from: &str,
+    time: Option<&str>,
+    rule: Option<&str>,
+    parsed: Option<&Value>,
+) -> Result<Value, String> {
+    if time.is_none() && rule.is_none() {
+        return Err("Choose a new time or a new repeat.".into());
+    }
+    let mut changes = json!({});
+    if let Some(time) = time {
+        if !is_time(time) {
+            return Err("That is not a valid time.".into());
+        }
+        changes["due"] = calendar::due_for(task.get("due"), from, Some(time), &chrono::Local)?;
+    }
+    if rule.is_some() {
+        let fields = repeat_fields(rule, task, parsed)?;
+        changes["recurrence"] = fields["recurrence"].clone();
+    }
+    Ok(changes)
+}
+
+/// Changes a repeating task from a later date on, keeping the dates before it as they
+/// were. The series must read as shown, and it cannot be taken back.
+#[allow(clippy::too_many_arguments)]
+#[tauri::command]
+pub async fn split_series(
+    app: AppHandle,
+    window: WebviewWindow,
+    state: State<'_, AppState>,
+    task_id: String,
+    expected_due: Option<String>,
+    from: String,
+    time: Option<String>,
+    rule: Option<String>,
+) -> Result<SplitChange, String> {
+    let fetched = fetch(&window, &state, &task_id).await?;
+    let current = &fetched.task;
+    if current.completed || current.due != expected_due {
+        return Ok(SplitChange {
+            applied: false,
+            series_due: None,
+        });
+    }
+    if current.recurrence.is_none() {
+        return Err("This task does not repeat.".into());
+    }
+    if !is_date(&from)
+        || current
+            .due
+            .as_deref()
+            .and_then(|due| due.get(..10))
+            .is_none_or(|due| from.as_str() <= due)
+    {
+        return Err("Choose a date after the one the series stands on.".into());
+    }
+    let origin = &fetched.account.server_origin;
+    let mut parsed = None;
+    if let Some(words) = rule.as_deref() {
+        if words.chars().count() > MAX_DUE_WORDS_CHARS {
+            return Err(NOT_A_RULE.into());
+        }
+        let line = format!("task {words}");
+        parsed = opentodo_api::parse_quick_add(origin, &fetched.token, &line)
+            .await?
+            .get("fields")
+            .cloned();
+    }
+    let changes = split_changes(
+        &fetched.raw,
+        &from,
+        time.as_deref(),
+        rule.as_deref(),
+        parsed.as_ref(),
+    )?;
+    let response =
+        opentodo_api::split_task(origin, &fetched.token, &task_id, &from, &changes).await?;
+    let series = task_detail(&response)?;
+    state.remember_created(&fetched.account, Owner::Task, &series.id)?;
+    let series = updated(&app, &response)?;
+    Ok(SplitChange {
+        applied: true,
+        series_due: series.due,
+    })
+}
+
 /// Undoes completing or skipping one date: its record is open again on it.
 #[tauri::command]
 pub async fn reopen_date(
@@ -1361,5 +1460,52 @@ mod tests {
             repeat_fields(Some("every day"), &task, Some(&json!({ "recurrence": 3 }))).is_err()
         );
         assert!(repeat_fields(Some("  "), &task, None).is_err());
+    }
+
+    #[test]
+    fn a_split_sends_only_the_time_and_the_rule_opentodo_read() {
+        let task = json!({ "due": { "date": "2026-12-07", "time": "09:00", "tz": "UTC" } });
+        let parsed = json!({ "recurrence": "every 2 weeks", "due": { "date": "2026-12-20" } });
+        let both = super::split_changes(
+            &task,
+            "2026-12-14",
+            Some("10:30"),
+            Some("every 2 weeks"),
+            Some(&parsed),
+        )
+        .unwrap();
+        assert_eq!(both["recurrence"], "every 2 weeks");
+        assert_eq!(both["due"]["date"], "2026-12-14");
+        assert_eq!(both["due"]["time"], "10:30");
+        assert!(both.as_object().unwrap().len() == 2, "nothing else is sent");
+        let rule = super::split_changes(
+            &task,
+            "2026-12-14",
+            None,
+            Some("every 2 weeks"),
+            Some(&parsed),
+        )
+        .unwrap();
+        assert!(
+            rule.get("due").is_none(),
+            "the day OpenTodo read is not sent"
+        );
+        let time = super::split_changes(&task, "2026-12-14", Some("10:30"), None, None).unwrap();
+        assert!(time.get("recurrence").is_none());
+    }
+
+    #[test]
+    fn a_split_needs_a_change_and_a_real_time_and_rule() {
+        let task = json!({ "due": { "date": "2026-12-07" } });
+        assert!(super::split_changes(&task, "2026-12-14", None, None, None).is_err());
+        assert!(super::split_changes(&task, "2026-12-14", Some("25:00"), None, None).is_err());
+        assert!(super::split_changes(
+            &task,
+            "2026-12-14",
+            None,
+            Some("buy milk"),
+            Some(&json!({}))
+        )
+        .is_err());
     }
 }

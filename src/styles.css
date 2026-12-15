@@ -1436,6 +1436,28 @@ button.reminder-text { cursor: pointer; }
 .token-list li[data-current] { border-color: var(--accent); }
 .token-list strong { display: block; font-size: 13px; }
 .token-list small { color: var(--muted); font-size: 12px; }
+.task-fields { display: grid; gap: 6px; padding: 8px 19px; border-top: 1px solid var(--border); }
+.field-line { display: grid; grid-template-columns: 96px 1fr; align-items: center; gap: 10px; }
+.field-name { overflow: hidden; color: var(--muted); font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.field-line input[type="checkbox"] { justify-self: start; }
+.profile-row { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.profile-row input { flex: 1; min-width: 0; }
+.profile-avatar { display: grid; flex: 0 0 44px; width: 44px; height: 44px; place-items: center; overflow: hidden; border-radius: 50%; background: var(--sunken); color: var(--muted); font-size: 18px; font-weight: 650; }
+.profile-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.cal-split { display: grid; gap: 10px; }
+.cal-split label { display: grid; gap: 4px; color: var(--muted); font-size: 12px; font-weight: 600; }
+.channel-form { display: grid; gap: 10px; margin-top: 12px; }
+.channel-form label, .channel-field { display: grid; gap: 4px; color: var(--muted); font-size: 12px; font-weight: 600; }
+.channel-form fieldset { display: grid; gap: 4px; margin: 0; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; }
+.channel-form legend { padding: 0 4px; color: var(--muted); font-size: 12px; font-weight: 600; }
+.channel-form .channel-check { display: flex; align-items: center; gap: 8px; color: var(--text); font-weight: 500; }
+.channel-secret { display: grid; gap: 6px; margin-top: 10px; padding: 10px 12px; border: 1px solid var(--accent); border-radius: 8px; }
+.channel-secret code { overflow-wrap: anywhere; user-select: all; font-size: 12px; }
+.channel-history { margin: 6px 0 0; padding: 0; list-style: none; color: var(--muted); font-size: 12px; }
+.channel-setting .token-list small { display: block; }
+.channel-setting .token-list li { flex-wrap: wrap; }
+.channel-setting .token-list li > div { flex: 1 1 220px; min-width: 0; }
+.channel-setting .token-list .settings-actions { flex-wrap: wrap; }
 
 .plan-row:has(> .plan-mark) { position: relative; }
 .plan-mark { position: absolute; left: -20px; top: 50%; width: 14px; height: 14px; margin: -7px 0 0; accent-color: var(--accent); opacity: 0; cursor: pointer; }
@@ -1444,3 +1466,6 @@ button.reminder-text { cursor: pointer; }
 .bulk-bar { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 30; display: flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--edge); border-radius: 12px; background: var(--surface); box-shadow: 0 6px 24px rgb(0 0 0 / .14); }
 .bulk-bar > button { border: 1px solid var(--control-edge); border-radius: 7px; padding: 4px 10px; background: var(--surface); font: inherit; font-size: 12.5px; cursor: pointer; }
 .feed-dot { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 50%; }
+.digest-when { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; color: var(--muted); font-size: 12px; font-weight: 600; }
+.inbox-address { overflow-wrap: anywhere; user-select: all; font-size: 12px; }
+.inbox-senders { display: grid; gap: 4px; margin-top: 8px; color: var(--muted); font-size: 12px; font-weight: 600; }

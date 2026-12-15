@@ -1379,6 +1379,225 @@ pub async fn sign_out_app(
     Err(describe_api_error(status, &body, token))
 }
 
+/// The definitions of custom fields, as `{fields}`.
+pub async fn list_fields(server_origin: &str, token: &str) -> Result<Value, String> {
+    let client = shared_client(server_origin)?;
+    let request = client
+        .get(endpoint(server_origin, "/fields")?)
+        .bearer_auth(token);
+    let (fields, _) = send_json_with_limit(request, token, MAX_SUGGESTION_RESPONSE_BYTES).await?;
+    Ok(fields)
+}
+
+/// The projects, as `{projects}`.
+pub async fn list_projects(server_origin: &str, token: &str) -> Result<Value, String> {
+    let client = shared_client(server_origin)?;
+    let request = client
+        .get(endpoint(server_origin, "/projects")?)
+        .bearer_auth(token);
+    let (projects, _) = send_json_with_limit(request, token, MAX_SUGGESTION_RESPONSE_BYTES).await?;
+    Ok(projects)
+}
+
+/// The profile document of the account: `{user, avatarVersion, ...}`.
+pub async fn get_profile(server_origin: &str, token: &str) -> Result<Value, String> {
+    let client = shared_client(server_origin)?;
+    let request = client
+        .get(endpoint(server_origin, "/me/profile")?)
+        .bearer_auth(token);
+    Ok(send_json(request, token).await?.0)
+}
+
+/// Changes the name; the server answers with the profile document.
+pub async fn patch_profile_name(
+    server_origin: &str,
+    token: &str,
+    name: &str,
+) -> Result<Value, String> {
+    let client = shared_client(server_origin)?;
+    let request = client
+        .patch(endpoint(server_origin, "/me/profile")?)
+        .bearer_auth(token)
+        .json(&json!({ "name": name }));
+    Ok(send_json(request, token).await?.0)
+}
+
+/// Replaces the picture with a 256 × 256 PNG or JPEG sent as the body.
+pub async fn put_avatar(
+    server_origin: &str,
+    token: &str,
+    bytes: Vec<u8>,
+    content_type: &'static str,
+) -> Result<Value, String> {
+    let client = shared_client(server_origin)?;
+    let request = client
+        .put(endpoint(server_origin, "/me/avatar")?)
+        .bearer_auth(token)
+        .header(reqwest::header::CONTENT_TYPE, content_type)
+        .body(bytes);
+    Ok(send_json(request, token).await?.0)
+}
+
+pub async fn delete_avatar(server_origin: &str, token: &str) -> Result<Value, String> {
+    let client = shared_client(server_origin)?;
+    let request = client
+        .delete(endpoint(server_origin, "/me/avatar")?)
+        .bearer_auth(token);
+    Ok(send_json(request, token).await?.0)
+}
+
+/// The picture of an account, at the version the profile names.
+pub async fn avatar_bytes(
+    server_origin: &str,
+    token: &str,
+    user_id: &str,
+    version: u64,
+) -> Result<Vec<u8>, String> {
+    if !valid_path_id(user_id) {
+        return Err("The account identifier is invalid.".into());
+    }
+    let path = format!("/users/{user_id}/avatar?v={version}");
+    let response = shared_client(server_origin)?
+        .get(endpoint(server_origin, &path)?)
+        .bearer_auth(token)
+        .send()
+        .await
+        .map_err(|error| describe_transport_error(error, token))?;
+    let status = response.status();
+    let body = read_response_with_limit(response, MAX_PICTURE_BYTES).await?;
+    if !status.is_success() {
+        return Err(describe_api_error(status, &body, token));
+    }
+    Ok(body)
+}
+
+/// Changes a repeating task from `from` on: its rule ends the day before and a new
+/// series, returned as a task, starts there with the changes.
+pub async fn split_task(
+    server_origin: &str,
+    token: &str,
+    task_id: &str,
+    from: &str,
+    changes: &Value,
+) -> Result<Value, String> {
+    if from.len() != 10 || chrono::NaiveDate::parse_from_str(from, "%Y-%m-%d").is_err() {
+        return Err("That is not a valid date.".into());
+    }
+    let url = format!("{}/split", task_endpoint(server_origin, task_id)?);
+    let request = shared_client(server_origin)?
+        .post(url)
+        .bearer_auth(token)
+        .json(&json!({ "from": from, "changes": changes }));
+    Ok(send_json(request, token).await?.0)
+}
+
+/// One call to the notification channels of the account.
+pub enum ChannelCall<'a> {
+    List,
+    Create(&'a Value, &'a str),
+    Change(&'a str, &'a Value),
+    Delete(&'a str),
+    Test(&'a str),
+    Deliveries(&'a str),
+}
+
+/// Reads or writes the channels that deliver the account's notifications. A secret
+/// in a body is sent and never kept; an answer never carries one back apart from the
+/// signing secret of a webhook, once.
+pub async fn notification_channels(
+    server_origin: &str,
+    token: &str,
+    call: ChannelCall<'_>,
+) -> Result<Value, String> {
+    let client = shared_client(server_origin)?;
+    let url = |tail: &str| endpoint(server_origin, &format!("/notification-channels{tail}"));
+    let checked = |id: &str| {
+        if valid_path_id(id) {
+            Ok(())
+        } else {
+            Err("This channel is no longer available.".to_owned())
+        }
+    };
+    let request = match call {
+        ChannelCall::List => client.get(url("")?),
+        ChannelCall::Create(body, key) => {
+            validate_idempotency_key(key)?;
+            client
+                .post(url("")?)
+                .header("Idempotency-Key", key)
+                .json(body)
+        }
+        ChannelCall::Change(id, body) => {
+            checked(id)?;
+            client.patch(url(&format!("/{id}"))?).json(body)
+        }
+        ChannelCall::Test(id) => {
+            checked(id)?;
+            client.post(url(&format!("/{id}/test"))?).json(&json!({}))
+        }
+        ChannelCall::Deliveries(id) => {
+            checked(id)?;
+            client.get(url(&format!("/{id}/deliveries"))?)
+        }
+        ChannelCall::Delete(id) => {
+            checked(id)?;
+            let response = client
+                .delete(url(&format!("/{id}"))?)
+                .bearer_auth(token)
+                .send()
+                .await
+                .map_err(|error| describe_transport_error(error, token))?;
+            let status = response.status();
+            if status.is_success() {
+                return Ok(Value::Null);
+            }
+            let body = response.bytes().await.unwrap_or_default();
+            return Err(describe_api_error(status, &body, token));
+        }
+    };
+    Ok(send_json(request.bearer_auth(token), token).await?.0)
+}
+
+/// Reads the weekly digest settings, or changes them with `change`.
+pub async fn email_digest(
+    server_origin: &str,
+    token: &str,
+    change: Option<&Value>,
+) -> Result<Value, String> {
+    let client = shared_client(server_origin)?;
+    let url = endpoint(server_origin, "/me/email-digest")?;
+    let request = match change {
+        Some(body) => client.put(url).json(body),
+        None => client.get(url),
+    };
+    Ok(send_json(request.bearer_auth(token), token).await?.0)
+}
+
+/// One call to the account's e-mail-to-task inbox.
+pub enum InboxCall<'a> {
+    Read,
+    Change(&'a Value),
+    Rotate,
+}
+
+pub async fn email_inbox(
+    server_origin: &str,
+    token: &str,
+    call: InboxCall<'_>,
+) -> Result<Value, String> {
+    let client = shared_client(server_origin)?;
+    let request = match call {
+        InboxCall::Read => client.get(endpoint(server_origin, "/email-inbox")?),
+        InboxCall::Change(body) => client
+            .patch(endpoint(server_origin, "/email-inbox")?)
+            .json(body),
+        InboxCall::Rotate => client
+            .post(endpoint(server_origin, "/email-inbox/rotate")?)
+            .json(&json!({})),
+    };
+    Ok(send_json(request.bearer_auth(token), token).await?.0)
+}
+
 /// Sends one change of a project, label, or section and returns its id.
 pub async fn write_list(
     server_origin: &str,

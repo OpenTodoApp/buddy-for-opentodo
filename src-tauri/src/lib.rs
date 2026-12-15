@@ -4,10 +4,13 @@ mod api_tokens;
 mod app_menu;
 mod calendar;
 mod calendar_subscriptions;
+mod channels;
 mod connected_apps;
 mod daily;
 mod desktop;
+mod digest;
 mod dock_icon;
+mod email_inbox;
 mod export;
 mod file_drop;
 mod habit_board;
@@ -26,12 +29,14 @@ mod planner;
 mod planner_window;
 mod pointer;
 mod portable;
+mod profile;
 mod reminders;
 mod reposition;
 mod search;
 mod server_status;
 mod subtasks;
 mod task_comments;
+mod task_fields;
 mod task_history;
 mod task_reminders;
 mod task_view;
@@ -666,6 +671,24 @@ pub fn run() {
             calendar_subscriptions::save_calendar_subscription,
             calendar_subscriptions::refresh_calendar_subscription,
             calendar_subscriptions::delete_calendar_subscription,
+            task_fields::task_fields,
+            task_fields::set_task_field,
+            profile::get_profile,
+            profile::set_profile_name,
+            profile::profile_picture,
+            profile::set_profile_picture,
+            profile::remove_profile_picture,
+            task_view::split_series,
+            channels::list_channels,
+            channels::save_channel,
+            channels::delete_channel,
+            channels::test_channel,
+            channels::channel_deliveries,
+            digest::get_digest,
+            digest::set_digest,
+            email_inbox::get_email_inbox,
+            email_inbox::set_email_inbox,
+            email_inbox::rotate_email_inbox,
             connected_apps::list_connected_apps,
             connected_apps::sign_out_connected_app,
             export::export_data,

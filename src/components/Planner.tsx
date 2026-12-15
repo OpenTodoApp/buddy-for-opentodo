@@ -665,6 +665,18 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
     return { text: `Date ${done}. Next: ${result.seriesDue ? dueTimeText(result.seriesDue) : "no date"}. A series cannot be moved back.` };
   }, "Could not change this date.");
 
+  const splitSeries = (task: CalendarTask, change: { time: string | null; rule: string | null }): Promise<boolean> =>
+    new Promise((done) => {
+      void act(task.id, async () => {
+        const result = await invoke<{ applied: boolean; seriesDue: string | null }>("split_series", {
+          taskId: task.id, expectedDue: task.due, from: task.occurrence, time: change.time, rule: change.rule,
+        });
+        done(result.applied);
+        if (!result.applied) return { text: STALE };
+        return { text: `Changed from ${task.occurrence} on. The new series starts ${result.seriesDue ? dueTimeText(result.seriesDue) : "there"} and cannot be moved back.` };
+      }, "Could not change the series.").then(() => done(false));
+    });
+
   const openDates = (row: PlanRow, anchor: HTMLElement, deadline = false) => {
     if (row.recurring && !deadline) {
       setToast({ text: "Change the dates of a repeating task in OpenTodo." });
@@ -1295,6 +1307,7 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
           onComplete={(row) => setCompleted(row, !row.completed)}
           onChange={changeCalendar}
           onDate={changeOneDate}
+          onSplit={splitSeries}
           firstDay={firstDay}
           choices={choices}
           onChoose={chooseView}

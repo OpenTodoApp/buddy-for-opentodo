@@ -55,10 +55,25 @@ The request carries no token, server address, or task data. As with any web requ
 
 **Calendar subscriptions** lists the calendars from other places that OpenTodo reads, such as a team or holiday calendar. **Add a calendar** takes its iCalendar address (`https://` or `webcal://`), a name, and a colour; OpenTodo fetches it once before saving, so a wrong address is reported at once. **Update now** fetches again, **Edit** renames or recolours it (type a new address only to replace the current one), and **Remove…** asks first. These addresses are often private, so Buddy shows only the site, never the full address. Up to 10 calendars per account; the server's owner must have the feature on. The events show in the Planner's calendar and cannot be edited there.
 
+## Your profile
+
+**Your profile** shows your name and picture as teammates see them in OpenTodo. Type a new name and press **Enter** or **Save name** (1 to 80 characters). **Add a picture** or **Change picture** opens a file chooser; Buddy crops the image to a centred square and makes it 256 × 256, the size OpenTodo takes, so a very large file is fine. **Remove picture** takes it away. If OpenTodo refuses a change, its message appears under the section. Your e-mail address is changed in OpenTodo, because that needs a signed-in session, which Buddy does not hold.
+## Weekly digest
+
+**Weekly digest** turns OpenTodo's summary e-mail on or off and sets the day and hour it arrives. **Show digest** reads the setting from your server. The e-mail itself comes from your server, which must be able to send mail; accounts with end-to-end encryption have no digest, and Buddy says so.
+## E-mail to task
+
+**E-mail to task** is a secret address: an e-mail sent to it becomes a task in your Inbox. **Show address** reads it from your server and **Copy** puts it on your clipboard; **Hide** removes it from the window. Anyone who has the address can add tasks, so Buddy hides it until you ask, and you can list the senders that are allowed (empty means anyone with the address). **New address…** makes a new one and the old one stops working at once. The server must have e-mail capture turned on.
+
 ## Export your data
 
 **Export your data** saves OpenTodo's full export of your account as one JSON file named `opentodo-export-YYYY-MM-DD.json` in your Downloads folder (a second one the same day gets `(2)`, and none replaces another). It asks first, because OpenTodo records every export in your server's security log and the file is not encrypted: keep it somewhere safe. The data goes from your server straight to the file; it never passes through Buddy's window. **Show in folder** opens the folder with the file selected. Attached files themselves stay in OpenTodo. If the export fails or is larger than 512 MB, no file is left behind.
 
+## Notification channels
+
+**Notification channels** sends your OpenTodo notifications to somewhere you already look: **ntfy**, **Pushover**, **Gotify**, or a **signed webhook** that your own service can check. **Show channels** reads them from your server; **Add a channel** asks for what the kind needs (an address and topic for ntfy, an application token and your user key for Pushover, an address and token for Gotify, an address for a webhook), the events to deliver, and whether to include task titles. **Test** sends a message now, **History** lists the last deliveries, **Turn off** and **Turn on** pause a channel, and **Delete…** asks first. OpenTodo turns a channel off after 20 failed messages in a row; turn it on again once it is fixed.
+
+Tokens and keys are sent to your server and nowhere else. Buddy does not keep them, and the server never shows one again, so to replace one you type a new one. A webhook's **signing secret** is shown once, right after you add it (or ask for a new one): copy it then. A server's owner can switch channels off, and then Buddy says so. Each account has up to six channels.
 ## Connected apps
 
 **Connected apps** lists the apps and AI apps signed in to your OpenTodo account: each with its name, for an AI app whether it can only read or can also change your tasks, and when it was last used. **Sign out…** asks first and ends that app's access, so it must connect again. Buddy never sees an app's token. An API token you made yourself is under **API tokens**.

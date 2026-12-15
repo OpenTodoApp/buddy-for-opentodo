@@ -9,6 +9,7 @@ import type { MarkdownEditorHandle } from "./MarkdownEditor";
 import { MOD_KEY } from "./platform";
 import { ShortcutSheet } from "./ShortcutHelp";
 import { CommentList } from "./CommentList";
+import { CustomFields } from "./CustomFields";
 import { ActivityList } from "./ActivityList";
 import { HistoryList } from "./HistoryList";
 import { SubtaskList } from "./SubtaskList";
@@ -422,6 +423,7 @@ export function TaskView({ taskId, onOpenNote, start, suggestions, pinned, onTog
           </div>
           {!editable && <p className="search-hint">This description can only be edited in OpenTodo.</p>}
           <PropertyList task={task} change={changed} suggestions={suggestions} people={people} timer={timer} onTimer={toggleTimer} onOpen={openMenu} />
+          <CustomFields key={`fields:${taskId}:${task.projectId ?? ""}`} taskId={taskId} onProblem={setError} />
           <SubtaskList
             key={`${taskId}:${task.completed}`}
             taskId={taskId}
