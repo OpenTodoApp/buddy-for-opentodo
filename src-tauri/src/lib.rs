@@ -551,6 +551,18 @@ pub fn run() {
             planner_window::handle_window_event(window, event);
             if let tauri::WindowEvent::Focused(focused) = event {
                 desktop::diag(&format!("window {} focused={focused}", window.label()));
+                desktop::diag(&format!(
+                    "window {} size {:?} outer {:?}",
+                    window.label(),
+                    window
+                        .inner_size()
+                        .ok()
+                        .map(|size| (size.width, size.height)),
+                    window
+                        .outer_size()
+                        .ok()
+                        .map(|size| (size.width, size.height))
+                ));
             }
             if matches!(event, tauri::WindowEvent::Focused(false)) && window.label() == "capture" {
                 tauri::async_runtime::spawn(file_drop::dismiss_after_focus_loss(
@@ -750,6 +762,7 @@ pub fn run() {
             task_view::change_date,
             task_view::reopen_date,
             desktop::set_capture_page,
+            desktop::diag_note,
             desktop::fit_capture_height,
             desktop::take_requested_page,
             reminders::reminder_data,

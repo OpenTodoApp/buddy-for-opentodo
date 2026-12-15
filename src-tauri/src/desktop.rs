@@ -871,6 +871,13 @@ fn fit_page(window: &WebviewWindow, page: Page) -> Shift {
     drop(anchor);
     let _ = window.set_size(LogicalSize::new(width, height));
     let _ = window.set_position(PhysicalPosition::new(x, y));
+    diag(&format!(
+        "fit_page {page:?} asked {width}x{height} logical (scale {scale}), window now {:?}",
+        window
+            .inner_size()
+            .ok()
+            .map(|size| (size.width, size.height))
+    ));
     before.map_or_else(Shift::default, |before| Shift {
         dx: f64::from(before.0 - after.0) / scale,
         dy: f64::from(before.1 - after.1) / scale,
@@ -888,6 +895,20 @@ fn fit_requested(window: &WebviewWindow) {
         .and_then(|page| *page);
     diag(&format!("fit_requested {requested:?}"));
     fit_page(window, requested.unwrap_or(Page::Capture));
+}
+
+/// Temporary diagnostics for issue #80: the page asks the log to note a step.
+/// Only short names built from letters, digits, and a few marks are written.
+#[tauri::command]
+pub fn diag_note(window: WebviewWindow, message: String) -> Result<(), String> {
+    require_capture_window(&window)?;
+    let clean: String = message
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || " _:>=().-".contains(*c))
+        .take(60)
+        .collect();
+    diag(&format!("page: {clean}"));
+    Ok(())
 }
 
 #[tauri::command]
@@ -913,9 +934,17 @@ pub fn fit_capture_height(
     if let Ok(mut fitted) = state.capture_height.lock() {
         *fitted = height;
     }
-    window
+    let sized = window
         .set_size(LogicalSize::new(CAPTURE_WIDTH, height))
-        .map_err(|_| "Could not size Quick Add".to_owned())
+        .map_err(|_| "Could not size Quick Add".to_owned());
+    diag(&format!(
+        "fit_capture_height asked {CAPTURE_WIDTH}x{height} logical, window now {:?}",
+        window
+            .inner_size()
+            .ok()
+            .map(|size| (size.width, size.height))
+    ));
+    sized
 }
 
 #[tauri::command]
