@@ -263,6 +263,8 @@ The coming dates of a repeating task are drawn with a dashed edge, as the server
 
 The block on the series' own date can be completed (`c`), skipped (**⇧ K**), and made shorter or longer; the length applies to the series. Completing or skipping it moves the series on, which cannot be undone here. Moving it, and changing the rule, stay in OpenTodo. A server without this list, or more than 40 repeating tasks in a range, leaves some out, and the calendar says so.
 
+**Change from here on.** Open a coming date (**Enter**) and choose **Change from here on…** to give the series a new time, a new repeat, or both, starting on that date. Type the repeat in words, such as *every 2 weeks*; OpenTodo reads it, as it does everywhere else. The dates before stay as they are, and dates already done, skipped, or moved stay too. The series that starts there cannot be moved back from Buddy, so open the date in OpenTodo to change it again. Only the first date after the series' current one and later ones can be chosen; to change the current date's series, use the task screen.
+
 ### Moving with the mouse
 
 Everything the arrows do, the mouse does too, and the same rules and the same **⌘ Z** apply. A drop saves at once; **Esc** during a drag cancels it.

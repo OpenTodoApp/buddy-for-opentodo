@@ -212,6 +212,26 @@ pub async fn write_occurrence(
     Ok(task)
 }
 
+/// Changes a repeating task from `from` on: its rule ends the day before and a new
+/// series, returned as a task, starts there with the changes.
+pub async fn split_task(
+    server_origin: &str,
+    token: &str,
+    task_id: &str,
+    from: &str,
+    changes: &Value,
+) -> Result<Value, String> {
+    if from.len() != 10 || chrono::NaiveDate::parse_from_str(from, "%Y-%m-%d").is_err() {
+        return Err("That is not a valid date.".into());
+    }
+    let url = format!("{}/split", task_endpoint(server_origin, task_id)?);
+    let request = shared_client(server_origin)?
+        .post(url)
+        .bearer_auth(token)
+        .json(&json!({ "from": from, "changes": changes }));
+    Ok(send_json(request, token).await?.0)
+}
+
 /// Whether the account keeps the open subtasks of a task that is completed,
 /// from `GET /api/v1/me`. A server that does not send the field completes them.
 pub async fn keeps_open_subtasks(server_origin: &str, token: &str) -> Result<bool, String> {

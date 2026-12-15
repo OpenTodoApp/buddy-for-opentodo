@@ -675,6 +675,7 @@ pub fn run() {
             profile::profile_picture,
             profile::set_profile_picture,
             profile::remove_profile_picture,
+            task_view::split_series,
             connected_apps::list_connected_apps,
             connected_apps::sign_out_connected_app,
             export::export_data,
