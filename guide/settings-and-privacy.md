@@ -59,6 +59,10 @@ The request carries no token, server address, or task data. As with any web requ
 
 **Export your data** saves OpenTodo's full export of your account as one JSON file named `opentodo-export-YYYY-MM-DD.json` in your Downloads folder (a second one the same day gets `(2)`, and none replaces another). It asks first, because OpenTodo records every export in your server's security log and the file is not encrypted: keep it somewhere safe. The data goes from your server straight to the file; it never passes through Buddy's window. **Show in folder** opens the folder with the file selected. Attached files themselves stay in OpenTodo. If the export fails or is larger than 512 MB, no file is left behind.
 
+## Connected apps
+
+**Connected apps** lists the apps and AI apps signed in to your OpenTodo account: each with its name, for an AI app whether it can only read or can also change your tasks, and when it was last used. **Sign out…** asks first and ends that app's access, so it must connect again. Buddy never sees an app's token. An API token you made yourself is under **API tokens**.
+
 ## API tokens
 
 **Show tokens**, in Settings, lists what has access to your account: each token's name, what it may do (*Full access*, *Read only*, *Assistant*), and when it was last used, with the one this app uses marked *This app*. **Revoke…** and then **Revoke** end another token at once, which also disconnects an AI app that used it. Buddy cannot revoke the token it uses, because that would sign it out: use **Sign out** for that. New tokens are created in OpenTodo, which asks you to confirm it is you. The list is read only when you ask for it and is not kept.

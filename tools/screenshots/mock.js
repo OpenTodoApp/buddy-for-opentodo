@@ -324,6 +324,12 @@ window.__TAURI_INTERNALS__ = {
       case "get_email_inbox": return window.__inbox ??= { available: true, address: "k7f3-9xq2@in.example.org", enabled: true, allowlist: ["me@example.com"], hourlyLimit: 30 };
       case "set_email_inbox": window.__sent = args; window.__inbox = { ...window.__inbox, ...(args.enabled !== undefined && args.enabled !== null ? { enabled: args.enabled } : {}), ...(args.allowlist ? { allowlist: args.allowlist } : {}) }; return window.__inbox;
       case "rotate_email_inbox": window.__inbox = { ...window.__inbox, address: "new1-new2@in.example.org" }; return window.__inbox;
+      case "list_connected_apps": return (window.__apps ??= [
+        { id: "a1", kind: "app", name: "Firefox on macOS", scope: null, allWorkspaces: true, createdAt: Date.now() - 9e8, lastUsedAt: Date.now() - 3600000 },
+        { id: "g1", kind: "ai", name: "Gemini", scope: "agent", allWorkspaces: true, createdAt: Date.now() - 9e8, lastUsedAt: Date.now() - 6 * 86400000 },
+        { id: "g2", kind: "ai", name: "Claude", scope: "read", allWorkspaces: false, createdAt: Date.now() - 9e8, lastUsedAt: null },
+      ]);
+      case "sign_out_connected_app": window.__apps = window.__apps.filter((a) => !(a.id === args.id && a.kind === args.kind)); return null;
       case "task_people": return [{ id: "me", name: "Gil", you: true }, { id: "amy", name: "Amy Lee", you: false }, { id: "raj", name: "Raj Patel", you: false }];
       case "note_to_task": case "undo_note_to_task": case "file_note": case "rename_note": case "trash_note": case "restore_note": return null;
       case "shelve_note": window.__shelved = { ...(window.__shelved ?? {}), [args.noteId]: args.shelved }; return null;
