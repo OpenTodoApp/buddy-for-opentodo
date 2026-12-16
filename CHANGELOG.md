@@ -6,6 +6,7 @@ This changelog records user-visible changes. Releases follow [Semantic Versionin
 
 ### Fixed
 
+- A fenced code block in a note is now drawn as one box in a monospace font, with its ``` fences hidden until the cursor is inside it (#275).
 - Settings no longer jumps back to Quick Add right after opening from the tray on some Wayland setups: a repeating Escape key event is now ignored instead of going back a page (#80).
 
 ### Changed

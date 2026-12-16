@@ -37,8 +37,15 @@ test("draws rules, bullets and checklist boxes", () => {
   assert.deepEqual(marksFor("- [x] done"), [["hide", "- "], ["task", "[x]"]]);
 });
 
-test("leaves fenced code untouched", () => {
-  assert.deepEqual(marksFor("```\n**raw**\n```"), []);
+test("draws fenced code as a box and leaves its text raw", () => {
+  const marks = marksFor("```js\n**raw**\n```");
+  assert.deepEqual(marks.filter(([type]) => type === "code"), [["code", ""], ["code", ""], ["code", ""]]);
+  assert.deepEqual(marks.filter(([type]) => type === "hide"), [["hide", "```"], ["hide", "```"]]);
+  assert.ok(!marks.some(([, text]) => text.includes("raw")));
+});
+
+test("shows the fences while the cursor is in the block", () => {
+  assert.deepEqual(marksFor("```\ncode\n```", 6).filter(([type]) => type === "hide"), []);
 });
 
 test("draws stored pictures and leaves remote ones as text", () => {
