@@ -4,6 +4,10 @@ This changelog records user-visible changes. Releases follow [Semantic Versionin
 
 ## [Unreleased]
 
+### Added
+
+- **Notes inside a project.** A project's page lists its notes as a Notes group above its tasks, with **Add note** that files the new note in the project. A click opens a note beside the list, where you read it and write in it with a click; it saves as you type, and **Open in Notes** goes to the full page.
+
 ### Fixed
 
 - Settings no longer jumps back to Quick Add right after opening from the tray on some Wayland setups: a repeating Escape key event is now ignored instead of going back a page (#80).

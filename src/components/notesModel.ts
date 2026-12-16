@@ -55,6 +55,11 @@ export function notesShown(notes: readonly NoteRow[], projects: ReadonlySet<stri
   return notes.filter((note) => (note.projectId ? projects.has(note.projectId) : note.workspaceId ? note.workspaceId === workspace : inDefault));
 }
 
+/** The notes filed in one project, newest first. Shelved notes are in no list but their own. */
+export function projectNotes(notes: readonly NoteRow[], projectId: string): NoteRow[] {
+  return notes.filter((note) => note.projectId === projectId && !note.shelved).sort((a, b) => b.createdAt - a.createdAt);
+}
+
 /** `all`, `p:` and a project, `l:` and a label, or `shelved`. Shelved notes are in no list but their own. */
 export function filterNotes(notes: readonly NoteRow[], filter: string): NoteRow[] {
   if (filter === "shelved") return notes.filter((note) => note.shelved);

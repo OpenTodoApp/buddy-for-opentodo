@@ -1469,3 +1469,34 @@ button.reminder-text { cursor: pointer; }
 .digest-when { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; color: var(--muted); font-size: 12px; font-weight: 600; }
 .inbox-address { overflow-wrap: anywhere; user-select: all; font-size: 12px; }
 .inbox-senders { display: grid; gap: 4px; margin-top: 8px; color: var(--muted); font-size: 12px; font-weight: 600; }
+
+/* Notes of a project: a group above its tasks, and the note read beside the list. */
+.project-notes { margin-bottom: 10px; }
+.project-note-list { list-style: none; margin: 0; padding: 0; }
+.project-note-list button { display: grid; grid-template-columns: 16px auto minmax(0, 1fr) auto; align-items: center; gap: 10px; width: 100%; padding: 9px 12px; border: 0; border-radius: 8px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.project-note-list button:hover { background: var(--sunken); }
+.project-note-list button[aria-current] { background: color-mix(in oklab, var(--accent) 12%, var(--surface)); box-shadow: inset 3px 0 0 var(--accent); }
+.project-note-list svg, .project-note-bar svg { width: 16px; height: 16px; fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.project-note-list button[aria-current] svg { stroke: var(--accent); }
+.project-note-list strong { font-weight: 600; white-space: nowrap; }
+.project-note-list small { min-width: 0; overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
+.project-note-list time { color: var(--muted); font-size: 12px; }
+.project-note-new { display: flex; gap: 8px; padding: 6px 12px 8px; }
+.project-note-new input { flex: 1; min-width: 0; padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: inherit; font: inherit; }
+.project-note-new input:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+.project-note-new button { padding: 0 14px; border: 0; border-radius: 8px; background: var(--accent); color: var(--accent-text); font: inherit; font-weight: 600; cursor: pointer; }
+.project-note-new button:disabled { opacity: .5; cursor: default; }
+.planner-main[data-pane] { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(340px, 46%); overflow: hidden; }
+.planner-main[data-pane] .planner-content { max-width: none; min-height: 0; margin: 0; overflow: auto; }
+.project-note-pane { min-width: 0; min-height: 0; overflow: auto; padding: 0 26px 40px; border-left: 1px solid var(--border); background: var(--surface); }
+.project-note-bar { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--border); background: var(--surface); color: var(--muted); font-size: 12px; }
+.project-note-bar > span { flex: 1; }
+.project-note-bar button { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--border); border-radius: 7px; background: none; color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
+.project-note-bar button:hover { background: var(--sunken); }
+.project-note-bar kbd { color: var(--muted); font: inherit; font-weight: 500; }
+.project-note-bar .project-note-close { padding: 2px 9px; border-color: transparent; color: var(--muted); font-size: 18px; line-height: 1.2; }
+.project-note-pane h2 { margin: 20px 0 10px; font-size: 24px; letter-spacing: -.02em; }
+@media (max-width: 860px) {
+  .planner-main[data-pane] { display: block; }
+  .project-note-pane { position: absolute; inset: 0; z-index: 5; border-left: 0; }
+}
