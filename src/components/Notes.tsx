@@ -150,14 +150,19 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
   const daily = new Map((view === "journal" ? unshelved : notes).flatMap((item) => { const found = dayOf(item); return found ? [[found, item.id] as const] : []; }));
   const shownText = note && note.id === current?.id ? draftOf(note.id)?.body ?? note.text : "";
   const pictures = usePictures(shownText);
-  /** The notes that link to the open one, read when it opens. */
-  const [references, setReferences] = useState<{ id: string; title: string; line: string }[]>([]);
+  /** The notes, tasks, and projects that link to the open note, read when it opens. */
+  const [references, setReferences] = useState<{ kind: "note" | "task" | "project"; id: string; title: string; line: string }[]>([]);
   const referencedId = current?.id;
+  const openReference = (item: { kind: string; id: string }) => {
+    if (item.kind === "task") void invoke("reach_task", { taskId: item.id }).then(() => onOpenTask(item.id)).catch((reason) => onMessage(String(reason), true));
+    else if (item.kind === "project") onOpenProject(item.id);
+    else select(item.id);
+  };
   useEffect(() => {
     setReferences([]);
     if (!referencedId) return;
     let stale = false;
-    void invoke<{ id: string; title: string; line: string }[]>("note_references", { noteId: referencedId })
+    void invoke<{ kind: "note" | "task" | "project"; id: string; title: string; line: string }[]>("note_references", { noteId: referencedId })
       .then((found) => { if (!stale) setReferences(found); })
       .catch(() => undefined);
     return () => { stale = true; };
@@ -798,8 +803,8 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
                     <section className="notes-references" aria-label="Linked references">
                       <h3>Linked references {references.length}</h3>
                       {references.map((item) => (
-                        <button type="button" key={item.id} onClick={() => select(item.id)}>
-                          <span>{item.title || "Untitled"}</span>
+                        <button type="button" key={`${item.kind}:${item.id}`} onClick={() => openReference(item)}>
+                          <span>{item.kind !== "note" && <em>{item.kind === "task" ? "Task" : "Project"}</em>}{item.title || "Untitled"}</span>
                           {item.line && <small>{item.line}</small>}
                         </button>
                       ))}
