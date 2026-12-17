@@ -429,7 +429,7 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
     setView(next);
   };
 
-  /** Makes the note of a day, named as the daily note shortcut names it, so that both fill one note. */
+  /** Makes the note of a day, the one the daily note shortcut fills, so that both write one note. */
   const createDaily = async (day: string): Promise<string | null> => {
     if (workspace !== null && !inDefault) {
       onMessage("The note of a day is written in your default workspace. Switch to it to write one.", true);
@@ -438,7 +438,9 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
     if (making.current === day) return null;
     making.current = day;
     try {
-      const id = await invoke<string>("add_note", { title: `Daily · ${day}`, projectId: null, labels: [], idempotencyKey: crypto.randomUUID() });
+      // OpenTodo's own note of the day; a server before that route gets the note named after it.
+      const id = await invoke<string | null>("make_daily_note", { day })
+        ?? await invoke<string>("add_note", { title: `Daily · ${day}`, projectId: null, labels: [], idempotencyKey: crypto.randomUUID() });
       await read();
       return id;
     } catch (reason) {
