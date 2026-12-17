@@ -429,7 +429,7 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
     setView(next);
   };
 
-  /** Makes the note of a day, named as the daily note shortcut names it, so that both fill one note. */
+  /** Makes the note of a day, the one the daily note shortcut fills, so that both write one note. */
   const createDaily = async (day: string): Promise<string | null> => {
     if (workspace !== null && !inDefault) {
       onMessage("The note of a day is written in your default workspace. Switch to it to write one.", true);
@@ -438,7 +438,9 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
     if (making.current === day) return null;
     making.current = day;
     try {
-      const id = await invoke<string>("add_note", { title: `Daily · ${day}`, projectId: null, labels: [], idempotencyKey: crypto.randomUUID() });
+      // OpenTodo's own note of the day; a server before that route gets the note named after it.
+      const id = await invoke<string | null>("make_daily_note", { day })
+        ?? await invoke<string>("add_note", { title: `Daily · ${day}`, projectId: null, labels: [], idempotencyKey: crypto.randomUUID() });
       await read();
       return id;
     } catch (reason) {
@@ -454,7 +456,20 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
     setCalendar(!calendar);
   };
 
-  const writeDay = (day: string) => void invoke("open_daily_note", { day }).catch((reason) => onMessage(String(reason), true));
+  /** Makes the note of a day in OpenTodo and opens it here; a server without the route gets the web page. */
+  const writeDay = (day: string) => {
+    if (making.current === day) return;
+    making.current = day;
+    invoke<string | null>("make_daily_note", { day })
+      .then(async (id) => {
+        if (!id) return invoke("open_daily_note", { day });
+        await read();
+        select(id);
+        chooseMode("edit", true);
+      })
+      .catch((reason) => onMessage(String(reason), true))
+      .finally(() => { making.current = null; });
+  };
 
   const openLink = (link: string) => {
     const inside = internalLink(link);
@@ -707,8 +722,8 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
               {emptyDay && !fresh && (
                 <div className="tray-empty">
                   <strong>No daily note for {dayLabel(emptyDay, { weekday: "long", month: "long", day: "numeric" })}</strong>
-                  <p>OpenTodo writes it, with your template, when you start typing.</p>
-                  <button type="button" onClick={() => writeDay(emptyDay)}>Write it in OpenTodo (Enter)</button>
+                  <p>It is made with your template, as OpenTodo makes it.</p>
+                  <button type="button" onClick={() => writeDay(emptyDay)}>Create it and write (Enter)</button>
                 </div>
               )}
               {shown && !emptyDay && !fresh && (

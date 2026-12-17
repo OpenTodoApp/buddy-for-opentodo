@@ -253,6 +253,24 @@ pub async fn add_note(
     Ok(created.id)
 }
 
+/// Makes the web's own note of a day, or finds it when it exists, and returns
+/// its id. `None` means this server cannot, and the caller opens the web page.
+#[tauri::command]
+pub async fn make_daily_note(
+    app: AppHandle,
+    window: WebviewWindow,
+    day: String,
+) -> Result<Option<String>, String> {
+    desktop::require_task_window(&window)?;
+    if !desktop::is_day(&day) {
+        return Err("That is not a valid date.".into());
+    }
+    crate::lookup::release();
+    let account = app.state::<AppState>().require_active_account()?;
+    let token = account::token_for_api(&account.server_origin, &account.user_id)?;
+    opentodo_api::put_daily_note(&account.server_origin, &token, &day).await
+}
+
 #[tauri::command]
 pub async fn rename_note(
     app: AppHandle,
