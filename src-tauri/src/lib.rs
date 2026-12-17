@@ -719,6 +719,7 @@ pub fn run() {
             notes::add_note,
             notes::make_daily_note,
             lookup::linked_notes,
+            lookup::note_references,
             lookup::look_up,
             lookup::reach_task,
             notes::file_note,

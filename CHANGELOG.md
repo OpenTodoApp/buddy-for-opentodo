@@ -6,6 +6,7 @@ This changelog records user-visible changes. Releases follow [Semantic Versionin
 
 ### Added
 
+- **Linked references in a note.** Under a note, a list shows the other notes that link to it, each with the line around the link; click one to open it. They are worked out from the notes Buddy reads, nothing more is stored ([#137](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/137)).
 - **Create the daily note of a day.** On an empty day in Notes, **Create it and write** (Enter) makes the note with your template, as OpenTodo does, and opens it here. From now on, the Journal and every capture to the note of the day write in that same note, the one OpenTodo and its links use; a day that already has a note named “Daily · date” keeps it. A server older than OpenTodo 1.21 still gets the web page and the older note ([#83](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/83)).
 - **n** on the task screen moves to the box for a new comment, in Quick Add and the Planner (#273).
 - **Notes inside a project.** A project's page lists its notes as a Notes group above its tasks, with **Add note** that files the new note in the project. A click opens a note beside the list, where you read it and write in it with a click; it saves as you type, and **Open in Notes** goes to the full page.

@@ -150,6 +150,18 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
   const daily = new Map((view === "journal" ? unshelved : notes).flatMap((item) => { const found = dayOf(item); return found ? [[found, item.id] as const] : []; }));
   const shownText = note && note.id === current?.id ? draftOf(note.id)?.body ?? note.text : "";
   const pictures = usePictures(shownText);
+  /** The notes that link to the open one, read when it opens. */
+  const [references, setReferences] = useState<{ id: string; title: string; line: string }[]>([]);
+  const referencedId = current?.id;
+  useEffect(() => {
+    setReferences([]);
+    if (!referencedId) return;
+    let stale = false;
+    void invoke<{ id: string; title: string; line: string }[]>("note_references", { noteId: referencedId })
+      .then((found) => { if (!stale) setReferences(found); })
+      .catch(() => undefined);
+    return () => { stale = true; };
+  }, [referencedId, stamp]);
 
   useEffect(() => {
     if (!current) return setNote(null);
@@ -779,6 +791,17 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
                             <button type="button" className="notes-file-x" aria-label={`Remove ${file.name}`} title="Remove from the note" onClick={() => setRemovingFile(file.id)}>×</button>
                           )}
                         </div>
+                      ))}
+                    </section>
+                  )}
+                  {current && references.length > 0 && (
+                    <section className="notes-references" aria-label="Linked references">
+                      <h3>Linked references {references.length}</h3>
+                      {references.map((item) => (
+                        <button type="button" key={item.id} onClick={() => select(item.id)}>
+                          <span>{item.title || "Untitled"}</span>
+                          {item.line && <small>{item.line}</small>}
+                        </button>
                       ))}
                     </section>
                   )}
