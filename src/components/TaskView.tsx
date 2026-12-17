@@ -78,6 +78,7 @@ export function TaskView({ taskId, onOpenNote, start, suggestions, pinned, onTog
   const [saveFailed, setSaveFailed] = useState(false);
   const pictures = usePictures(draft?.body ?? "");
   const subtaskInput = useRef<HTMLInputElement>(null);
+  const commentInput = useRef<HTMLTextAreaElement>(null);
   const [linked, setLinked] = useState<{ id: string; title: string }[]>([]);
 
   const update = useCallback((change: (current: TaskDraft | null) => TaskDraft | null) => {
@@ -329,6 +330,7 @@ export function TaskView({ taskId, onOpenNote, start, suggestions, pinned, onTog
       else if (plain && event.key === "A" && draftRef.current && assignable(peopleRef.current, draftRef.current.task)) choose("assignee");
       else if (plain && event.key === "+") choose("add");
       else if (plain && event.key === "a") subtaskInput.current?.focus();
+      else if (plain && event.key === "n") commentInput.current?.focus();
       else if (plain && event.key === "F2") {
         titleRef.current?.focus();
         titleRef.current?.select();
@@ -433,7 +435,7 @@ export function TaskView({ taskId, onOpenNote, start, suggestions, pinned, onTog
             onProblem={setError}
           />
           <ReminderList key={`${taskId}:${task.due}:${task.deadline}`} taskId={taskId} due={task.due} deadline={task.deadline} onProblem={setError} />
-          <CommentList key={`comments:${taskId}`} taskId={taskId} people={people} onProblem={setError} />
+          <CommentList key={`comments:${taskId}`} taskId={taskId} people={people} onProblem={setError} inputRef={commentInput} />
           <HistoryList key={`history:${taskId}`} id={taskId} />
           <ActivityList key={`activity:${taskId}`} scope="task" id={taskId} />
           <TimeLog key={`time:${taskId}`} taskId={taskId} onProblem={setError} />
