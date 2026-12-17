@@ -6,6 +6,7 @@ This changelog records user-visible changes. Releases follow [Semantic Versionin
 
 ### Added
 
+- **Create the daily note of a day.** On an empty day in Notes, **Create it and write** (Enter) makes the note with your template, as OpenTodo does, and opens it here. A server older than OpenTodo 1.21 still opens the web page ([#83](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/83)).
 - **Notes inside a project.** A project's page lists its notes as a Notes group above its tasks, with **Add note** that files the new note in the project. A click opens a note beside the list, where you read it and write in it with a click; it saves as you type, and **Open in Notes** goes to the full page.
 
 ### Fixed

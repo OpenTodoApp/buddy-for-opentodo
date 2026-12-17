@@ -2181,6 +2181,39 @@ pub async fn create_note(
     })
 }
 
+/// Whether a server answered that it has no such route, as one before OpenTodo's
+/// `PUT /daily-notes/{day}` does.
+fn lacks_route(error: &str) -> bool {
+    error.ends_with("(HTTP 404).")
+        || error.ends_with("(HTTP 405).")
+        || error.ends_with("(HTTP 404)")
+        || error.ends_with("(HTTP 405)")
+}
+
+/// The web's own note of a day, made when it does not exist yet. The route is
+/// idempotent and answers with the same id the apps use. `None` means the
+/// server has no such route, so the caller falls back to the web page.
+pub async fn put_daily_note(
+    server_origin: &str,
+    token: &str,
+    day: &str,
+) -> Result<Option<String>, String> {
+    let client = shared_client(server_origin)?;
+    let request = client
+        .put(endpoint(server_origin, &format!("/daily-notes/{day}"))?)
+        .bearer_auth(token);
+    match send_json(request, token).await {
+        Ok((note, _)) => note
+            .get("id")
+            .and_then(Value::as_str)
+            .filter(|id| valid_path_id(id))
+            .map(|id| Some(id.to_owned()))
+            .ok_or_else(|| "OpenTodo returned an invalid note ID.".to_owned()),
+        Err(error) if lacks_route(&error) => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
 // The Markdown goes in `description`; `notes_doc` belongs to the OpenTodo apps.
 fn note_create_body(note: &NewNote) -> Result<Value, String> {
     let title = note.title.trim();
@@ -2885,6 +2918,16 @@ fn value_as_i64(value: &Value) -> Option<i64> {
 
 #[cfg(test)]
 mod tests {
+    use super::lacks_route;
+
+    #[test]
+    fn tells_a_server_without_the_daily_note_route() {
+        assert!(lacks_route("OpenTodo rejected the request (HTTP 404)."));
+        assert!(lacks_route("Method not allowed (HTTP 405)"));
+        assert!(!lacks_route("Not a date (HTTP 400)"));
+        assert!(!lacks_route("This account is encrypted (HTTP 409)."));
+    }
+
     #[test]
     fn a_line_is_added_to_the_note_or_to_the_notes_of_a_task() {
         assert_eq!(
