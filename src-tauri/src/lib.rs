@@ -717,6 +717,7 @@ pub fn run() {
             daily::remove_daily_file,
             daily::check_daily_files,
             notes::add_note,
+            notes::make_daily_note,
             lookup::linked_notes,
             lookup::note_references,
             lookup::look_up,

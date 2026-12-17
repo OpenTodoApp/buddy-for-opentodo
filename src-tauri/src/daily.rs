@@ -1,6 +1,8 @@
-//! The note of the day: a standalone note named "Daily · YYYY-MM-DD", found by
-//! its title, to which every capture adds one line. It is an ordinary note in
-//! OpenTodo; the API cannot create the web's own daily note.
+//! The note of the day, to which every capture adds one line. It is OpenTodo's own
+//! daily note, made with `PUT /daily-notes/{day}` (OpenTodo 1.21 and later). A day
+//! that already has a note named "Daily · YYYY-MM-DD", from before that route, keeps
+//! it, so that one day never has two; a server without the route still gets such a
+//! note.
 //!
 //! The text is read when the window asks for it, sent to that window only, and
 //! never stored.
@@ -102,9 +104,7 @@ async fn locate(
         .filter(|(who, when, _)| who == account && when == day);
     if let Some((_, _, id)) = known {
         if let Ok(note) = opentodo_api::get_note(server, token, &id).await {
-            if note.get("deleted_at").is_none_or(Value::is_null)
-                && notes::title(&note) == title_for(day)
-            {
+            if note.get("deleted_at").is_none_or(Value::is_null) && is_note_of(&note, day) {
                 return Ok(Some(id));
             }
         }
@@ -122,21 +122,36 @@ async fn locate(
 async fn require_daily(server: &str, token: &str, note_id: &str) -> Result<(), String> {
     let note = opentodo_api::get_note(server, token, note_id).await?;
     let title = notes::title(&note);
-    match title.strip_prefix(TITLE_PREFIX) {
-        Some(day) if desktop::is_day(day) => Ok(()),
-        _ => Err("That is not a note of a day.".into()),
+    let titled = title
+        .strip_prefix(TITLE_PREFIX)
+        .is_some_and(desktop::is_day);
+    let dated = notes::string(&note, "day").is_some_and(|day| desktop::is_day(&day));
+    if titled || dated {
+        Ok(())
+    } else {
+        Err("That is not a note of a day.".into())
     }
 }
 
-/// The id of the note of that day, if it exists and is not in the Trash.
+/// Whether a note is the note of that day: Buddy's older note named after it, or
+/// OpenTodo's own daily note, which carries its day.
+fn is_note_of(note: &Value, day: &str) -> bool {
+    notes::title(note) == title_for(day) || notes::string(note, "day").as_deref() == Some(day)
+}
+
+/// The id of the note of that day, if it exists and is not in the Trash. A note
+/// named after the day wins, so that a day written before OpenTodo's route keeps one note.
 fn find(listed: &Value, day: &str) -> Option<String> {
-    let wanted = title_for(day);
-    listed
+    let open: Vec<&Value> = listed
         .get("notes")?
         .as_array()?
         .iter()
         .filter(|note| note.get("deleted_at").is_none_or(Value::is_null))
+        .collect();
+    let wanted = title_for(day);
+    open.iter()
         .find(|note| notes::title(note) == wanted)
+        .or_else(|| open.iter().find(|note| is_note_of(note, day)))
         .and_then(|note| notes::string(note, "id"))
         .filter(|id| opentodo_api::valid_path_id(id))
 }
@@ -209,20 +224,27 @@ pub async fn daily_note_for_files(
     crate::lookup::release();
     let id = match locate(server, &token, &account.key(), &day).await? {
         Some(id) => id,
-        None => {
-            let note = opentodo_api::NewNote {
-                title: title_for(&day),
-                body: String::new(),
-                project_id: None,
-                label_ids: Vec::new(),
-                has_attachments: true,
-            };
-            let created = opentodo_api::create_note(server, &token, &note, &entry_id)
-                .await?
-                .id;
-            remember(&account.key(), &day, &created);
-            created
-        }
+        None => match opentodo_api::put_daily_note(server, &token, &day).await? {
+            Some(made) => {
+                remember(&account.key(), &day, &made);
+                made
+            }
+            // A server before the route: the note Buddy has always made.
+            None => {
+                let note = opentodo_api::NewNote {
+                    title: title_for(&day),
+                    body: String::new(),
+                    project_id: None,
+                    label_ids: Vec::new(),
+                    has_attachments: true,
+                };
+                let created = opentodo_api::create_note(server, &token, &note, &entry_id)
+                    .await?
+                    .id;
+                remember(&account.key(), &day, &created);
+                created
+            }
+        },
     };
     // Found by its title among this account's notes: files may be added to it.
     state.remember_created(&account, Owner::Note, &id)?;
@@ -339,17 +361,27 @@ pub async fn add_daily_entry(
     crate::lookup::release();
 
     let retry = is_retry(&entry_id);
-    let Some(id) = locate(server, &token, &account.key(), &day).await? else {
-        let note = opentodo_api::NewNote {
-            title: title_for(&day),
-            body: line,
-            project_id: None,
-            label_ids: Vec::new(),
-            has_attachments: false,
-        };
-        let created = opentodo_api::create_note(server, &token, &note, &entry_id).await?;
-        remember(&account.key(), &day, &created.id);
-        return read(server, &token, &created.id, &day).await;
+    let id = match locate(server, &token, &account.key(), &day).await? {
+        Some(id) => id,
+        None => match opentodo_api::put_daily_note(server, &token, &day).await? {
+            Some(made) => {
+                remember(&account.key(), &day, &made);
+                made
+            }
+            // A server before the route: the note Buddy has always made, with this line.
+            None => {
+                let note = opentodo_api::NewNote {
+                    title: title_for(&day),
+                    body: line,
+                    project_id: None,
+                    label_ids: Vec::new(),
+                    has_attachments: false,
+                };
+                let created = opentodo_api::create_note(server, &token, &note, &entry_id).await?;
+                remember(&account.key(), &day, &created.id);
+                return read(server, &token, &created.id, &day).await;
+            }
+        },
     };
 
     for _ in 0..2 {
@@ -463,6 +495,19 @@ mod tests {
         assert_eq!(find(&listed, "2026-12-11").as_deref(), Some("c"));
         assert_eq!(find(&listed, "2026-12-10").as_deref(), Some("a"));
         assert_eq!(find(&listed, "2026-12-12"), None);
+    }
+
+    #[test]
+    fn finds_opentodos_own_note_and_prefers_an_older_one_of_the_day() {
+        let listed = json!({ "notes": [
+            { "id": "own", "title": "Thursday", "day": "2026-12-17" },
+            { "id": "gone", "title": "Friday", "day": "2026-12-18", "deleted_at": 5 },
+            { "id": "old", "title": "Daily · 2026-12-16" },
+            { "id": "both-own", "title": "Wednesday", "day": "2026-12-16" },
+        ] });
+        assert_eq!(find(&listed, "2026-12-17").as_deref(), Some("own"));
+        assert_eq!(find(&listed, "2026-12-18"), None);
+        assert_eq!(find(&listed, "2026-12-16").as_deref(), Some("old"));
     }
 
     #[test]
