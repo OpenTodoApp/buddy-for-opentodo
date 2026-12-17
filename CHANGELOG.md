@@ -6,6 +6,7 @@ This changelog records user-visible changes. Releases follow [Semantic Versionin
 
 ### Added
 
+- **Undo for a change to several tasks.** After completing, dating, prioritising, filing, or labelling marked tasks, the message offers **Undo** (⌘Z), which puts each task back as it was. A series, a task whose section or time would be lost, and a label a task already had are left as they are, and the message says how many (#133).
 - **n** on the task screen moves to the box for a new comment, in Quick Add and the Planner (#273).
 - **Notes inside a project.** A project's page lists its notes as a Notes group above its tasks, with **Add note** that files the new note in the project. A click opens a note beside the list, where you read it and write in it with a click; it saves as you type, and **Open in Notes** goes to the full page.
 

@@ -116,6 +116,8 @@ type Toast = {
   unplan?: PlanRow;
   /** A task in the Trash, to bring back. */
   trashed?: string;
+  /** What each task had before a change to several, to put it back. */
+  bulkBack?: { steps: { id: string; run: () => Promise<void> }[] };
   failed?: boolean;
 };
 /** A written change of place or length, as undoing it needs. */
@@ -558,7 +560,13 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
   };
 
   /** Runs one change on every marked task, one request each, and says how many it reached. */
-  const bulk = async (what: string, run: (row: PlanRow) => Promise<void>, skip?: (row: PlanRow) => string | null) => {
+  const bulk = async (
+    what: string,
+    run: (row: PlanRow) => Promise<void>,
+    skip?: (row: PlanRow) => string | null,
+    /** How to put one task back as it was, or null when that cannot be done. */
+    back?: (row: PlanRow) => (() => Promise<void>) | null,
+  ) => {
     const rows = visible.filter((row) => marked.has(row.id));
     if (rows.length === 0) return;
     holding.current = true;
@@ -566,14 +574,17 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
     let failure = "";
     const left = new Set(marked);
     const skipped: string[] = [];
+    const steps: { id: string; run: () => Promise<void> }[] = [];
     for (const row of rows) {
       const reason = skip?.(row);
       if (reason) { skipped.push(reason); continue; }
       hold(row.id, true);
       try {
+        const undoing = back?.(row) ?? null;
         await run(row);
         changed += 1;
         left.delete(row.id);
+        if (undoing) steps.push({ id: row.id, run: undoing });
       } catch (error) {
         failure = problem(error, `Could not ${what}.`);
       }
@@ -586,13 +597,61 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
     setMarked(left);
     const total = rows.length;
     const extra = skipped.length > 0 ? ` ${skipped.length} left out: ${skipped[0]}` : "";
+    const unsaid = back && changed > steps.length ? ` ${changed - steps.length} cannot be put back.` : "";
+    const bulkBack = steps.length > 0 ? { steps } : undefined;
     setToast(failure
-      ? { text: `Changed ${changed} of ${total}. ${failure}${extra}`, failed: true }
-      : { text: `${changed} ${changed === 1 ? "task" : "tasks"}: ${what}.${extra}` });
+      ? { text: `Changed ${changed} of ${total}. ${failure}${extra}${unsaid}`, failed: true, bulkBack }
+      : { text: `${changed} ${changed === 1 ? "task" : "tasks"}: ${what}.${extra}${unsaid}`, bulkBack });
   };
 
-  const bulkEdit = (what: string, edit: Record<string, unknown>, skip?: (row: PlanRow) => string | null) =>
-    bulk(what, (row) => invoke("update_task", { taskId: row.id, edit }).then(() => undefined), skip);
+  /** Puts several tasks back as they were, each by its own request. */
+  const undoBulk = async (steps: { id: string; run: () => Promise<void> }[]) => {
+    setToast(null);
+    holding.current = true;
+    let put = 0;
+    let failure = "";
+    for (const step of steps) {
+      hold(step.id, true);
+      try {
+        await step.run();
+        put += 1;
+      } catch (error) {
+        failure = problem(error, "Could not put a task back.");
+      }
+    }
+    holding.current = false;
+    await load();
+    setBusy(new Set());
+    setToast(failure
+      ? { text: `Put back ${put} of ${steps.length}. ${failure}`, failed: true }
+      : { text: `${put} ${put === 1 ? "task" : "tasks"} put back.` });
+  };
+
+  const restoreEdit = (id: string, edit: Record<string, unknown>) => () => invoke("update_task", { taskId: id, edit }).then(() => undefined);
+
+  const bulkEdit = (what: string, edit: Record<string, unknown>, skip?: (row: PlanRow) => string | null, back?: (row: PlanRow) => (() => Promise<void>) | null) =>
+    bulk(what, (row) => invoke("update_task", { taskId: row.id, edit }).then(() => undefined), skip, back);
+  const priorPriority = (row: PlanRow) => restoreEdit(row.id, { field: "priority", value: row.priority });
+  /** The do date it had before a new one was set. */
+  const priorDate = (row: PlanRow) => row.due ? restoreEdit(row.id, { field: "dueDate", value: row.due.slice(0, 10) }) : restoreEdit(row.id, { field: "dueClear" });
+  /** The do date it had before it was cleared; a time that went with it cannot be written back. */
+  const priorCleared = (row: PlanRow) => row.due && row.due.length > 10 ? null : priorDate(row);
+  const priorProject = (row: PlanRow) => {
+    // A section belongs to the project it was in, and cannot be written back.
+    if (row.section) return null;
+    if (!row.project) return restoreEdit(row.id, { field: "project", id: null });
+    const same = data?.suggestions.projects.filter((project) => project.name === row.project) ?? [];
+    return same.length === 1 ? restoreEdit(row.id, { field: "project", id: same[0]!.id }) : null;
+  };
+  /** Only a task that did not have the label has it taken away again. */
+  const priorLabel = (row: PlanRow, id: string) => {
+    const name = data?.suggestions.labels.find((label) => label.id === id)?.name;
+    return name && !row.labels.some((label) => label.name === name) ? restoreEdit(row.id, { field: "label", id, selected: false }) : null;
+  };
+  /** A task that is not a series, or a habit, opens again where it was. */
+  const reopenAgain = (row: PlanRow) => row.recurring || row.completed
+    ? null
+    : () => invoke("set_task_completed", { taskId: row.id, completed: false, expectedDue: row.due }).then(() => undefined);
   const repeating = (row: PlanRow) => (row.recurring ? "a repeating task keeps its dates in OpenTodo." : null);
 
   const moveToToday = async (rows: PlanRow[]) => {
@@ -835,7 +894,11 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
   const addTask = () => onQuickAdd(list && data ? listToken(data.suggestions, list) : undefined);
 
   const undo = () => {
-    const { undo: row, back, reopen, unplan, filed, trashed, placed } = toast ?? {};
+    const { undo: row, back, reopen, unplan, filed, trashed, placed, bulkBack } = toast ?? {};
+    if (bulkBack) {
+      void undoBulk(bulkBack.steps);
+      return;
+    }
     if (trashed) {
       setToast(null);
       void act(trashed, async () => {
@@ -902,8 +965,8 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
     if (busy.has(row.id)) return false;
     // With tasks marked, the keys that change a task change all of them.
     if (marked.size > 0 && marked.has(row.id)) {
-      if (event.key === "c") void bulk("completed", (target) => invoke("set_task_completed", { taskId: target.id, completed: true, expectedDue: target.due }).then(() => undefined));
-      else if (["1", "2", "3", "4"].includes(event.key)) void bulkEdit(`priority ${event.key}`, { field: "priority", value: Number(event.key) });
+      if (event.key === "c") void bulk("completed", (target) => invoke("set_task_completed", { taskId: target.id, completed: true, expectedDue: target.due }).then(() => undefined), undefined, reopenAgain);
+      else if (["1", "2", "3", "4"].includes(event.key)) void bulkEdit(`priority ${event.key}`, { field: "priority", value: Number(event.key) }, undefined, priorPriority);
       else if (event.key !== "Delete" && event.key !== "Backspace") return rowKeyOne(event, row);
       else return false;
       return true;
@@ -966,7 +1029,7 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
         else if (key === "r") void load(true);
         // Undo in a text field is the field's own.
         else if (key === "z" && isTyping(event.target)) return;
-        else if (key === "z" && (toast?.undo || toast?.back || toast?.reopen || toast?.unplan || toast?.filed || toast?.trashed || toast?.placed)) undo();
+        else if (key === "z" && (toast?.undo || toast?.back || toast?.reopen || toast?.unplan || toast?.filed || toast?.trashed || toast?.placed || toast?.bulkBack)) undo();
         else return;
       // Alt with Shift and an arrow changes the first day of a task on the calendar.
       } else if (event.altKey && !mode && !isTyping(event.target) && (event.key === "ArrowUp" || event.key === "ArrowDown") && row) {
@@ -1647,21 +1710,21 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
           count={marked.size}
           suggestions={data?.suggestions ?? null}
           busy={holding.current || busy.size > 0}
-          onComplete={() => void bulk("completed", (row) => invoke("set_task_completed", { taskId: row.id, completed: true, expectedDue: row.due }).then(() => undefined))}
+          onComplete={() => void bulk("completed", (row) => invoke("set_task_completed", { taskId: row.id, completed: true, expectedDue: row.due }).then(() => undefined), undefined, reopenAgain)}
           onDue={(change) => {
             if (change.date === undefined) return;
-            void bulkEdit(change.date === null ? "date cleared" : "date set", change.date === null ? { field: "dueClear" } : { field: "dueDate", value: change.date }, repeating);
+            void bulkEdit(change.date === null ? "date cleared" : "date set", change.date === null ? { field: "dueClear" } : { field: "dueDate", value: change.date }, repeating, change.date === null ? priorCleared : priorDate);
           }}
-          onPriority={(priority) => void bulkEdit(priority < 4 ? `priority ${priority}` : "priority removed", { field: "priority", value: priority })}
-          onProject={(id) => void bulk(id ? "moved to the project" : "taken out of their project", (row) => invoke("update_task", { taskId: row.id, edit: { field: "project", id } }).then(() => undefined))}
-          onLabel={(id) => void bulkEdit("label added", { field: "label", id, selected: true })}
+          onPriority={(priority) => void bulkEdit(priority < 4 ? `priority ${priority}` : "priority removed", { field: "priority", value: priority }, undefined, priorPriority)}
+          onProject={(id) => void bulk(id ? "moved to the project" : "taken out of their project", (row) => invoke("update_task", { taskId: row.id, edit: { field: "project", id } }).then(() => undefined), undefined, priorProject)}
+          onLabel={(id) => void bulkEdit("label added", { field: "label", id, selected: true }, undefined, (row) => priorLabel(row, id))}
           onClear={() => setMarked(new Set())}
         />
       )}
       {toast && (
         <div className="tray-toast planner-toast" role="status" data-failed={toast.failed || undefined}>
           <span>{toast.text}</span>
-          {(toast.undo || toast.back || toast.reopen || toast.unplan || toast.filed || toast.trashed || toast.placed) && <button type="button" onClick={undo}>Undo <kbd>{MOD_KEY}Z</kbd></button>}
+          {(toast.undo || toast.back || toast.reopen || toast.unplan || toast.filed || toast.trashed || toast.placed || toast.bulkBack) && <button type="button" onClick={undo}>Undo <kbd>{MOD_KEY}Z</kbd></button>}
         </div>
       )}
     </div>
