@@ -152,6 +152,10 @@ button:disabled { cursor: wait; opacity: .58; }
 [data-hue="pink"] { --hue: oklch(0.5916 0.218 0.58); }
 
 .capture-root { display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; height: 100vh; align-content: start; justify-items: center; padding: 14px; background: transparent; color: var(--text); }
+/* On Linux the cards have no shadow, so the transparent margin around them only gives a
+   compositor that draws an outline or a frame behind the window (niri) something to show:
+   the window is the card. */
+html.capture-mode.linux .capture-root { padding: 0; }
 /* On Linux the window follows the card, which the page measures. */
 .capture-root[data-fit] { height: auto; }
 .capture-card { position: relative; width: 100%; max-height: 100%; overflow: visible; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); box-shadow: 0 6px 16px -2px oklch(0.2126 0.03 265 / 0.18), 0 1px 4px oklch(0.2126 0.03 265 / 0.08); }
