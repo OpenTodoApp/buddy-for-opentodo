@@ -150,6 +150,18 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
   const daily = new Map((view === "journal" ? unshelved : notes).flatMap((item) => { const found = dayOf(item); return found ? [[found, item.id] as const] : []; }));
   const shownText = note && note.id === current?.id ? draftOf(note.id)?.body ?? note.text : "";
   const pictures = usePictures(shownText);
+  /** The notes that link to the open one, read when it opens. */
+  const [references, setReferences] = useState<{ id: string; title: string; line: string }[]>([]);
+  const referencedId = current?.id;
+  useEffect(() => {
+    setReferences([]);
+    if (!referencedId) return;
+    let stale = false;
+    void invoke<{ id: string; title: string; line: string }[]>("note_references", { noteId: referencedId })
+      .then((found) => { if (!stale) setReferences(found); })
+      .catch(() => undefined);
+    return () => { stale = true; };
+  }, [referencedId, stamp]);
 
   useEffect(() => {
     if (!current) return setNote(null);
@@ -429,7 +441,7 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
     setView(next);
   };
 
-  /** Makes the note of a day, named as the daily note shortcut names it, so that both fill one note. */
+  /** Makes the note of a day, the one the daily note shortcut fills, so that both write one note. */
   const createDaily = async (day: string): Promise<string | null> => {
     if (workspace !== null && !inDefault) {
       onMessage("The note of a day is written in your default workspace. Switch to it to write one.", true);
@@ -438,7 +450,9 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
     if (making.current === day) return null;
     making.current = day;
     try {
-      const id = await invoke<string>("add_note", { title: `Daily · ${day}`, projectId: null, labels: [], idempotencyKey: crypto.randomUUID() });
+      // OpenTodo's own note of the day; a server before that route gets the note named after it.
+      const id = await invoke<string | null>("make_daily_note", { day })
+        ?? await invoke<string>("add_note", { title: `Daily · ${day}`, projectId: null, labels: [], idempotencyKey: crypto.randomUUID() });
       await read();
       return id;
     } catch (reason) {
@@ -454,7 +468,20 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
     setCalendar(!calendar);
   };
 
-  const writeDay = (day: string) => void invoke("open_daily_note", { day }).catch((reason) => onMessage(String(reason), true));
+  /** Makes the note of a day in OpenTodo and opens it here; a server without the route gets the web page. */
+  const writeDay = (day: string) => {
+    if (making.current === day) return;
+    making.current = day;
+    invoke<string | null>("make_daily_note", { day })
+      .then(async (id) => {
+        if (!id) return invoke("open_daily_note", { day });
+        await read();
+        select(id);
+        chooseMode("edit", true);
+      })
+      .catch((reason) => onMessage(String(reason), true))
+      .finally(() => { making.current = null; });
+  };
 
   const openLink = (link: string) => {
     const inside = internalLink(link);
@@ -707,8 +734,8 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
               {emptyDay && !fresh && (
                 <div className="tray-empty">
                   <strong>No daily note for {dayLabel(emptyDay, { weekday: "long", month: "long", day: "numeric" })}</strong>
-                  <p>OpenTodo writes it, with your template, when you start typing.</p>
-                  <button type="button" onClick={() => writeDay(emptyDay)}>Write it in OpenTodo (Enter)</button>
+                  <p>It is made with your template, as OpenTodo makes it.</p>
+                  <button type="button" onClick={() => writeDay(emptyDay)}>Create it and write (Enter)</button>
                 </div>
               )}
               {shown && !emptyDay && !fresh && (
@@ -764,6 +791,17 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
                             <button type="button" className="notes-file-x" aria-label={`Remove ${file.name}`} title="Remove from the note" onClick={() => setRemovingFile(file.id)}>×</button>
                           )}
                         </div>
+                      ))}
+                    </section>
+                  )}
+                  {current && references.length > 0 && (
+                    <section className="notes-references" aria-label="Linked references">
+                      <h3>Linked references {references.length}</h3>
+                      {references.map((item) => (
+                        <button type="button" key={item.id} onClick={() => select(item.id)}>
+                          <span>{item.title || "Untitled"}</span>
+                          {item.line && <small>{item.line}</small>}
+                        </button>
                       ))}
                     </section>
                   )}
