@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type Ref } from "react";
 import { insertMention, mentionIds, mentionParts, mentionQuery, suggestPeople, type Mentionable } from "./mentionModel";
 import { instantText } from "./timeFormat";
 
@@ -28,10 +28,12 @@ type Props = {
   /** The people of the task's project, to name and to show as authors; none while they load. */
   people: readonly Mentionable[] | null;
   onProblem: (message: string) => void;
+  /** Reaches the box for a new comment, so a shortcut can focus it. */
+  inputRef?: Ref<HTMLTextAreaElement>;
 };
 
 /** The comments of a task: read as a thread, add one, reply, edit or delete your own. */
-export function CommentList({ taskId, people, onProblem }: Props) {
+export function CommentList({ taskId, people, onProblem, inputRef }: Props) {
   const [comments, setComments] = useState<Comment[] | null>(null);
   const [text, setText] = useState("");
   /** The comment being replied to or edited, and what is written for it. */
@@ -114,9 +116,10 @@ export function CommentList({ taskId, people, onProblem }: Props) {
     requestAnimationFrame(() => { field.focus(); field.setSelectionRange(done.caret, done.caret); });
   };
 
-  const box = (value: string, change: (value: string) => void, submit: () => void, cancel: () => void, placeholder: string, label: string) => (
+  const box = (value: string, change: (value: string) => void, submit: () => void, cancel: () => void, placeholder: string, label: string, ref?: Ref<HTMLTextAreaElement>) => (
     <div className="comment-box">
       <textarea
+        ref={ref}
         className="comment-input"
         value={value}
         rows={2}
@@ -236,7 +239,7 @@ export function CommentList({ taskId, people, onProblem }: Props) {
         </div>
       ))}
       <div className="comment-new">
-        {box(text, setText, () => void send(text, null), () => setText(""), "Add a comment…", "New comment")}
+        {box(text, setText, () => void send(text, null), () => setText(""), "Add a comment…", "New comment", inputRef)}
         {text.trim() && (
           <div className="comment-actions">
             <button type="button" disabled={busy} onClick={() => void send(text, null)}>Comment</button>
