@@ -649,6 +649,10 @@ button.task-property:hover, button.task-property:focus-visible, .task-add:hover,
 .notes-source .cm-content { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
 .cm-preview-highlight { border-radius: 3px; background: color-mix(in oklab, #f2c200 35%, var(--surface)); }
 .cm-preview-footnote { color: var(--accent); font-size: .78em; font-weight: 650; }
+.note-editor .cm-line.cm-codeblock { padding: 0 12px; border: 1px solid var(--border); border-width: 0 1px; background: color-mix(in oklab, var(--text) 6%, var(--surface)); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .92em; }
+.note-editor .cm-line.cm-codeblock-first { border-top-width: 1px; border-radius: 8px 8px 0 0; }
+.note-editor .cm-line.cm-codeblock-last { border-bottom-width: 1px; border-radius: 0 0 8px 8px; }
+.note-editor .cm-line.cm-codeblock-first.cm-codeblock-last { border-radius: 8px; }
 .note-editor .cm-line.cm-callout { --tone: #2f6fed; padding: 0 12px; border-left: 3px solid var(--tone); background: color-mix(in oklab, var(--tone) 9%, var(--surface)); color: inherit; }
 .note-editor .cm-line.cm-callout-first { padding-top: 4px; border-top-right-radius: 8px; }
 .note-editor .cm-line.cm-callout-tip { --tone: var(--accent); }
