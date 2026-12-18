@@ -1515,13 +1515,13 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
           )}
 
           {!data || ((view === "list" || view === "anytime") && !shown) ? (!error && <p className="planner-loading">Loading your tasks…</p>)
-            : groups.every((group) => group.rows.length === 0 && !group.section) ? (
+            : !inProject && groups.every((group) => group.rows.length === 0 && !group.section) ? (
               <div className="tray-empty planner-empty">
                 <span className="tray-empty-mark"><Icon path={CHECK} /></span>
                 <strong>{empty.title}</strong>
                 <p>{empty.text}</p>
               </div>
-            ) : groups.filter((group) => group.rows.length > 0 || group.section).map((group) => (
+            ) : groups.filter((group) => group.rows.length > 0 || group.section || (inProject && group.key === "none")).map((group) => (
               <section className="plan-group" key={group.key} data-section={group.section || group.key === "none" ? group.key : undefined} data-drop={sectionDrag.drag?.over === group.key || undefined}>
                 {group.key !== "inbox" && (
                   <div
@@ -1588,7 +1588,7 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
                 )}
               </section>
             ))}
-          {sectionDrag.drag && sectionChoices.length > 1 && !groups.some((group) => group.key === "none" && group.rows.length > 0) && (
+          {sectionDrag.drag && sectionChoices.length > 1 && !inProject && !groups.some((group) => group.key === "none" && group.rows.length > 0) && (
             <div className="plan-drop-none" data-section="none" data-drop={sectionDrag.drag.over === "none" || undefined}>Drop here for No section</div>
           )}
           {view === "list" && list?.kind === "project" && shown && (
