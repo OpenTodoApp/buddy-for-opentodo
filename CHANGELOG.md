@@ -4,6 +4,10 @@ This changelog records user-visible changes. Releases follow [Semantic Versionin
 
 ## [Unreleased]
 
+### Fixed
+
+- A project with no open tasks now shows its groups, with **No section 0**, like one that has tasks, instead of the "Nothing open" message ([#287](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/287)).
+
 ## [0.12.0] - 2026-12-18
 
 Buddy 0.12.0 is about your notes and about changing your mind: undo a change to many tasks, see what links to a note, start the note of any day, and keep notes inside a project.
