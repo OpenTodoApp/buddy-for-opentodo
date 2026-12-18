@@ -2,12 +2,10 @@ import { invoke } from "@tauri-apps/api/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 const SLIDES = [
-  { clip: "bulk", title: "Change many tasks at once", text: "Press x on a task, mark a few more, then complete them or set their date, priority, project, or label together." },
-  { clip: "habits", title: "Habits, complete", text: "Make a habit, log it with a tap, and watch your streaks and your week grow. Graduate a habit when it has become yours." },
-  { clip: "fields", title: "Your own fields on a task", text: "The fields you defined in OpenTodo, such as a client, a cost, or a stage, show on the task and change in place." },
-  { clip: "split", title: "Change a repeating task from a date on", text: "Open a coming date in the calendar and choose Change from here on to give the series a new time or rhythm." },
-  { clip: "journal", title: "Your days in a Journal", text: "Beside List in Notes, Journal shows your daily notes one after another, with the calendar beside them." },
-  { clip: "settings", title: "More of OpenTodo in Settings", text: "Notification channels, your weekly digest, e-mail to task, calendar subscriptions, connected apps, your picture, and an export of your data." },
+  { clip: "undo", title: "Undo for many tasks at once", text: "Complete, date, prioritise, file, or label several tasks together, then press Undo (⌘Z or Ctrl Z) to put them all back." },
+  { clip: "refs", title: "See what links to a note", text: "Under a note, Linked references lists the notes, tasks, and projects that link to it, with the line around each link." },
+  { clip: "newday", title: "Start the note of any day", text: "Pick an empty day in the calendar and create its note with your template, as OpenTodo does. The Journal and your captures write there too." },
+  { clip: "projnotes", title: "Notes inside a project", text: "A project's page lists its notes. Open one beside the list and write right there." },
 ];
 const OPEN = "buddy-for-opentodo-whats-new";
 

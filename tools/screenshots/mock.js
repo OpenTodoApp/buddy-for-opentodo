@@ -190,9 +190,21 @@ const taskFor = (id) => {
   if (!found || id === task.id) return structuredClone(task);
   return { ...task, id, title: found.title, recurrence: found.recurrence ?? null, assigneeId: found.assigneeId ?? null, description: "", due: found.due, deadline: found.deadline, start: found.start ?? null, multiDay: found.multiDay ?? false, priority: found.priority, projectId: found.project === "Home" ? "p2" : found.project ? "p1" : null, labelIds: [] };
 };
+const homes = new Map();
 const complete = (id, completed) => {
   const found = find(id);
-  if (found && completed) { take(id); planner.done.push({ ...found, completed: true }); }
+  if (found && completed) {
+    const home = lists().find((list) => list.includes(found));
+    homes.set(id, { list: home, at: home.indexOf(found), row: found });
+    take(id);
+    planner.done.push({ ...found, completed: true });
+  }
+  if (!completed && homes.has(id)) {
+    const { list, at, row } = homes.get(id);
+    take(id);
+    list.splice(at, 0, { ...row, completed: false });
+    homes.delete(id);
+  }
   return { ...taskFor(id), completed };
 };
 const update = (id, change) => {
@@ -226,6 +238,7 @@ function demoNotes() {
     note("n2", "Meeting: landing page", 3, "Agreed on a shorter headline and one call to action."),
     scene.startsWith("clip-") ? note("n3", "Thursday", 5, "## Thursday\n\n- Called the printer: proofs on Monday\n- Pricing table ==approved==\n\n- [x] Send the minutes") : note("n3", "Wi-Fi", 5, "- network: home\n- the password is on the fridge"),
     note("n4", "Books to read", 40, "A short list for the winter."),
+    ...(window.__madeDay ? [{ id: "n-day", title: window.__madeDay, text: "## Plan\n\n- \n\n## Notes\n", projectId: null, labels: [], workspaceId: null, createdAt: Date.now(), day: window.__madeDay }] : []),
   ];
 }
 
@@ -242,7 +255,7 @@ function habitBoard() {
   ] };
 }
 
-const page = { "clip-notes": "planner", "clip-days": "planner", "clip-drawing": "planner", "clip-window": "settings", "clip-task": "planner", "clip-mention": "planner", "clip-reorder": "planner", "clip-trash": "planner", "clip-repeat": "planner", "clip-manual": "planner", "clip-bell": "planner", "clip-activity": "planner", "clip-search": "planner", "clip-links": "planner", "clip-slash": "planner", "clip-assign": "planner", "clip-tokens": "settings", "clip-bulk": "planner", "clip-habits": "planner", "clip-fields": "planner", "clip-journal": "planner", "clip-split": "planner", "clip-settings": "settings", "clip-files": "planner", notes: "planner", drawing: "planner", "notes-split": "planner", habits: "planner", workspaces: "planner", everywhere: "planner", anytime: "planner", agenda: "planner", project: "planner", quarter: "planner", plan: "planner", inboxplan: "planner", month: "planner", week: "planner", day: "planner", "video-planner": "planner", "video-edit": "planner", today: "planner", upcoming: "planner", task: "planner", keys: "planner", settings: "settings", whatsnew: "settings", connect: "account" }[scene] ?? null;
+const page = { "clip-undo": "planner", "clip-refs": "planner", "clip-newday": "planner", "clip-projnotes": "planner", "clip-notes": "planner", "clip-days": "planner", "clip-drawing": "planner", "clip-window": "settings", "clip-task": "planner", "clip-mention": "planner", "clip-reorder": "planner", "clip-trash": "planner", "clip-repeat": "planner", "clip-manual": "planner", "clip-bell": "planner", "clip-activity": "planner", "clip-search": "planner", "clip-links": "planner", "clip-slash": "planner", "clip-assign": "planner", "clip-tokens": "settings", "clip-bulk": "planner", "clip-habits": "planner", "clip-fields": "planner", "clip-journal": "planner", "clip-split": "planner", "clip-settings": "settings", "clip-files": "planner", notes: "planner", drawing: "planner", "notes-split": "planner", habits: "planner", workspaces: "planner", everywhere: "planner", anytime: "planner", agenda: "planner", project: "planner", quarter: "planner", plan: "planner", inboxplan: "planner", month: "planner", week: "planner", day: "planner", "video-planner": "planner", "video-edit": "planner", today: "planner", upcoming: "planner", task: "planner", keys: "planner", settings: "settings", whatsnew: "settings", connect: "account" }[scene] ?? null;
 
 // A clip keeps showing as completed what it completed.
 const completed = new Set();
@@ -276,6 +289,12 @@ window.__TAURI_INTERNALS__ = {
       case "trash_empty": { const count = window.__trash.items.length; window.__trash.items = []; return { count }; }
       case "list_notes": return { more: 0, notes: demoNotes().map(({ text, ...note }) => ({ ...note, shelved: window.__shelved?.[note.id] ?? note.id === "n4", excerpt: text })) };
       case "look_up": return { tasks: [{ id: "t-review", title: "Review the release notes and compare every option for the new database host", completed: false, priority: 1, projectId: "work" }, { id: "t-bank", title: "Call the bank about the card", completed: false, priority: 4, projectId: null }], notes: [{ id: "n2", title: "Meeting: landing page", snippet: null }, { id: "n3", title: "Thursday", snippet: "Called the printer: proofs on Monday" }] };
+      case "make_daily_note": window.__madeDay = args.day; return "n-day";
+      case "note_references": return args.noteId === "n2" ? [
+        { kind: "note", id: "n1", title: "Planning for the week", line: "Book Thursday's meeting and send the summary of Meeting: landing page" },
+        { kind: "task", id: "t-review", title: "Review the release notes", line: "Decisions are in Meeting: landing page" },
+        { kind: "project", id: "p1", title: "Work", line: "Brief, dates, and the Meeting: landing page notes" },
+      ] : [];
       case "linked_notes": return [{ id: "n2", title: "Meeting: landing page" }];
       case "reach_task": return null;
       case "peek_note": return { title: "Thursday", text: "## Calls\n- [x] Printer: proofs on Monday\n- [ ] Send the **final** file\n- Ask about paper\n\nSecond page of notes\nA seventh line\nAn eighth line" };
@@ -423,7 +442,7 @@ window.__TAURI_INTERNALS__ = {
       case "reopen_date": return null;
       case "get_task": return taskFor(args.taskId);
       case "create_quick_add": return { id: "z", title: "Prepare the demo", warnings: [] };
-      case "set_task_completed": if (scene.startsWith("clip-")) completed.add(args.taskId); return { applied: true, task: complete(args.taskId, args.completed ?? true) };
+      case "set_task_completed": if (scene.startsWith("clip-")) { if (args.completed === false) completed.delete(args.taskId); else completed.add(args.taskId); } return { applied: true, task: complete(args.taskId, args.completed ?? true) };
       case "update_task": return update(args.taskId, args.change ?? args.edit);
       case "task_timer": return true;
       case "load_search_index": return 42;
