@@ -1,5 +1,6 @@
 import { Suspense, useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { FormattingBar } from "./FormattingBar";
 import { MarkdownEditor } from "./LazyMarkdownEditor";
 import type { MarkdownEditorHandle } from "./MarkdownEditor";
 import type { NoteReader } from "./noteEmbeds";
@@ -80,6 +81,7 @@ export function NoteBody({ row, caption, editing, stamp, onEdit, onStop, keep, r
       ) : (
         <>
           {note.locked && <p className="search-hint">{note.locked}</p>}
+          {editing && writable && <FormattingBar onChoose={(id) => handle.current?.format(id)} />}
           {!text.trim() && !editing ? (
             <button type="button" className="journal-empty" disabled={!writable} onClick={onEdit}>This note is empty. Write in it</button>
           ) : (
