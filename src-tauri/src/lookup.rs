@@ -239,7 +239,11 @@ fn references_to(
                 line: line_around(written, &link),
             })
         });
-    notes.chain(tasks).chain(projects).take(MAX_LINKED).collect()
+    notes
+        .chain(tasks)
+        .chain(projects)
+        .take(MAX_LINKED)
+        .collect()
 }
 
 /// Reads both lists unless they were just read.
@@ -421,7 +425,10 @@ mod tests {
             { "id": "p3", "name": "Empty" },
         ] });
         let found = references_to(&notes, &tasks, &projects, "n1");
-        let seen: Vec<_> = found.iter().map(|item| (item.kind, item.id.as_str())).collect();
+        let seen: Vec<_> = found
+            .iter()
+            .map(|item| (item.kind, item.id.as_str()))
+            .collect();
         assert_eq!(seen, [("note", "a"), ("task", "t1"), ("project", "p1")]);
         assert_eq!(found[0].line, "See Lisbon for **food**.");
         assert_eq!(found[1].line, "Read Lisbon first");
