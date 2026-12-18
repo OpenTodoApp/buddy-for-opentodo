@@ -672,6 +672,7 @@ button.task-property:hover, button.task-property:focus-visible, .task-add:hover,
 .notes-references button:hover { background: color-mix(in oklab, var(--accent) 8%, var(--surface)); }
 .notes-references span, .notes-references small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .notes-references small { color: var(--muted); }
+.notes-references em { margin-right: 6px; color: var(--muted); font-size: 11px; font-style: normal; }
 .notes-files h3 { margin: 0 0 4px; color: var(--muted); font-size: 12px; }
 .notes-files button { display: grid; gap: 1px; padding: 6px 8px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .notes-files button:hover { background: color-mix(in oklab, var(--accent) 8%, var(--surface)); }
