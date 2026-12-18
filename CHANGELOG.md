@@ -4,6 +4,10 @@ This changelog records user-visible changes. Releases follow [Semantic Versionin
 
 ## [Unreleased]
 
+### Added
+
+- **A shortcut to open the Planner.** **⌘⌥P** (macOS) or **Ctrl+Alt+P** opens the Planner from any app, as the tray's Open Planner does, and can be changed in Settings with the other shortcuts. `buddy --planner` does the same where a desktop grants no global shortcuts ([#289](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/289)).
+
 ## [0.12.0] - 2026-12-18
 
 Buddy 0.12.0 is about your notes and about changing your mind: undo a change to many tasks, see what links to a note, start the note of any day, and keep notes inside a project.
