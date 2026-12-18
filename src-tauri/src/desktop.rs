@@ -60,6 +60,7 @@ const CAPTURE_SHORTCUT_FILE: &str = "quick-capture-shortcut.txt";
 const SHOW_MAIN_SHORTCUT_FILE: &str = "show-main-window-shortcut.txt";
 const NOTE_SHORTCUT_FILE: &str = "quick-note-shortcut.txt";
 const DAILY_SHORTCUT_FILE: &str = "daily-note-shortcut.txt";
+const PLANNER_SHORTCUT_FILE: &str = "open-planner-shortcut.txt";
 const SEARCH_COMPLETED_FILE: &str = "search-completed.txt";
 const LINK_TARGET_FILE: &str = "open-links-in.txt";
 const CAPTURE_ACTIVATION_SCRIPT: &str =
@@ -90,6 +91,7 @@ pub struct DesktopState {
     show_main_shortcut: Mutex<Option<String>>,
     note_shortcut: Mutex<Option<String>>,
     daily_shortcut: Mutex<Option<String>>,
+    planner_shortcut: Mutex<Option<String>>,
     capture_menu_item: Mutex<Option<MenuItem<tauri::Wry>>>,
 }
 
@@ -113,6 +115,7 @@ impl Default for DesktopState {
             show_main_shortcut: Mutex::new(None),
             note_shortcut: Mutex::new(None),
             daily_shortcut: Mutex::new(None),
+            planner_shortcut: Mutex::new(None),
             capture_menu_item: Mutex::new(None),
         }
     }
@@ -142,6 +145,7 @@ pub fn set_capture_shortcut(
             &state.show_main_shortcut,
             &state.note_shortcut,
             &state.daily_shortcut,
+            &state.planner_shortcut,
         ],
         CAPTURE_SHORTCUT_FILE,
         &shortcut,
@@ -172,8 +176,40 @@ pub fn set_daily_shortcut(
             &state.capture_shortcut,
             &state.note_shortcut,
             &state.show_main_shortcut,
+            &state.planner_shortcut,
         ],
         DAILY_SHORTCUT_FILE,
+        &shortcut,
+    )
+}
+
+#[tauri::command]
+pub fn get_planner_shortcut(
+    window: WebviewWindow,
+    state: State<'_, DesktopState>,
+) -> Result<String, String> {
+    require_capture_window(&window)?;
+    current_shortcut_text(&state.planner_shortcut)
+}
+
+#[tauri::command]
+pub fn set_planner_shortcut(
+    app: AppHandle,
+    window: WebviewWindow,
+    state: State<'_, DesktopState>,
+    shortcut: String,
+) -> Result<String, String> {
+    require_capture_window(&window)?;
+    replace_shortcut(
+        &app,
+        &state.planner_shortcut,
+        &[
+            &state.capture_shortcut,
+            &state.note_shortcut,
+            &state.daily_shortcut,
+            &state.show_main_shortcut,
+        ],
+        PLANNER_SHORTCUT_FILE,
         &shortcut,
     )
 }
@@ -202,6 +238,7 @@ pub fn set_show_main_shortcut(
             &state.capture_shortcut,
             &state.note_shortcut,
             &state.daily_shortcut,
+            &state.planner_shortcut,
         ],
         SHOW_MAIN_SHORTCUT_FILE,
         &shortcut,
@@ -230,6 +267,7 @@ pub fn shortcut_availability(
         ("new-note", current_note_shortcut(&state)),
         ("daily-note", current_daily_shortcut(&state)),
         ("show-main", current_show_main_shortcut(&state)),
+        ("open-planner", current_planner_shortcut(&state)),
     ]
     .into_iter()
     .filter(|(_, shortcut)| {
@@ -269,6 +307,7 @@ pub fn set_note_shortcut(
             &state.capture_shortcut,
             &state.show_main_shortcut,
             &state.daily_shortcut,
+            &state.planner_shortcut,
         ],
         NOTE_SHORTCUT_FILE,
         &shortcut,
@@ -509,12 +548,14 @@ pub fn clear_server_origin(app: &AppHandle, state: &DesktopState) -> Result<(), 
 
 pub fn initialize(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let state = app.state::<DesktopState>();
-    let [stored_shortcut, show_main_shortcut, note_shortcut, daily_shortcut] = settle_shortcuts([
-        read_capture_shortcut(app.handle()),
-        read_shortcut(app.handle(), SHOW_MAIN_SHORTCUT_FILE),
-        read_shortcut(app.handle(), NOTE_SHORTCUT_FILE),
-        read_shortcut(app.handle(), DAILY_SHORTCUT_FILE),
-    ]);
+    let [stored_shortcut, show_main_shortcut, note_shortcut, daily_shortcut, planner_shortcut] =
+        settle_shortcuts([
+            read_capture_shortcut(app.handle()),
+            read_shortcut(app.handle(), SHOW_MAIN_SHORTCUT_FILE),
+            read_shortcut(app.handle(), NOTE_SHORTCUT_FILE),
+            read_shortcut(app.handle(), DAILY_SHORTCUT_FILE),
+            read_shortcut(app.handle(), PLANNER_SHORTCUT_FILE),
+        ]);
     *state
         .capture_shortcut
         .lock()
@@ -533,6 +574,12 @@ pub fn initialize(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>
     *state.daily_shortcut.lock().map_err(|_| {
         std::io::Error::other("Could not initialize daily note shortcut settings")
     })? = Some(daily_shortcut.clone());
+    *state
+        .planner_shortcut
+        .lock()
+        .map_err(|_| std::io::Error::other("Could not initialize Planner shortcut settings"))? =
+        Some(planner_shortcut.clone());
+    save_shortcut(app.handle(), PLANNER_SHORTCUT_FILE, &planner_shortcut)?;
     save_shortcut(app.handle(), DAILY_SHORTCUT_FILE, &daily_shortcut)?;
     save_shortcut(app.handle(), NOTE_SHORTCUT_FILE, &note_shortcut)?;
     save_shortcut(app.handle(), CAPTURE_SHORTCUT_FILE, &stored_shortcut)?;
@@ -647,6 +694,7 @@ pub fn initialize(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>
     let show_main_shortcut = Shortcut::from_str(&show_main_shortcut)?;
     let note_shortcut = Shortcut::from_str(&note_shortcut)?;
     let daily_shortcut = Shortcut::from_str(&daily_shortcut)?;
+    let planner_shortcut = Shortcut::from_str(&planner_shortcut)?;
     app.handle().plugin(
         tauri_plugin_global_shortcut::Builder::new()
             .with_handler(|app, shortcut, event| {
@@ -670,6 +718,8 @@ pub fn initialize(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>
                     show_capture_for(app, MODE_DAILY);
                 } else if current_show_main_shortcut(&state).as_ref() == Some(shortcut) {
                     open_pwa_home_from_tray(app);
+                } else if current_planner_shortcut(&state).as_ref() == Some(shortcut) {
+                    show_capture_for(app, MODE_PLANNER);
                 }
             })
             .build(),
@@ -685,6 +735,9 @@ pub fn initialize(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>
     }
     if let Err(error) = app.global_shortcut().register(show_main_shortcut) {
         eprintln!("Could not register the OpenTodo shortcut: {error}");
+    }
+    if let Err(error) = app.global_shortcut().register(planner_shortcut) {
+        eprintln!("Could not register the Planner shortcut: {error}");
     }
 
     Ok(())
@@ -919,20 +972,28 @@ const MODE_NONE: u8 = 0;
 const MODE_TASK: u8 = 1;
 const MODE_NOTE: u8 = 2;
 const MODE_DAILY: u8 = 3;
+/// Not Quick Add: the Planner, which the shortcut and `--planner` open instead.
+const MODE_PLANNER: u8 = 4;
 
-/// What a command-line argument asks Quick Add to open: a task, a new note, or
-/// the note of the day. Any other argument is ignored.
+/// What a command-line argument asks Buddy to open: Quick Add on a task, a new
+/// note, or the note of the day, or the Planner. Any other argument is ignored.
 pub(crate) fn mode_from_args<S: AsRef<str>>(args: &[S]) -> Option<u8> {
     args.iter().find_map(|arg| match arg.as_ref() {
         "--quick-add" => Some(MODE_TASK),
         "--note" => Some(MODE_NOTE),
         "--daily" => Some(MODE_DAILY),
+        "--planner" => Some(MODE_PLANNER),
         _ => None,
     })
 }
 
-/// Opens Quick Add for what the shortcut that was pressed stands for.
+/// Opens Quick Add for what the shortcut that was pressed stands for, or the
+/// Planner for the one that asks for it.
 pub(crate) fn show_capture_for(app: &AppHandle, mode: u8) {
+    if mode == MODE_PLANNER {
+        show_page(app, Page::Planner);
+        return;
+    }
     app.state::<DesktopState>()
         .requested_mode
         .store(mode, Ordering::Release);
@@ -1394,23 +1455,29 @@ fn current_daily_shortcut(state: &DesktopState) -> Option<Shortcut> {
     Shortcut::from_str(&value).ok()
 }
 
+fn current_planner_shortcut(state: &DesktopState) -> Option<Shortcut> {
+    let value = state.planner_shortcut.lock().ok()?.clone()?;
+    Shortcut::from_str(&value).ok()
+}
+
 fn current_show_main_shortcut(state: &DesktopState) -> Option<Shortcut> {
     let value = state.show_main_shortcut.lock().ok()?.clone()?;
     Shortcut::from_str(&value).ok()
 }
 
-/// Gives each of the four global shortcuts (Quick Add, the window, a note, the
-/// note of the day, in that order) one that no other has. A valid choice the
+/// Gives each of the five global shortcuts (Quick Add, the window, a note, the
+/// note of the day, the Planner, in that order) one that no other has. A valid choice the
 /// user stored is kept, the earlier action winning a tie; an action left without
 /// one takes its default, and a spare when another action already holds that.
-fn settle_shortcuts(stored: [Option<String>; 4]) -> [String; 4] {
+fn settle_shortcuts(stored: [Option<String>; 5]) -> [String; 5] {
     let defaults = [
         default_capture_shortcut_text(),
         default_show_main_shortcut_text(),
         default_note_shortcut_text(),
         default_daily_shortcut_text(),
+        default_planner_shortcut_text(),
     ];
-    let mut chosen: [Option<String>; 4] = [None, None, None, None];
+    let mut chosen: [Option<String>; 5] = [None, None, None, None, None];
     for (slot, value) in stored.iter().enumerate() {
         let Some(shortcut) = value
             .as_deref()
@@ -1430,11 +1497,11 @@ fn settle_shortcuts(stored: [Option<String>; 4]) -> [String; 4] {
         let modifiers = Modifiers::CONTROL | Modifiers::ALT;
         Shortcut::new(Some(modifiers), code).to_string()
     });
-    for slot in 0..4 {
+    for slot in 0..5 {
         if chosen[slot].is_some() {
             continue;
         }
-        let free = |text: &String, chosen: &[Option<String>; 4]| {
+        let free = |text: &String, chosen: &[Option<String>; 5]| {
             !chosen.iter().flatten().any(|taken| taken == text)
         };
         let text = std::iter::once(&defaults[slot])
@@ -1468,6 +1535,14 @@ fn default_daily_shortcut_text() -> String {
     let shortcut = Shortcut::new(Some(Modifiers::SUPER | Modifiers::ALT), Code::KeyJ);
     #[cfg(not(target_os = "macos"))]
     let shortcut = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyJ);
+    shortcut.to_string()
+}
+
+fn default_planner_shortcut_text() -> String {
+    #[cfg(target_os = "macos")]
+    let shortcut = Shortcut::new(Some(Modifiers::SUPER | Modifiers::ALT), Code::KeyP);
+    #[cfg(not(target_os = "macos"))]
+    let shortcut = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyP);
     shortcut.to_string()
 }
 
@@ -1590,7 +1665,8 @@ mod capture_window_tests {
 
     use super::{
         default_capture_shortcut_text, default_daily_shortcut_text, default_note_shortcut_text,
-        default_show_main_shortcut_text, replace_shortcut_registration, settle_shortcuts,
+        default_planner_shortcut_text, default_show_main_shortcut_text,
+        replace_shortcut_registration, settle_shortcuts,
     };
 
     #[test]
@@ -1600,6 +1676,7 @@ mod capture_window_tests {
             default_note_shortcut_text(),
             default_daily_shortcut_text(),
             default_show_main_shortcut_text(),
+            default_planner_shortcut_text(),
         ];
         let unique: HashSet<_> = all.iter().collect();
         assert_eq!(unique.len(), all.len());
@@ -1614,22 +1691,27 @@ mod capture_window_tests {
         #[cfg(not(target_os = "macos"))]
         let base = Modifiers::CONTROL | Modifiers::ALT;
         // Nothing stored: the defaults.
-        let plain = settle_shortcuts([None, None, None, None]);
+        let plain = settle_shortcuts([None, None, None, None, None]);
         assert_eq!(plain[3], default_daily_shortcut_text());
+        assert_eq!(plain[4], default_planner_shortcut_text());
         // Quick Add stored on the daily default: it keeps it, and the daily note moves.
         let daily = text(base, Code::KeyJ);
-        let moved = settle_shortcuts([Some(daily.clone()), None, None, None]);
+        let moved = settle_shortcuts([Some(daily.clone()), None, None, None, None]);
         assert_eq!(moved[0], daily);
         let unique: HashSet<_> = moved.iter().collect();
-        assert_eq!(unique.len(), 4);
+        assert_eq!(unique.len(), 5);
         // The same shortcut stored twice: the earlier action keeps it.
-        let twin = settle_shortcuts([None, Some(daily.clone()), None, Some(daily.clone())]);
+        let twin = settle_shortcuts([None, Some(daily.clone()), None, Some(daily.clone()), None]);
         assert_eq!(twin[1], daily);
         assert_ne!(twin[3], daily);
         let unique: HashSet<_> = twin.iter().collect();
-        assert_eq!(unique.len(), 4);
+        assert_eq!(unique.len(), 5);
+        // The Planner stored on the daily default: it keeps it, and the later action moves.
+        let held = settle_shortcuts([None, None, None, Some(daily.clone()), Some(daily.clone())]);
+        assert_eq!(held[3], daily);
+        assert_ne!(held[4], daily);
         // An unreadable value falls back.
-        let junk = settle_shortcuts([Some("nonsense".into()), None, None, None]);
+        let junk = settle_shortcuts([Some("nonsense".into()), None, None, None, None]);
         assert_eq!(junk[0], default_capture_shortcut_text());
     }
 
@@ -1641,6 +1723,10 @@ mod capture_window_tests {
         assert_eq!(
             mode_from_args(&["buddy", "--daily", "--note"]),
             Some(MODE_DAILY)
+        );
+        assert_eq!(
+            mode_from_args(&["buddy", "--planner"]),
+            Some(super::MODE_PLANNER)
         );
         assert_eq!(mode_from_args(&["buddy"]), None);
         assert_eq!(mode_from_args(&["buddy", "--other", "note"]), None);
