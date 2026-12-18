@@ -34,6 +34,8 @@ pub(crate) struct IndexedTask {
     result: SearchResult,
     title: String,
     description: String,
+    /// The description as written, kept only where it links to a note.
+    linking: String,
     hidden: bool,
 }
 
@@ -93,6 +95,10 @@ fn index_task(task: &Value) -> Option<IndexedTask> {
         },
         title: fold(title),
         description: fold(text("description").unwrap_or_default()),
+        linking: text("description")
+            .filter(|written| written.contains("](?note="))
+            .unwrap_or_default()
+            .to_owned(),
         hidden: false,
     })
 }
@@ -160,6 +166,13 @@ impl SearchResult {
 impl IndexedTask {
     pub(crate) fn id(&self) -> &str {
         &self.result.id
+    }
+
+    /// The title and the description as written, when it holds `link`.
+    pub(crate) fn linking_with(&self, link: &str) -> Option<(&str, &str)> {
+        self.linking
+            .contains(link)
+            .then_some((self.result.title.as_str(), self.linking.as_str()))
     }
 }
 

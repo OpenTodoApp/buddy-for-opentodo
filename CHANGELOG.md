@@ -6,6 +6,7 @@ This changelog records user-visible changes. Releases follow [Semantic Versionin
 
 ### Added
 
+- **Linked references in a note.** Under a note, a list shows the notes, tasks, and projects that link to it, each with the line around the link; click one to open it. They are worked out from the notes Buddy reads, nothing more is stored ([#137](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/137)).
 - **Undo for a change to several tasks.** After completing, dating, prioritising, filing, or labelling marked tasks, the message offers **Undo** (⌘Z), which puts each task back as it was. A series, a task whose section or time would be lost, and a label a task already had are left as they are, and the message says how many (#133).
 - **Linked references in a note.** Under a note, a list shows the other notes that link to it, each with the line around the link; click one to open it. They are worked out from the notes Buddy reads, nothing more is stored ([#137](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/137)).
 - **Create the daily note of a day.** On an empty day in Notes, **Create it and write** (Enter) makes the note with your template, as OpenTodo does, and opens it here. From now on, the Journal and every capture to the note of the day write in that same note, the one OpenTodo and its links use; a day that already has a note named “Daily · date” keeps it. A server older than OpenTodo 1.21 still gets the web page and the older note ([#83](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/83)).
