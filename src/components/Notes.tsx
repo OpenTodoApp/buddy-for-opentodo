@@ -576,6 +576,7 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
       const ownButton = view === "journal" ? event.target instanceof Element && event.target.closest(".notes-journal") !== null : !(event.key === "Enter" && onOpenRow);
       if ((event.key === "Enter" || event.key === " ") && event.target instanceof HTMLButtonElement && ownButton) return false;
       if (event.key === "c") toggleCalendar();
+      else if (event.key === "n" && !event.metaKey && !event.ctrlKey && !event.altKey) newNote();
       else if (event.key === "v" && !event.metaKey && !event.ctrlKey) chooseView(view === "list" ? "journal" : "list");
       else if (view === "journal") return journal.current?.handle(event) ?? false;
       else if (event.key === "t") chooseDay(localDay());
@@ -839,6 +840,7 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
           )}
           <span className="cal-space" />
           {hint(view === "journal" ? "List" : "Journal", "v")}
+          {hint("New note", "n")}
           {hint("Calendar", "c")}
           {hint("Today", "t")}
           {hint("OpenTodo", MOD_KEY, "O")}
