@@ -559,7 +559,7 @@ const clips = {
     },
     film: async () => {
       await wait(1000);
-      await click(".daily-grid button:not([data-written]):not(:disabled)");
+      await click(".daily-grid button:not([data-outside])", "16");
       await wait(1600);
       await click("button", "Create it and write");
       await wait(1400);
