@@ -761,6 +761,44 @@ button.task-property:hover, button.task-property:focus-visible, .task-add:hover,
 .trash-title span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .trash-title small { color: var(--faint); }
 .trash-actions { display: flex; gap: 4px; }
+.objective-page { display: grid; gap: 26px; }
+.objective-group { min-width: 0; }
+.objective-group h2 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 4px; font-size: 13px; font-weight: 680; }
+.objective-group h2 small { overflow: hidden; color: var(--muted); font-size: 11.5px; font-weight: 500; white-space: nowrap; text-overflow: ellipsis; }
+.objective-group h3 { margin: 10px 0 2px; color: var(--muted); font-size: 11.5px; font-weight: 600; }
+.objective-group ul { list-style: none; margin: 0; padding: 0; }
+.objective-row { display: flex; align-items: center; gap: 4px; min-width: 0; min-height: 34px; border-radius: 8px; }
+.objective-row:hover, .objective-row:focus-within { background: color-mix(in oklab, var(--accent) 7%, transparent); }
+.objective-row[data-dragged] { opacity: .45; }
+.objective-row[data-drop-before] { box-shadow: 0 -2px 0 0 var(--accent); }
+.objective-row[data-drop-after] { box-shadow: 0 2px 0 0 var(--accent); }
+.objective-row .tray-check { margin: 0; --hue: var(--accent); }
+.objective-row[data-done] .tray-check::before { border-color: var(--accent); background: var(--accent); }
+.objective-row[data-done] .tray-check svg { color: #fff; opacity: 1; }
+.objective-title { flex: 1; min-width: 0; padding: 7px 4px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; font-size: 13px; line-height: 19px; text-align: left; overflow-wrap: anywhere; touch-action: none; }
+.objective-title:focus-visible { outline-offset: -2px; }
+.objective-row[data-done] .objective-title { color: var(--muted); text-decoration: line-through; }
+.objective-actions { display: flex; flex: 0 0 auto; align-items: center; opacity: 0; }
+.objective-row:hover .objective-actions, .objective-row:focus-within .objective-actions, .objective-before .objective-actions { opacity: 1; }
+.objective-icon { display: grid; width: 28px; height: 28px; place-items: center; padding: 0; border: 0; border-radius: 7px; background: transparent; color: var(--faint); }
+.objective-icon:hover { background: var(--sunken); color: var(--text); }
+.objective-icon svg, .objective-add svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.objective-field { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; padding-right: 8px; }
+.objective-field input { flex: 1; min-width: 0; padding: 7px 4px; border: 0; background: none; color: inherit; font: inherit; font-size: 13px; line-height: 19px; outline: 0; }
+.objective-field small { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.objective-field small[data-short] { color: var(--danger); }
+.objective-new, .objective-saving { padding-left: 38px; }
+.objective-saving { margin: 0; color: var(--muted); font-size: 13px; }
+.objective-ask { flex: 1; min-width: 0; padding: 0 8px; }
+.objective-ask > span { overflow: hidden; flex: 1; min-width: 0; white-space: nowrap; text-overflow: ellipsis; }
+.objective-add { display: flex; align-items: center; gap: 17px; min-height: 32px; padding: 0 10px 0 9px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font-size: 12.5px; }
+.objective-add:hover { background: var(--sunken); color: var(--text); }
+.objective-full { margin: 0; padding: 7px 10px; color: var(--muted); font-size: 12px; }
+.objective-strip { flex: 0 0 auto; padding: 0 12px 6px; }
+.objective-strip > .plan-group-toggle { width: 100%; min-height: 30px; }
+.objective-strip > .plan-group-toggle svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.objective-strip > .plan-group-toggle small { overflow: hidden; color: var(--muted); font-size: 11.5px; font-weight: 500; white-space: nowrap; text-overflow: ellipsis; }
+.objective-columns { display: grid; max-height: 34vh; overflow: auto; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 6px 20px; padding: 4px 4px 0; }
 .habit-list, .habit-days { list-style: none; margin: 0; padding: 0; }
 .habit-row { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-bottom: 1px solid var(--border); }
 .habit-row[data-selected] { background: color-mix(in oklab, var(--accent) 7%, var(--surface)); }

@@ -24,6 +24,7 @@ mod manage;
 mod name_cache;
 mod notes;
 mod notifications;
+mod objectives;
 mod opentodo_api;
 mod planner;
 mod planner_window;
@@ -215,6 +216,7 @@ fn sign_out(
     name_cache::forget();
     habit_board::forget();
     trash::forget();
+    objectives::forget();
     tray_tasks::wake(&app);
     timer::wake(&app);
     reminders::wake(&app);
@@ -702,6 +704,8 @@ pub fn run() {
             habit_page::graduate_habit,
             habit_page::stop_habit,
             habit_page::delete_habit,
+            objectives::list_objectives,
+            objectives::change_objective,
             trash::trash_list,
             trash::trash_restore,
             trash::trash_purge,

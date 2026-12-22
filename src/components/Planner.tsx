@@ -30,6 +30,8 @@ import { Habits, type HabitsHandle } from "./Habits";
 import { Trash, type TrashHandle } from "./Trash";
 import { Notes, type NotesHandle } from "./Notes";
 import { SectionPicker } from "./SectionPicker";
+import { Objectives, ObjectivesStrip, changeObjective, type ObjectivesHandle } from "./Objectives";
+import type { ObjectiveChange } from "./objectivesModel";
 import { useSectionDrag } from "./useSectionDrag";
 import { manualOrder, slotForStep, slotNear, type Slot, type Step } from "./reorderModel";
 import { editList, newLabel, newProject, newSection, renameSection, type ListForm as Form } from "./manageModel";
@@ -128,6 +130,8 @@ type Toast = {
   trashed?: string;
   /** What each task had before a change to several, to put it back. */
   bulkBack?: { steps: { id: string; run: () => Promise<void> }[] };
+  /** What takes a change to an objective back. */
+  objective?: ObjectiveChange;
   failed?: boolean;
 };
 /** A written change of place or length, as undoing it needs. */
@@ -161,6 +165,7 @@ const VIEWS: { id: View; key: string; name: string; icon: string }[] = [
   { id: "week", key: "w", name: "Calendar", icon: "M4 5.500h12V16H4ZM4 8.500h12M7 3.500v3M13 3.500v3" },
   { id: "anytime", key: "n", name: "Anytime", icon: "M10 3.500 17 7l-7 3.500L3 7ZM3.500 10.500 10 14l6.500-3.500M3.500 13.500 10 17l6.500-3.500" },
   { id: "habits", key: "h", name: "Habits", icon: "M15.500 8A6 6 0 0 0 5 6M4.500 12A6 6 0 0 0 15 14M5 2.800V6h3.200M15 17.200V14h-3.200" },
+  { id: "objectives", key: "o", name: "Objectives", icon: "M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM10 6.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7ZM10 10h.010" },
   { id: "notes", key: "e", name: "Notes", icon: "M5.500 3.500h7l3 3v10h-10ZM8 9h5M8 12h5" },
   { id: "trash", key: "x", name: "Trash", icon: "M4.500 6h11M8 6V4h4v2M6 6l.700 10h6.600L14 6M8.500 9v4M11.500 9v4" },
 ];
@@ -199,8 +204,8 @@ const readList = (data: PlannerData | null, wanted: Wanted | null) =>
   (wanted && data?.list?.kind === wanted.kind && data.list.id === wanted.id ? data.list : null);
 
 function groupsFor(view: View, data: PlannerData, wanted: Wanted | null): Group[] {
-  // The calendar, Habits, and Notes read their own.
-  if (calendarMode(view) || view === "habits" || view === "notes" || view === "trash") return [];
+  // The calendar, Habits, Objectives, Notes, and the Trash read their own.
+  if (calendarMode(view) || view === "habits" || view === "objectives" || view === "notes" || view === "trash") return [];
   if (view === "anytime") {
     const { projects } = data.suggestions;
     return (readList(data, wanted)?.groups ?? []).map((group) => ({
@@ -315,6 +320,8 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
   const calendarRef = useRef<CalendarHandle>(null);
   const habitsRef = useRef<HabitsHandle>(null);
   const trashRef = useRef<TrashHandle>(null);
+  const objectivesRef = useRef<ObjectivesHandle>(null);
+  const stripRef = useRef<{ focus: () => boolean }>(null);
   const notesRef = useRef<NotesHandle>(null);
   const [wantedNote, setWantedNote] = useState<{ id: string } | null>(null);
   /** The note of the open project that is read beside its list, and whether it starts in writing. */
@@ -933,11 +940,21 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
     }
   };
 
+  const tellObjective = (text: string, extra?: { failed?: boolean; undo?: ObjectiveChange }) => setToast({ text, failed: extra?.failed, objective: extra?.undo });
+
   /** Quick Add, filing into the list in view. */
   const addTask = () => onQuickAdd(list && data ? listToken(data.suggestions, list) : undefined);
 
   const undo = () => {
-    const { undo: row, back, reopen, unplan, filed, trashed, placed, bulkBack, shelved } = toast ?? {};
+    const { undo: row, back, reopen, unplan, filed, trashed, placed, bulkBack, shelved, objective } = toast ?? {};
+    if (objective) {
+      setToast(null);
+      void act("objective", async () => {
+        await changeObjective(objective);
+        return { text: "Change undone." };
+      }, "Could not undo the change.");
+      return;
+    }
     if (shelved) {
       setToast(null);
       shelveSection(shelved.id, shelved.name, !shelved.archived);
@@ -1077,7 +1094,7 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
         else if (key === "r") void load(true);
         // Undo in a text field is the field's own.
         else if (key === "z" && isTyping(event.target)) return;
-        else if (key === "z" && (toast?.undo || toast?.back || toast?.reopen || toast?.unplan || toast?.filed || toast?.trashed || toast?.placed || toast?.bulkBack || toast?.shelved)) undo();
+        else if (key === "z" && (toast?.undo || toast?.back || toast?.reopen || toast?.unplan || toast?.filed || toast?.trashed || toast?.placed || toast?.bulkBack || toast?.shelved || toast?.objective)) undo();
         else return;
       // Alt with Shift and an arrow changes the first day of a task on the calendar.
       } else if (event.altKey && !mode && !isTyping(event.target) && (event.key === "ArrowUp" || event.key === "ArrowDown") && row) {
@@ -1091,8 +1108,8 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
       else if (mode) {
         if (event.key === "?") setHelp(true);
         else if (!calendar?.handle(event)) return;
-      } else if (view === "habits" || view === "notes" || view === "trash") {
-        const page = view === "habits" ? habitsRef.current : view === "trash" ? trashRef.current : notesRef.current;
+      } else if (view === "habits" || view === "objectives" || view === "notes" || view === "trash") {
+        const page = view === "habits" ? habitsRef.current : view === "trash" ? trashRef.current : view === "objectives" ? objectivesRef.current : notesRef.current;
         if (event.key === "?") setHelp(true);
         else if (event.key === "q") addTask();
         else if (event.key === "[") chooseSidebar({ ...sidebar, hidden: !sidebar.hidden });
@@ -1132,6 +1149,7 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
     upcoming: data?.upcomingTotal ?? 0,
     anytime: 0,
     trash: 0,
+    objectives: 0,
     habits: 0,
     notes: 0,
     inbox: data?.inboxTotal ?? 0,
@@ -1354,7 +1372,7 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
   );
 
   return (
-    <div className="planner" data-sidebar={sidebar.hidden && !finding ? "hidden" : undefined}>
+    <div className="planner" data-chord={chord.pending || undefined} data-sidebar={sidebar.hidden && !finding ? "hidden" : undefined}>
       {sidebar.hidden && !finding ? (
         <nav className="planner-rail" aria-label="Planner views" data-tauri-drag-region>
           <button type="button" aria-label="Show the sidebar" title="Show the sidebar ([)" onClick={() => chooseSidebar({ ...sidebar, hidden: false })}>
@@ -1457,6 +1475,20 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
           dayMinutes={dayMinutes}
           onAdd={onQuickAdd}
           onMessage={(text) => setToast({ text })}
+          onObjectives={() => stripRef.current?.focus() ?? false}
+          objectives={(planStart) => (
+            <ObjectivesStrip ref={stripRef} today={data?.today ?? isoDate(new Date())} planStart={planStart} firstDay={firstDay} stamp={data} onMessage={tellObjective} />
+          )}
+        />
+      ) : view === "objectives" ? (
+        <Objectives
+          ref={objectivesRef}
+          today={data?.today ?? isoDate(new Date())}
+          firstDay={firstDay}
+          stamp={data}
+          actions={actions}
+          alert={failure}
+          onMessage={tellObjective}
         />
       ) : view === "notes" ? (
         <Notes
@@ -1783,7 +1815,7 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
       {toast && (
         <div className="tray-toast planner-toast" role="status" data-failed={toast.failed || undefined}>
           <span>{toast.text}</span>
-          {(toast.undo || toast.back || toast.reopen || toast.unplan || toast.filed || toast.trashed || toast.placed || toast.bulkBack || toast.shelved) && <button type="button" onClick={undo}>Undo <kbd>{MOD_KEY}Z</kbd></button>}
+          {(toast.undo || toast.back || toast.reopen || toast.unplan || toast.filed || toast.trashed || toast.placed || toast.bulkBack || toast.shelved || toast.objective) && <button type="button" onClick={undo}>Undo <kbd>{MOD_KEY}Z</kbd></button>}
         </div>
       )}
     </div>
