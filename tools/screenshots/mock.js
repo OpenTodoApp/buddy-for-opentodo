@@ -272,7 +272,7 @@ const keepCompleted = (data) => {
 window.__TAURI_INTERNALS__ = {
   invoke: async (command, args) => {
     switch (command) {
-      case "take_requested_page": if (asked) return null; asked = true; return page;
+      case "take_requested_page": if (asked) return null; asked = true; return page && { page, fromPlannerWindow: false };
       case "take_requested_task": return null;
       // Pictures keep a 24-hour clock whatever the capturing machine's locale.
       case "time_format": return "24h";

@@ -6,10 +6,11 @@ import { GoCard, useGoChord } from "./ShortcutHelp";
 import { isTyping, type Destination } from "./shortcuts";
 import { WhatsNew } from "./WhatsNew";
 
-export function SettingsPage({ account, connected, pinned, onTogglePin, onChangeAccount, onSignedOut, onConnected, onGo, onBack, onClose }: {
+export function SettingsPage({ account, backTo, pinned, onTogglePin, onChangeAccount, onSignedOut, onConnected, onGo, onBack, onClose }: {
   /** Whether the account form is shown instead of the preferences. */
   account: boolean;
-  connected: boolean;
+  /** What the back button names; null closes the window instead, so there is no button. */
+  backTo: string | null;
   pinned: boolean;
   onTogglePin: () => void;
   onChangeAccount: () => void;
@@ -42,7 +43,7 @@ export function SettingsPage({ account, connected, pinned, onTogglePin, onChange
   return (
     <div className="settings-page">
       <header className="settings-bar" data-tauri-drag-region>
-        <button type="button" className="settings-back" onClick={onBack}>‹ {account && connected ? "Settings" : "Quick Add"}</button>
+        {backTo ? <button type="button" className="settings-back" onClick={onBack}>‹ {backTo}</button> : <span data-tauri-drag-region />}
         <strong data-tauri-drag-region>{account ? "Account" : "Settings"}</strong>
         <PageButtons pinned={pinned} onTogglePin={account ? undefined : onTogglePin} onClose={onClose} />
       </header>
