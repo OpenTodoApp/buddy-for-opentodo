@@ -4,6 +4,10 @@ This changelog records user-visible changes. Releases follow [Semantic Versionin
 
 ## [Unreleased]
 
+### Added
+
+- **Your saved views.** The list views you made in OpenTodo are in the Planner's sidebar, under **Views**. Open one with a click or with `g` **⇧V** and work on its tasks with the same keys as the other lists. The server chooses and sorts the tasks and Buddy shows them under the view's own grouping, so you see what OpenTodo shows. Press `f` to keep a view in Favourites. Needs OpenTodo 1.21.1 or newer on your server ([#84](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/84)).
+
 ### Fixed
 
 - On Linux, Quick Add, Settings, Account and the Planner page no longer leave a transparent margin around the card. A compositor that draws a focus frame behind the window, such as niri, showed it as a coloured border (#80).

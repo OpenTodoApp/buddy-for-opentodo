@@ -1738,6 +1738,31 @@ fn workspace_id(entry: &Value) -> Option<String> {
         .map(str::to_owned)
 }
 
+/// The account's saved views.
+pub async fn list_views(server_origin: &str, token: &str) -> Result<Value, String> {
+    let request = shared_client(server_origin)?
+        .get(endpoint(server_origin, "/views")?)
+        .bearer_auth(token);
+    let (views, _) = send_json_with_limit(request, token, MAX_SUGGESTION_RESPONSE_BYTES).await?;
+    Ok(views)
+}
+
+/// The tasks a saved view matches now, filtered and sorted by the server.
+pub async fn list_view_tasks(
+    server_origin: &str,
+    token: &str,
+    view_id: &str,
+) -> Result<Value, String> {
+    if !valid_path_id(view_id) {
+        return Err("This view is no longer available.".into());
+    }
+    let request = shared_client(server_origin)?
+        .get(endpoint(server_origin, &format!("/views/{view_id}/tasks"))?)
+        .bearer_auth(token);
+    let (tasks, _) = send_json_with_limit(request, token, MAX_TASK_LIST_BYTES).await?;
+    Ok(tasks)
+}
+
 /// The account's workspaces, or nothing when the server or the token has none to show.
 pub async fn list_workspaces(server_origin: &str, token: &str) -> Value {
     let Ok(client) = shared_client(server_origin) else {
