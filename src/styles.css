@@ -152,6 +152,10 @@ button:disabled { cursor: wait; opacity: .58; }
 [data-hue="pink"] { --hue: oklch(0.5916 0.218 0.58); }
 
 .capture-root { display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; height: 100vh; align-content: start; justify-items: center; padding: 14px; background: transparent; color: var(--text); }
+/* On Linux the cards have no shadow, so the transparent margin around them only gives a
+   compositor that draws an outline or a frame behind the window (niri) something to show:
+   the window is the card. */
+html.capture-mode.linux :is(.capture-root, .reminder-shell, .tray-shell) { padding: 0; }
 /* On Linux the window follows the card, which the page measures. */
 .capture-root[data-fit] { height: auto; }
 .capture-card { position: relative; width: 100%; max-height: 100%; overflow: visible; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); box-shadow: 0 6px 16px -2px oklch(0.2126 0.03 265 / 0.18), 0 1px 4px oklch(0.2126 0.03 265 / 0.08); }
@@ -485,7 +489,9 @@ button.task-property:hover, button.task-property:focus-visible, .task-add:hover,
 .search-play:hover { background: var(--sunken); }
 .search-play svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
 .search-play[data-timed] svg { fill: currentColor; }
-.reminder-shell { width: 100%; padding: 6px 10px 18px; color: var(--text); -webkit-user-select: none; user-select: none; }
+/* The width of the window (WIDTH in reminders.rs): WebKitGTK lays a hidden window out at
+   zero width, and the card is measured before the window appears. */
+.reminder-shell { width: 100%; min-width: 372px; padding: 6px 10px 18px; color: var(--text); -webkit-user-select: none; user-select: none; }
 .reminder-card { overflow: hidden; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); box-shadow: 0 10px 22px -6px oklch(0.2126 0.03 265 / 0.28), 0 1px 4px oklch(0.2126 0.03 265 / 0.12); animation: reminder-in .26s cubic-bezier(.2, .9, .3, 1.15); }
 @keyframes reminder-in { from { opacity: 0; transform: translateX(24px); } }
 @media (prefers-reduced-motion: reduce) { .reminder-card { animation: none; } }
@@ -561,6 +567,8 @@ button.task-property:hover, button.task-property:focus-visible, .task-add:hover,
 .side-row:is(:hover, :focus-visible, [aria-current], [data-folded]) b { visibility: visible; }
 .side-dot { width: 8px; height: 8px; flex: 0 0 8px; border-radius: 50%; background: var(--hue, #94a3b8); }
 .side-at { width: 8px; flex: 0 0 8px; color: var(--hue, var(--muted)); font-size: 12.5px; font-style: normal; font-weight: 700; }
+.side-view { display: grid; width: 9px; flex: 0 0 9px; margin-right: -1px; color: var(--hue, var(--muted)); }
+.side-view svg { width: 9px; height: 9px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
 .side-twist { position: absolute; top: 0; bottom: 0; left: calc(2px + var(--depth, 0) * 14px); z-index: 1; width: 15px; padding: 0; border: 0; background: transparent; color: var(--muted); font-size: 10px; }
 .side-twist::before { content: "▸"; }
 .side-twist[aria-expanded="true"]::before { content: "▾"; }
@@ -603,8 +611,8 @@ button.task-property:hover, button.task-property:focus-visible, .task-add:hover,
 .planner-main { min-width: 0; overflow: auto; }
 .planner-content { max-width: 1040px; margin: 0 auto; padding: 22px 26px 90px; }
 .planner-header { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
-.planner-header > div:first-child { flex: 1; min-width: 0; }
-.planner-header h1 { margin: 0; font-size: 26px; font-weight: 720; letter-spacing: -.02em; }
+.planner-header > div:first-child { flex: 1; min-width: 36%; }
+.planner-header h1 { margin: 0; overflow-wrap: anywhere; font-size: 26px; font-weight: 720; letter-spacing: -.02em; }
 .planner-favourite { margin-left: 8px; padding: 0 6px; border: 0; border-radius: 7px; background: transparent; color: var(--faint); font-size: 20px; font-weight: 400; line-height: 1.2; vertical-align: middle; }
 .planner-favourite:hover { background: var(--sunken); color: var(--text); }
 .planner-favourite[aria-pressed="true"] { color: var(--accent-text); }
@@ -624,6 +632,7 @@ button.task-property:hover, button.task-property:focus-visible, .task-add:hover,
 .section-choices { display: grid; gap: 2px; max-height: 50vh; overflow: auto; }
 .notes-main { display: flex; flex-direction: column; overflow: hidden; }
 .notes-main > .planner-header, .notes-main > .planner-error, .notes-main > .planner-loading { margin-inline: 24px; }
+.planner-note { margin: 0 0 10px; color: var(--muted); font-size: 12.5px; }
 .notes-panes { display: grid; grid-template-columns: minmax(200px, 300px) 1fr; flex: 1; min-height: 0; border-top: 1px solid var(--border); }
 .notes-column { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--border); }
 .notes-list { flex: 1; min-height: 0; overflow: auto; padding: 0 6px 6px; }
@@ -752,6 +761,44 @@ button.task-property:hover, button.task-property:focus-visible, .task-add:hover,
 .trash-title span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .trash-title small { color: var(--faint); }
 .trash-actions { display: flex; gap: 4px; }
+.objective-page { display: grid; gap: 26px; }
+.objective-group { min-width: 0; }
+.objective-group h2 { display: flex; align-items: baseline; gap: 8px; margin: 0 0 4px; font-size: 13px; font-weight: 680; }
+.objective-group h2 small { overflow: hidden; color: var(--muted); font-size: 11.5px; font-weight: 500; white-space: nowrap; text-overflow: ellipsis; }
+.objective-group h3 { margin: 10px 0 2px; color: var(--muted); font-size: 11.5px; font-weight: 600; }
+.objective-group ul { list-style: none; margin: 0; padding: 0; }
+.objective-row { display: flex; align-items: center; gap: 4px; min-width: 0; min-height: 34px; border-radius: 8px; }
+.objective-row:hover, .objective-row:focus-within { background: color-mix(in oklab, var(--accent) 7%, transparent); }
+.objective-row[data-dragged] { opacity: .45; }
+.objective-row[data-drop-before] { box-shadow: 0 -2px 0 0 var(--accent); }
+.objective-row[data-drop-after] { box-shadow: 0 2px 0 0 var(--accent); }
+.objective-row .tray-check { margin: 0; --hue: var(--accent); }
+.objective-row[data-done] .tray-check::before { border-color: var(--accent); background: var(--accent); }
+.objective-row[data-done] .tray-check svg { color: #fff; opacity: 1; }
+.objective-title { flex: 1; min-width: 0; padding: 7px 4px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; font-size: 13px; line-height: 19px; text-align: left; overflow-wrap: anywhere; touch-action: none; }
+.objective-title:focus-visible { outline-offset: -2px; }
+.objective-row[data-done] .objective-title { color: var(--muted); text-decoration: line-through; }
+.objective-actions { display: flex; flex: 0 0 auto; align-items: center; opacity: 0; }
+.objective-row:hover .objective-actions, .objective-row:focus-within .objective-actions, .objective-before .objective-actions { opacity: 1; }
+.objective-icon { display: grid; width: 28px; height: 28px; place-items: center; padding: 0; border: 0; border-radius: 7px; background: transparent; color: var(--faint); }
+.objective-icon:hover { background: var(--sunken); color: var(--text); }
+.objective-icon svg, .objective-add svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.objective-field { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; padding-right: 8px; }
+.objective-field input { flex: 1; min-width: 0; padding: 7px 4px; border: 0; background: none; color: inherit; font: inherit; font-size: 13px; line-height: 19px; outline: 0; }
+.objective-field small { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.objective-field small[data-short] { color: var(--danger); }
+.objective-new, .objective-saving { padding-left: 38px; }
+.objective-saving { margin: 0; color: var(--muted); font-size: 13px; }
+.objective-ask { flex: 1; min-width: 0; padding: 0 8px; }
+.objective-ask > span { overflow: hidden; flex: 1; min-width: 0; white-space: nowrap; text-overflow: ellipsis; }
+.objective-add { display: flex; align-items: center; gap: 17px; min-height: 32px; padding: 0 10px 0 9px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font-size: 12.5px; }
+.objective-add:hover { background: var(--sunken); color: var(--text); }
+.objective-full { margin: 0; padding: 7px 10px; color: var(--muted); font-size: 12px; }
+.objective-strip { flex: 0 0 auto; padding: 0 12px 6px; }
+.objective-strip > .plan-group-toggle { width: 100%; min-height: 30px; }
+.objective-strip > .plan-group-toggle svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.objective-strip > .plan-group-toggle small { overflow: hidden; color: var(--muted); font-size: 11.5px; font-weight: 500; white-space: nowrap; text-overflow: ellipsis; }
+.objective-columns { display: grid; max-height: 34vh; overflow: auto; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 6px 20px; padding: 4px 4px 0; }
 .habit-list, .habit-days { list-style: none; margin: 0; padding: 0; }
 .habit-row { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-bottom: 1px solid var(--border); }
 .habit-row[data-selected] { background: color-mix(in oklab, var(--accent) 7%, var(--surface)); }
@@ -834,6 +881,7 @@ button.task-property:hover, button.task-property:focus-visible, .task-add:hover,
 .list-actions span { margin-right: auto; }
 .list-actions button { min-height: 30px; padding: 0 12px; border: 1px solid var(--border); border-radius: 8px; background: transparent; color: var(--text); font-weight: 650; }
 .list-actions .list-archive { margin-right: auto; color: var(--muted); }
+.list-actions .list-archive:has(+ .list-archive) { margin-right: 0; }
 .list-actions .list-save { border-color: var(--accent); background: var(--accent); color: #fff; }
 .list-actions .list-danger { color: var(--danger); }
 .planner-header p { margin: 3px 0 0; color: var(--muted); font-size: 12.5px; }
@@ -846,9 +894,9 @@ button.task-property:hover, button.task-property:focus-visible, .task-add:hover,
 .planner-refresh[data-loading] svg { animation: planner-spin .9s linear infinite; }
 @keyframes planner-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .planner-refresh[data-loading] svg { animation: none; opacity: .45; } }
-:is(.planner-header, .cal-head) .planner-timer { display: flex; align-items: center; gap: 4px; max-width: 320px; min-width: 0; padding: 4px 5px 4px 4px; border: 1px solid color-mix(in oklab, var(--accent) 35%, var(--surface)); border-radius: 999px; background: color-mix(in oklab, var(--accent) 10%, var(--surface)); }
+:is(.planner-header, .cal-head) .planner-timer { display: flex; align-items: center; gap: 4px; max-width: 320px; min-width: 118px; padding: 4px 5px 4px 4px; border: 1px solid color-mix(in oklab, var(--accent) 35%, var(--surface)); border-radius: 999px; background: color-mix(in oklab, var(--accent) 10%, var(--surface)); }
 .planner-timer-task { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0 6px 0 9px; border: 0; background: transparent; font-size: 12.5px; }
-.planner-timer-task b { color: var(--accent-text); font-variant-numeric: tabular-nums; }
+.planner-timer-task b { flex: none; color: var(--accent-text); font-variant-numeric: tabular-nums; }
 .planner-timer-task span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .planner-timer > button:last-child { display: grid; width: 26px; height: 26px; flex: 0 0 26px; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--accent); }
 .planner-timer > button:last-child i { width: 9px; height: 9px; border-radius: 2px; background: #fff; }
@@ -859,6 +907,7 @@ button.task-property:hover, button.task-property:focus-visible, .task-add:hover,
 .planner-loading { padding: 12px; color: var(--muted); font-size: 12.5px; text-align: center; }
 .planner-empty { padding-top: 90px; }
 .plan-group { margin-bottom: 10px; }
+.plan-group[data-archived] { margin-left: 18px; }
 .plan-group ul, .plan-group:only-child ul { margin: 0; padding: 2px 0 0; list-style: none; }
 .plan-group-header { position: sticky; z-index: 5; top: 0; display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 10px 0 4px; border-radius: 9px; background: var(--sunken); }
 .plan-group-toggle { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; min-height: 36px; padding: 0 6px; border: 0; background: transparent; font-size: 13px; font-weight: 680; text-align: left; }

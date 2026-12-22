@@ -1,5 +1,6 @@
 //! Whether the configured OpenTodo server answers, and which version it says it
-//! is, from its public health route. No account or token is sent.
+//! is, from its health route. The token goes with the request, because the server
+//! tells its version only to someone signed in.
 
 use std::time::Instant;
 
@@ -7,7 +8,7 @@ use serde::Serialize;
 use serde_json::Value;
 use tauri::{State, WebviewWindow};
 
-use crate::{desktop, opentodo_api, AppState};
+use crate::{account, desktop, opentodo_api, AppState};
 
 #[derive(Debug, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -40,8 +41,10 @@ pub async fn server_status(
 ) -> Result<Status, String> {
     desktop::require_capture_window(&window)?;
     let account = state.require_active_account()?;
+    // Without a readable token the server can still be asked whether it answers.
+    let token = account::token_for_api(&account.server_origin, &account.user_id).ok();
     let started = Instant::now();
-    let health = opentodo_api::server_health(&account.server_origin).await?;
+    let health = opentodo_api::server_health(&account.server_origin, token.as_deref()).await?;
     let elapsed = started.elapsed().as_millis();
     Ok(parse(&health, u64::try_from(elapsed).unwrap_or(u64::MAX)))
 }
@@ -61,6 +64,13 @@ mod tests {
         assert_eq!(status.status.as_deref(), Some("ok"));
         assert_eq!(status.version.as_deref(), Some("v1.17.2"));
         assert_eq!(status.milliseconds, 120);
+    }
+
+    #[test]
+    fn has_no_version_when_the_server_withholds_it() {
+        let status = parse(&json!({ "status": "ok", "version": "" }), 5);
+        assert_eq!(status.status.as_deref(), Some("ok"));
+        assert!(status.version.is_none());
     }
 
     #[test]

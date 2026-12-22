@@ -2,11 +2,12 @@ import { slotForStep, slotNear, type Slot } from "./reorderModel";
 import { useSectionDrag } from "./useSectionDrag";
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import type { CaptureSuggestions } from "./captureSuggestions";
-import { favouriteLists, findLists, projectTree, siblingIds, type Finding, type ListCounts, type ListRef, type SidebarChoices } from "./sidebarModel";
+import { favouriteLists, findLists, projectTree, siblingIds, type Finding, type ListCounts, type ListRef, type SavedView, type SidebarChoices } from "./sidebarModel";
 
 const hue = (color: string | null) => (color?.startsWith("#") ? { "--hue": color } as CSSProperties : undefined);
 
 function Mark({ kind, color }: { kind: ListRef["kind"]; color: string | null }) {
+  if (kind === "view") return <i className="side-view" style={hue(color)} aria-hidden="true"><svg viewBox="0 0 10 10"><path d="M1 2h8M2.500 5h5M4 8h2" /></svg></i>;
   return <i className={kind === "project" ? "side-dot" : "side-at"} style={hue(color)} aria-hidden="true">{kind === "label" && "@"}</i>;
 }
 
@@ -20,8 +21,9 @@ function Head({ name, open, keys, onToggle, onKeys, onNew }: { name: string; ope
   );
 }
 
-function Finder({ suggestions, finding, onOpen, onClose }: {
+function Finder({ suggestions, views, finding, onOpen, onClose }: {
   suggestions: CaptureSuggestions;
+  views: readonly SavedView[];
   finding: Finding;
   onOpen: (list: ListRef) => void;
   onClose: () => void;
@@ -29,7 +31,7 @@ function Finder({ suggestions, finding, onOpen, onClose }: {
   const [text, setText] = useState("");
   const [index, setIndex] = useState(0);
   const input = useRef<HTMLInputElement>(null);
-  const found = findLists(suggestions, finding, text);
+  const found = findLists(suggestions, views, finding, text);
   const current = Math.min(index, found.length - 1);
   useEffect(() => input.current?.focus(), [finding]);
   useEffect(() => {
@@ -49,7 +51,7 @@ function Finder({ suggestions, finding, onOpen, onClose }: {
     event.stopPropagation();
   };
 
-  const what = finding === "projects" ? "a project" : finding === "labels" ? "a label" : "a project or label";
+  const what = finding === "projects" ? "a project" : finding === "labels" ? "a label" : finding === "views" ? "a view" : views.length > 0 ? "a project, label, or view" : "a project or label";
   return (
     <div className="side-finder">
       <input
@@ -81,13 +83,14 @@ function Finder({ suggestions, finding, onOpen, onClose }: {
           </li>
         ))}
       </ul>
-      {found.length === 0 && <p>Nothing by that name.</p>}
+      {found.length === 0 && <p>{finding === "views" && views.length === 0 ? "No saved views here. Create them in OpenTodo." : "Nothing by that name."}</p>}
     </div>
   );
 }
 
-export function Sidebar({ suggestions, counts, current, choices, finding, onChoose, onOpen, onFinding, onNew, onPlaceLabel, onPlaceProject, children }: {
+export function Sidebar({ suggestions, views, counts, current, choices, finding, onChoose, onOpen, onFinding, onNew, onPlaceLabel, onPlaceProject, children }: {
   suggestions: CaptureSuggestions | null;
+  views: readonly SavedView[];
   counts: ListCounts | null;
   current: ListRef | null;
   choices: SidebarChoices;
@@ -95,7 +98,7 @@ export function Sidebar({ suggestions, counts, current, choices, finding, onChoo
   onChoose: (choices: SidebarChoices) => void;
   onOpen: (list: ListRef) => void;
   onFinding: (finding: Finding | null) => void;
-  onNew: (kind: ListRef["kind"]) => void;
+  onNew: (kind: "project" | "label") => void;
   /** A label put between two others, or at an end. */
   onPlaceLabel: (id: string, slot: Slot) => void;
   /** A project put between two others of the same parent, or at an end. */
@@ -120,14 +123,14 @@ export function Sidebar({ suggestions, counts, current, choices, finding, onChoo
   };
   const isCurrent = (kind: ListRef["kind"], id: string) => (current?.kind === kind && current.id === id ? "page" as const : undefined);
 
-  const favourites = suggestions ? favouriteLists(suggestions, choices) : [];
+  const favourites = suggestions ? favouriteLists(suggestions, views, choices) : [];
 
   return (
     <>
       {children}
       <div className="side-lists">
         {suggestions && finding && (
-          <Finder suggestions={suggestions} finding={finding} onOpen={onOpen} onClose={() => onFinding(null)} />
+          <Finder suggestions={suggestions} views={views} finding={finding} onOpen={onOpen} onClose={() => onFinding(null)} />
         )}
         {suggestions && !finding && (
           <>
@@ -227,6 +230,21 @@ export function Sidebar({ suggestions, counts, current, choices, finding, onChoo
                       <Mark kind="label" color={label.color} />
                       <span>{label.name}</span>
                       {isCurrent("label", label.id) && (counts?.labels[label.id] ?? 0) > 0 && <b>{counts!.labels[label.id]}</b>}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {views.length > 0 && (
+              <Head name="Views" open={choices.viewsOpen} keys="g ⇧V" onToggle={() => onChoose({ ...choices, viewsOpen: !choices.viewsOpen })} onKeys={() => onFinding("views")} />
+            )}
+            {views.length > 0 && choices.viewsOpen && (
+              <ul>
+                {views.map((view) => (
+                  <li key={view.id}>
+                    <button type="button" className="side-row" aria-current={isCurrent("view", view.id)} onClick={() => onOpen({ kind: "view", id: view.id })}>
+                      <Mark kind="view" color={view.color} />
+                      <span>{view.name}</span>
                     </button>
                   </li>
                 ))}
