@@ -155,7 +155,7 @@ button:disabled { cursor: wait; opacity: .58; }
 /* On Linux the cards have no shadow, so the transparent margin around them only gives a
    compositor that draws an outline or a frame behind the window (niri) something to show:
    the window is the card. */
-html.capture-mode.linux .capture-root { padding: 0; }
+html.capture-mode.linux :is(.capture-root, .reminder-shell, .tray-shell) { padding: 0; }
 /* On Linux the window follows the card, which the page measures. */
 .capture-root[data-fit] { height: auto; }
 .capture-card { position: relative; width: 100%; max-height: 100%; overflow: visible; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); box-shadow: 0 6px 16px -2px oklch(0.2126 0.03 265 / 0.18), 0 1px 4px oklch(0.2126 0.03 265 / 0.08); }
@@ -489,7 +489,9 @@ button.task-property:hover, button.task-property:focus-visible, .task-add:hover,
 .search-play:hover { background: var(--sunken); }
 .search-play svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; }
 .search-play[data-timed] svg { fill: currentColor; }
-.reminder-shell { width: 100%; padding: 6px 10px 18px; color: var(--text); -webkit-user-select: none; user-select: none; }
+/* The width of the window (WIDTH in reminders.rs): WebKitGTK lays a hidden window out at
+   zero width, and the card is measured before the window appears. */
+.reminder-shell { width: 100%; min-width: 372px; padding: 6px 10px 18px; color: var(--text); -webkit-user-select: none; user-select: none; }
 .reminder-card { overflow: hidden; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); box-shadow: 0 10px 22px -6px oklch(0.2126 0.03 265 / 0.28), 0 1px 4px oklch(0.2126 0.03 265 / 0.12); animation: reminder-in .26s cubic-bezier(.2, .9, .3, 1.15); }
 @keyframes reminder-in { from { opacity: 0; transform: translateX(24px); } }
 @media (prefers-reduced-motion: reduce) { .reminder-card { animation: none; } }

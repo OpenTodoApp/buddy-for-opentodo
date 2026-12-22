@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { displayShortcut } from "./DesktopPreferences";
-import { MOD_KEY } from "./platform";
+import { IS_LINUX, MOD_KEY } from "./platform";
 import { type Running, useTimerClock } from "./RunningTimer";
 import { formatDay } from "./TaskProperties";
 import { timeText } from "./timeFormat";
@@ -42,6 +42,8 @@ const PRIORITY_HUES = ["red", "orange", "blue", "slate"];
 /** Long enough to see the check before the row leaves. */
 const DONE_MS = 550;
 const TOAST_MS = 6000;
+/** The vertical padding of .tray-shell, which Linux does not have. */
+const SHELL_MARGIN = IS_LINUX ? 0 : 20;
 
 const CHECK = "M5.5 10.5l3 3 6-6.5";
 
@@ -146,7 +148,7 @@ export function TrayPanel() {
   useLayoutEffect(() => {
     const card = cardRef.current;
     if (!card) return;
-    const report = () => void invoke("tray_panel_resize", { height: card.offsetHeight + 20 }).catch(() => undefined);
+    const report = () => void invoke("tray_panel_resize", { height: card.offsetHeight + SHELL_MARGIN }).catch(() => undefined);
     report();
     const observer = new ResizeObserver(report);
     observer.observe(card);
