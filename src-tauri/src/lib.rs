@@ -47,6 +47,7 @@ mod trash;
 mod tray_panel;
 mod tray_tasks;
 mod updates;
+mod views;
 mod whats_new;
 mod workspaces;
 

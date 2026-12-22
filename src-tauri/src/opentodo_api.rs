@@ -229,17 +229,17 @@ fn keeps_open_subtasks_of(me: &Value) -> bool {
     me.get("keep_open_subtasks") == Some(&Value::Bool(true))
 }
 
-/// The public health answer of the server; no token is sent.
-pub async fn server_health(server_origin: &str) -> Result<Value, String> {
-    // Nothing secret is sent, so there is nothing to redact: a value that cannot
-    // appear in a message stands in for the token.
+/// The health answer of the server. Since OpenTodo 1.21.1 it carries the version only
+/// for a valid token; without one, or with a refused one, the server still answers.
+pub async fn server_health(server_origin: &str, token: Option<&str>) -> Result<Value, String> {
+    // Without a token there is nothing to redact: a value that cannot appear in a
+    // message stands in for it.
     const NO_TOKEN: &str = "\u{0}none\u{0}";
-    let (health, _) = send_json_with_limit(
-        shared_client(server_origin)?.get(endpoint(server_origin, "/health")?),
-        NO_TOKEN,
-        64 * 1024,
-    )
-    .await?;
+    let mut request = shared_client(server_origin)?.get(endpoint(server_origin, "/health")?);
+    if let Some(token) = token {
+        request = request.bearer_auth(token);
+    }
+    let (health, _) = send_json_with_limit(request, token.unwrap_or(NO_TOKEN), 64 * 1024).await?;
     Ok(health)
 }
 
@@ -1744,6 +1744,31 @@ fn workspace_id(entry: &Value) -> Option<String> {
         .and_then(Value::as_str)
         .filter(|id| valid_path_id(id))
         .map(str::to_owned)
+}
+
+/// The account's saved views.
+pub async fn list_views(server_origin: &str, token: &str) -> Result<Value, String> {
+    let request = shared_client(server_origin)?
+        .get(endpoint(server_origin, "/views")?)
+        .bearer_auth(token);
+    let (views, _) = send_json_with_limit(request, token, MAX_SUGGESTION_RESPONSE_BYTES).await?;
+    Ok(views)
+}
+
+/// The tasks a saved view matches now, filtered and sorted by the server.
+pub async fn list_view_tasks(
+    server_origin: &str,
+    token: &str,
+    view_id: &str,
+) -> Result<Value, String> {
+    if !valid_path_id(view_id) {
+        return Err("This view is no longer available.".into());
+    }
+    let request = shared_client(server_origin)?
+        .get(endpoint(server_origin, &format!("/views/{view_id}/tasks"))?)
+        .bearer_auth(token);
+    let (tasks, _) = send_json_with_limit(request, token, MAX_TASK_LIST_BYTES).await?;
+    Ok(tasks)
 }
 
 /// The account's workspaces, or nothing when the server or the token has none to show.

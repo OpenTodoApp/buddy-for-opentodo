@@ -114,16 +114,25 @@ To keep a project or a label at the top of the sidebar, open it and press `f`, o
 
 | Key | Does |
 | --- | --- |
-| `g` `/` | Find a project or a label |
+| `g` `/` | Find a project, a label, or a view |
 | `g` **⇧ P** | Find a project |
 | `g` `l` | Find a label |
+| `g` **⇧ V** | Find a view |
 | `←` `→` | Fold or unfold the sub-projects of the focused project |
 | `[` | Hide or show the sidebar, outside the calendar |
 | `e` | Edit the open project or label |
 | `i` | See the activity of the open project |
 | **⇧ S** | Add a section to the open project |
 
-Numbers show on a project while you point at it, on a folded one, which counts its sub-projects, and on the open label. Projects count open tasks that are not deferred or in Someday. What is folded or hidden is remembered on this computer. Reordering and deleting them stays in OpenTodo, as do saved views.
+Numbers show on a project while you point at it, on a folded one, which counts its sub-projects, and on the open label. Projects count open tasks that are not deferred or in Someday. What is folded or hidden is remembered on this computer.
+
+### Saved views
+
+The list views you saved in OpenTodo are under **Views** at the end of the sidebar. Open one with a click, or press `g` **⇧ V** and type part of its name. Its tasks take the same keys as the other lists, and `f` or the star keeps it in Favourites.
+
+Your server chooses and sorts the tasks, so a view shows here what it shows in OpenTodo, completed tasks too when the view includes them. Buddy puts them under the view's own grouping: project, date, deadline, priority, label, assignee, or workspace. A task with several labels is listed once, under the first of them. If the view names something the server no longer finds, such as a deleted label, a line under the title says so.
+
+The order is the view's, so tasks cannot be moved in it, and `q` adds a task without filing it, because a filter is not a place. Creating and changing views, dashboards, and the board and calendar layouts stay in OpenTodo; a view with another layout is shown here as a list. Opening a view needs OpenTodo 1.21.1 or newer on your server.
 
 ### Move between sections
 

@@ -567,6 +567,8 @@ button.task-property:hover, button.task-property:focus-visible, .task-add:hover,
 .side-row:is(:hover, :focus-visible, [aria-current], [data-folded]) b { visibility: visible; }
 .side-dot { width: 8px; height: 8px; flex: 0 0 8px; border-radius: 50%; background: var(--hue, #94a3b8); }
 .side-at { width: 8px; flex: 0 0 8px; color: var(--hue, var(--muted)); font-size: 12.5px; font-style: normal; font-weight: 700; }
+.side-view { display: grid; width: 9px; flex: 0 0 9px; margin-right: -1px; color: var(--hue, var(--muted)); }
+.side-view svg { width: 9px; height: 9px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
 .side-twist { position: absolute; top: 0; bottom: 0; left: calc(2px + var(--depth, 0) * 14px); z-index: 1; width: 15px; padding: 0; border: 0; background: transparent; color: var(--muted); font-size: 10px; }
 .side-twist::before { content: "▸"; }
 .side-twist[aria-expanded="true"]::before { content: "▾"; }
@@ -609,8 +611,8 @@ button.task-property:hover, button.task-property:focus-visible, .task-add:hover,
 .planner-main { min-width: 0; overflow: auto; }
 .planner-content { max-width: 1040px; margin: 0 auto; padding: 22px 26px 90px; }
 .planner-header { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
-.planner-header > div:first-child { flex: 1; min-width: 0; }
-.planner-header h1 { margin: 0; font-size: 26px; font-weight: 720; letter-spacing: -.02em; }
+.planner-header > div:first-child { flex: 1; min-width: 36%; }
+.planner-header h1 { margin: 0; overflow-wrap: anywhere; font-size: 26px; font-weight: 720; letter-spacing: -.02em; }
 .planner-favourite { margin-left: 8px; padding: 0 6px; border: 0; border-radius: 7px; background: transparent; color: var(--faint); font-size: 20px; font-weight: 400; line-height: 1.2; vertical-align: middle; }
 .planner-favourite:hover { background: var(--sunken); color: var(--text); }
 .planner-favourite[aria-pressed="true"] { color: var(--accent-text); }
@@ -630,6 +632,7 @@ button.task-property:hover, button.task-property:focus-visible, .task-add:hover,
 .section-choices { display: grid; gap: 2px; max-height: 50vh; overflow: auto; }
 .notes-main { display: flex; flex-direction: column; overflow: hidden; }
 .notes-main > .planner-header, .notes-main > .planner-error, .notes-main > .planner-loading { margin-inline: 24px; }
+.planner-note { margin: 0 0 10px; color: var(--muted); font-size: 12.5px; }
 .notes-panes { display: grid; grid-template-columns: minmax(200px, 300px) 1fr; flex: 1; min-height: 0; border-top: 1px solid var(--border); }
 .notes-column { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--border); }
 .notes-list { flex: 1; min-height: 0; overflow: auto; padding: 0 6px 6px; }
@@ -853,9 +856,9 @@ button.task-property:hover, button.task-property:focus-visible, .task-add:hover,
 .planner-refresh[data-loading] svg { animation: planner-spin .9s linear infinite; }
 @keyframes planner-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .planner-refresh[data-loading] svg { animation: none; opacity: .45; } }
-:is(.planner-header, .cal-head) .planner-timer { display: flex; align-items: center; gap: 4px; max-width: 320px; min-width: 0; padding: 4px 5px 4px 4px; border: 1px solid color-mix(in oklab, var(--accent) 35%, var(--surface)); border-radius: 999px; background: color-mix(in oklab, var(--accent) 10%, var(--surface)); }
+:is(.planner-header, .cal-head) .planner-timer { display: flex; align-items: center; gap: 4px; max-width: 320px; min-width: 118px; padding: 4px 5px 4px 4px; border: 1px solid color-mix(in oklab, var(--accent) 35%, var(--surface)); border-radius: 999px; background: color-mix(in oklab, var(--accent) 10%, var(--surface)); }
 .planner-timer-task { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0 6px 0 9px; border: 0; background: transparent; font-size: 12.5px; }
-.planner-timer-task b { color: var(--accent-text); font-variant-numeric: tabular-nums; }
+.planner-timer-task b { flex: none; color: var(--accent-text); font-variant-numeric: tabular-nums; }
 .planner-timer-task span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .planner-timer > button:last-child { display: grid; width: 26px; height: 26px; flex: 0 0 26px; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--accent); }
 .planner-timer > button:last-child i { width: 9px; height: 9px; border-radius: 2px; background: #fff; }

@@ -28,6 +28,7 @@ export const GO_TO: readonly { key: string; label?: string; to: Destination; nam
   { key: "/", to: "find", name: "Find a list" },
   { key: "P", label: "⇧P", to: "projects", name: "Projects" },
   { key: "l", to: "labels", name: "Labels" },
+  { key: "V", label: "⇧V", to: "views", name: "Views" },
   { key: "W", label: "⇧W", to: "workspaces", name: "Switch workspace" },
   { key: "s", to: "settings", name: "Settings" },
 ];
@@ -131,7 +132,7 @@ export function plannerShortcuts(mod: string): ShortcutSection[] {
     GO_SECTION,
     {
       name: "Sidebar",
-      keys: [["h", "Move to it, on the open view"], ["[", "Hide or show it"], ["← / →", "Fold sub-projects"], ["f", "Add the open project or label to Favourites, or remove it"], ["e", "Edit the open project or label"], ["i", "See the activity of the open project"], ["⇧ S", "Add a section to the open project"]],
+      keys: [["h", "Move to it, on the open view"], ["[", "Hide or show it"], ["← / →", "Fold sub-projects"], ["f", "Add the open project, label, or view to Favourites, or remove it"], ["e", "Edit the open project or label"], ["i", "See the activity of the open project"], ["⇧ S", "Add a section to the open project"]],
     },
     {
       name: "Everywhere",

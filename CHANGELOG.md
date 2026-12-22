@@ -6,6 +6,7 @@ This changelog records user-visible changes. Releases follow [Semantic Versionin
 
 ### Added
 
+- **Your saved views.** The list views you made in OpenTodo are in the Planner's sidebar, under **Views**. Open one with a click or with `g` **⇧V** and work on its tasks with the same keys as the other lists. The server chooses and sorts the tasks and Buddy shows them under the view's own grouping, so you see what OpenTodo shows. Press `f` to keep a view in Favourites. Needs OpenTodo 1.21.1 or newer on your server ([#84](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/84)).
 - **Archive a section.** **Rename** on a project's section now also offers **Archive**, and an archived one offers **Unarchive**, both with Undo. The tasks in it do not change. Needs OpenTodo 1.24 or later.
 
 ### Fixed
@@ -14,6 +15,7 @@ This changelog records user-visible changes. Releases follow [Semantic Versionin
 - On Linux, a reminder and the tray's task panel have no transparent margin either, and a reminder no longer leaves an empty space below its card (#80).
 - Settings opened from the tray now closes with one press of Escape instead of going to Quick Add first. Opened from Quick Add or the Planner, it still goes back there, and its back button says which (#80).
 - **A reminder leaves when you deal with it elsewhere.** Complete or delete the task on another device and its reminder card closes in Buddy too, usually within 15 seconds; one you snooze or dismiss elsewhere now closes as quickly ([#294](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/294)).
+- Settings shows the version of your OpenTodo server again. Since OpenTodo 1.21.1 the server tells it only to someone signed in, so Buddy now sends your token with that request, to your own server only.
 - A section archived in OpenTodo no longer stays among a project's sections: it moves with its tasks to a folded **Archived sections** at the end of the list, as in the web app.
 
 ## [0.12.0] - 2026-12-18

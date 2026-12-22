@@ -33,7 +33,7 @@ import { SectionPicker } from "./SectionPicker";
 import { useSectionDrag } from "./useSectionDrag";
 import { manualOrder, slotForStep, slotNear, type Slot, type Step } from "./reorderModel";
 import { editList, newLabel, newProject, newSection, renameSection, type ListForm as Form } from "./manageModel";
-import { isFavourite, listToken, pathText, readSidebar, subProjects, toggleFavourite, writeSidebar, type Finding, type ListCounts, type ListRef, type SidebarChoices } from "./sidebarModel";
+import { isFavourite, listToken, pathText, readSidebar, subProjects, toggleFavourite, writeSidebar, type Finding, type ListCounts, type ListRef, type SavedView, type SidebarChoices } from "./sidebarModel";
 import { formatDay, type TaskMenu } from "./TaskProperties";
 import { NotificationBell } from "./NotificationBell";
 import { TaskView } from "./TaskView";
@@ -56,6 +56,8 @@ type PlannerData = {
   calendar: CalendarData | null;
   counts: ListCounts;
   list: TaskList | null;
+  /** The saved views of the workspace shown. */
+  views: SavedView[];
   schedule: Schedule;
   /** Empty when the account has no second workspace. */
   workspaces: WorkspaceInfo[];
@@ -82,12 +84,14 @@ type TaskList = Wanted & {
   groups: { key: string; name: string; later: boolean; archived?: boolean; rows: PlanRow[] }[];
   open: number;
   done: number;
+  /** What the server could not find of a view's filter. */
+  warnings: string[];
 };
 
-/** The last one is a project or a label from the sidebar. */
+/** The last one is a project, a label, or a saved view from the sidebar. */
 type View = PlannerView | "list";
 
-const isFinding = (entry: PlannerEntry): entry is Finding => entry === "find" || entry === "projects" || entry === "labels";
+const isFinding = (entry: PlannerEntry): entry is Finding => entry === "find" || entry === "projects" || entry === "labels" || entry === "views";
 
 type Group = {
   key: string;
@@ -205,6 +209,18 @@ function groupsFor(view: View, data: PlannerData, wanted: Wanted | null): Group[
       color: projects.find((project) => project.id === group.key)?.color,
       rows: group.rows,
     }));
+  }
+  if (view === "list" && wanted?.kind === "view") {
+    const { projects } = data.suggestions;
+    return (readList(data, wanted)?.groups ?? []).map((group) => {
+      const date = /^day:(\d{4}-\d{2}-\d{2})$/.exec(group.key)?.[1];
+      return {
+        key: group.key,
+        name: !date ? group.name : date === data.today ? "Today" : dayName(date, data.today),
+        color: projects.find((project) => project.id === group.key)?.color,
+        rows: group.rows,
+      };
+    });
   }
   if (view === "list") {
     const read = readList(data, wanted)?.groups ?? [];
@@ -427,7 +443,7 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
   const sections = view === "inbox" || (view === "list" && list?.kind === "project") ? groups.filter((group) => group.section) : [];
   const sectionChoices = sections.length === 0 ? [] : [{ id: null, name: "No section" }, ...sections.map((group) => ({ id: group.key, name: group.name }))];
   // Lists OpenTodo keeps in a manual order: the Inbox, projects, and labels. Anytime has a fixed order there.
-  const canOrder = (group: Group) => (dated ? dayGroup(group) : view === "inbox" || view === "list");
+  const canOrder = (group: Group) => (dated ? dayGroup(group) : view === "inbox" || (view === "list" && list?.kind !== "view"));
   const orderable = new Set(groups.filter(canOrder).flatMap((group) => group.rows.map((row) => row.id)));
   const sectionDrag = useSectionDrag((id, section, near) => {
     const group = groups.find((entry) => entry.rows.some((item) => item.id === id));
@@ -867,7 +883,7 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
   }, [request]);
 
   const editOpenList = () => {
-    if (data && list) setForm(editList(data.suggestions, list.kind, list.id));
+    if (data && list && list.kind !== "view") setForm(editList(data.suggestions, list.kind, list.id));
   };
   // The first workspace is the default one.
   const otherWorkspace = data && workspaces.length > 1 && data.workspace !== workspaces[0]?.id ? data.workspace : undefined;
@@ -1154,10 +1170,13 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
   const hidden = !data ? 0
     : view === "upcoming" ? data.upcomingTotal - data.upcoming.length
       : view === "inbox" ? data.inboxTotal - data.inbox.length
-        : shown ? shown.open - listed.length : 0;
-  const listEntry = list && data
-    ? (list.kind === "project" ? data.suggestions.projects : data.suggestions.labels).find((entry) => entry.id === list.id)
-    : undefined;
+        : shown ? shown.open + (shown.kind === "view" ? shown.done : 0) - listed.length : 0;
+  const savedView = list?.kind === "view" ? data?.views.find((entry) => entry.id === list.id) : undefined;
+  /** A saved view names the project of a task, unless its groups do. */
+  const namesProject = view !== "inbox" && view !== "anytime" && (view !== "list" || Boolean(savedView && savedView.groupBy !== "project"));
+  const listEntry = savedView ?? (list && data
+    ? (list.kind === "project" ? data.suggestions.projects : list.kind === "label" ? data.suggestions.labels : []).find((entry) => entry.id === list.id)
+    : undefined);
   const title = view === "list" ? listEntry?.name ?? "" : VIEWS.find((item) => item.id === view)?.name ?? "";
   const children = list?.kind === "project" && data ? subProjects(data.suggestions.projects, list.id) : [];
   const datingRow = dating ? everyRow.find((row) => row.id === dating.id) : undefined;
@@ -1166,7 +1185,7 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
   const column = (used: (row: PlanRow) => unknown, width: number) => (listed.some(used) ? `${width}px` : "0px");
   const columns = {
     "--time": column((row) => row.time, 42),
-    "--project": view === "inbox" || view === "list" || view === "anytime" ? "0px" : column((row) => row.project, 118),
+    "--project": namesProject ? column((row) => row.project, 118) : "0px",
     "--labels": column((row) => row.labels.length > 0, 140),
     "--estimate": column((row) => row.estimate, 52),
   } as React.CSSProperties;
@@ -1225,7 +1244,7 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
               <Face workspace={workspaceOf(workspaces, row.workspace ?? null) ?? null} size={16} />
               <span>{row.project ?? workspaceOf(workspaces, row.workspace ?? null)?.name ?? ""}</span>
             </span>
-          ) : row.project && view !== "inbox" && view !== "list" && view !== "anytime" && (
+          ) : row.project && namesProject && (
             <>
               <i aria-hidden="true" style={row.projectColor?.startsWith("#") ? { background: row.projectColor } : undefined} />
               <span>{row.project}</span>
@@ -1268,7 +1287,9 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
     );
   };
 
-  const empty = view === "list"
+  const empty = list?.kind === "view"
+    ? { title: "Nothing here now", text: "No task matches this view." }
+    : view === "list"
     ? { title: "Nothing open", text: `Press q to add a task ${list?.kind === "label" ? "with this label" : "to this project"}.` }
     : view === "anytime"
     ? { title: "Nothing waiting", text: "Tasks without a date appear here." }
@@ -1348,6 +1369,7 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
         <Sidebar
           suggestions={everywhere ? null : data?.suggestions ?? null}
           counts={everywhere ? null : data?.counts ?? null}
+          views={everywhere ? [] : data?.views ?? []}
           current={list}
           choices={sidebar}
           finding={finding}
@@ -1505,7 +1527,7 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
                     {isFavourite(sidebar, list) ? "★" : "☆"}
                   </button>
                 )}
-                {view === "list" && list && listEntry && (
+                {view === "list" && list && list.kind !== "view" && listEntry && (
                   <button type="button" className="planner-favourite" aria-label="Edit" title="Edit (e)" onClick={editOpenList}>✎</button>
                 )}
                 {view === "list" && list?.kind === "project" && listEntry && (
@@ -1523,6 +1545,8 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
           </header>
 
           {failure}
+
+          {shown && shown.warnings.length > 0 && <p className="planner-note">{shown.warnings.join(" · ")}</p>}
 
           {children.length > 0 && (
             <div className="plan-children" aria-label="Sub-projects">
@@ -1555,7 +1579,7 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
               </div>
             ) : groups.filter(isListed).map((group) => (
               <section className="plan-group" key={group.key} data-archived={group.archived || undefined} data-section={group.section || group.key === "none" ? group.key : undefined} data-drop={sectionDrag.drag?.over === group.key || undefined}>
-                {group.key !== "inbox" && (
+                {group.key !== "inbox" && group.name && (
                   <div
                     className="plan-group-header"
                     data-tone={group.tone}

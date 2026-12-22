@@ -18,6 +18,8 @@ pub enum Kind {
     Project,
     Label,
     Anytime,
+    /// A saved view, whose tasks the server chooses.
+    View,
 }
 
 #[derive(Debug, Deserialize)]
@@ -28,23 +30,25 @@ pub struct ListRef {
 
 #[derive(Debug, Serialize)]
 pub struct Group {
-    key: String,
-    name: String,
+    pub key: String,
+    pub name: String,
     /// Tasks deferred to a later day or to Someday.
-    later: bool,
+    pub later: bool,
     /// An archived section, listed after everything else.
-    archived: bool,
-    rows: Vec<Row>,
+    pub archived: bool,
+    pub rows: Vec<Row>,
 }
 
 #[derive(Debug, Serialize)]
 pub struct List {
-    kind: Kind,
-    id: String,
-    groups: Vec<Group>,
+    pub kind: Kind,
+    pub id: String,
+    pub groups: Vec<Group>,
     /// Open tasks, before the list was bounded.
-    open: usize,
-    done: usize,
+    pub open: usize,
+    pub done: usize,
+    /// What the server could not find of a saved view's filter.
+    pub warnings: Vec<String>,
 }
 
 impl List {
@@ -62,7 +66,7 @@ pub struct Counts {
     labels: HashMap<String, usize>,
 }
 
-fn tasks(response: &Value) -> Result<&Vec<Value>, String> {
+pub fn tasks(response: &Value) -> Result<&Vec<Value>, String> {
     response
         .get("tasks")
         .and_then(Value::as_array)
@@ -124,9 +128,9 @@ pub fn counts(
     Ok(counts)
 }
 
-struct Entry<'a> {
-    task: &'a Value,
-    row: Row,
+pub struct Entry<'a> {
+    pub task: &'a Value,
+    pub row: Row,
 }
 
 /// The manual order, with every subtask right under its parent.
@@ -137,6 +141,11 @@ fn nested(mut entries: Vec<Entry>) -> Vec<Row> {
             .total_cmp(&b.row.position)
             .then_with(|| a.row.id.cmp(&b.row.id))
     });
+    under_parents(entries)
+}
+
+/// The order given, with every subtask right under its parent.
+pub fn under_parents(entries: Vec<Entry>) -> Vec<Row> {
     let present: HashSet<String> = entries.iter().map(|entry| entry.row.id.clone()).collect();
     let mut children: HashMap<Option<String>, Vec<Row>> = HashMap::new();
     for entry in entries {
@@ -252,6 +261,8 @@ pub fn list(
         Kind::Project => suggestions.projects.iter().any(|project| project.id == id),
         Kind::Label => suggestions.labels.iter().any(|label| label.id == id),
         Kind::Anytime => id.is_empty(),
+        // The views module lists these.
+        Kind::View => false,
     };
     if !known {
         return Err("This project or label is no longer available.".into());
@@ -273,14 +284,16 @@ pub fn list(
                 )
                 .collect()
         }
-        Kind::Label | Kind::Anytime => std::iter::once((String::new(), "Inbox".to_owned()))
-            .chain(
-                suggestions
-                    .projects
-                    .iter()
-                    .map(|project| (project.id.clone(), project.name.clone())),
-            )
-            .collect(),
+        Kind::Label | Kind::Anytime | Kind::View => {
+            std::iter::once((String::new(), "Inbox".to_owned()))
+                .chain(
+                    suggestions
+                        .projects
+                        .iter()
+                        .map(|project| (project.id.clone(), project.name.clone())),
+                )
+                .collect()
+        }
     };
     let by_id: HashMap<&str, &Value> = tasks(response)?
         .iter()
@@ -297,6 +310,7 @@ pub fn list(
                 .get("labels")
                 .and_then(Value::as_array)
                 .is_some_and(|labels| labels.iter().any(|label| label.as_str() == Some(id))),
+            Kind::View => false,
             // Tasks assigned to someone else wait in their project.
             Kind::Anytime => {
                 planner::is_mine(task, user_id) && any_time(task) && !held(task, &by_id, today)
@@ -329,7 +343,7 @@ pub fn list(
         }
         let heading = match wanted.kind {
             Kind::Project => text(task, "section_id"),
-            Kind::Label | Kind::Anytime => text(task, "project_id"),
+            Kind::Label | Kind::Anytime | Kind::View => text(task, "project_id"),
         };
         let key = heading
             .filter(|key| headings.iter().any(|(known, _)| known == key))
@@ -382,6 +396,7 @@ pub fn list(
         groups,
         open,
         done,
+        warnings: Vec::new(),
     })
 }
 
