@@ -29,7 +29,7 @@ Capture a task from any app, plan your day, and get back to work.
 | | |
 | --- | --- |
 | ⚡ **Capture from anywhere** | A global shortcut opens Quick Add over whatever you are doing: one for a task, whose dates, projects, labels, and priorities OpenTodo's own parser reads, one for a note with files, and one that adds a line to a daily note all day long. |
-| 🗓️ **Plan the day** | Today, Upcoming, Anytime, Inbox, Habits, a calendar, projects, labels, your saved views, and workspaces, in a floating panel or its own window: complete, reschedule, prioritise, reorder, and time tasks. |
+| 🗓️ **Plan the day** | Today, Upcoming, Anytime, Inbox, Habits, Objectives, a calendar, projects, labels, your saved views, and workspaces, in a floating panel or its own window: complete, reschedule, prioritise, reorder, and time tasks. |
 | ✅ **A whole task screen** | Subtasks, comments with mentions and reactions, reminders, repeating, assignee, start date, time spent, history, and a Trash with Undo. |
 | ⌨️ **Same keys as the web app** | `g t`, `j`, `k`, `c`, `1`–`4`, `s` and friends work here too. Press `?` to see them. The mouse works too: drag tasks across the calendar. |
 | 📝 **Notes and drawings** | Read and write your OpenTodo notes in Markdown, open the day's note from a small calendar, and draw with Excalidraw inside a note. |
@@ -98,7 +98,7 @@ End-to-end encrypted accounts are not supported. Use the OpenTodo PWA for those.
 | Today, Upcoming, Anytime, Inbox, and the list views you saved | Creating and changing views, dashboards, and the full filter |
 | Projects, labels, and sections: browse, create, rename, colour, archive a project, move and reorder tasks, sections, and labels | Deleting and reordering projects; workspaces and members |
 | Habits: today's progress, checking in, correcting recent days | Creating habits and their statistics |
-| Calendar by day, week, month, quarter, and Plan; Agenda; moving and resizing with the keyboard or the mouse | Editing events and objectives |
+| Calendar by day, week, month, quarter, and Plan; Agenda; moving and resizing with the keyboard or the mouse; objectives of the week and the quarter | Editing events |
 | Search and edit one task, with its subtasks, reminders, repeat rule, assignee, start date, time entries, comments, mentions, and reactions; the Trash, with Undo | Custom repetition rules, bulk editing |
 | Timers, reminders while the companion runs, and a list of your OpenTodo notifications | Notifications on your devices |
 

@@ -296,6 +296,27 @@ window.__TAURI_INTERNALS__ = {
     case "habit_rule": return "every day";
     case "save_habit": return "h-new";
     case "graduate_habit": case "stop_habit": case "delete_habit": return null;
+    case "list_objectives": {
+      // Named as the app names them: ISO weeks and quarters, asked for in the page's order.
+      const [quarter, second, week, lastWeek] = args.periods;
+      const page = args.periods.length > 3;
+      const now = page ? week : second;
+      const made = (id, period, title, position, doneAt = 0) => ({ id, title, period, position, doneAt, createdAt: position });
+      window.__objectives ??= [
+        made("ob1", quarter, "Move everyone to the new release", 1024), made("ob2", quarter, "Write the guide people ask for", 2048, 1), made("ob3", quarter, "Run three times a week", 3072),
+        made("ob4", now, "Send the proposal", 1024), made("ob5", now, "Agree on the colour palette with everyone in the design group before the holidays begin", 2048), made("ob6", now, "Book the venue", 3072, 1),
+        ...(page ? [made("ob7", lastWeek, "Clear the review queue", 1024)] : []),
+      ];
+      return { supported: scene !== "objectives-old", items: window.__objectives.filter((item) => args.periods.includes(item.period)).map((item) => ({ ...item })) };
+    }
+    case "change_objective": {
+      const { action, id = `ob${Date.now()}`, ...fields } = args.change;
+      if (action === "add") window.__objectives.push({ id, position: 9999, doneAt: 0, createdAt: 9999, ...fields });
+      else if (action === "drop") (window.__dropped ??= []).push(...window.__objectives.splice(window.__objectives.findIndex((item) => item.id === id), 1));
+      else if (action === "restore") window.__objectives.push(window.__dropped.pop());
+      else Object.assign(window.__objectives.find((item) => item.id === id), fields);
+      return id;
+    }
       case "trash_list": return window.__trash ??= { items: [
         { kind: "task", id: "t1", title: "Book the venue", deletedAt: Date.now() - 3 * 3600_000 },
         { kind: "note", id: "n1", title: "Meeting notes", deletedAt: Date.now() - 26 * 3600_000 },

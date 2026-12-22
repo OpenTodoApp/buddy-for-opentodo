@@ -285,7 +285,7 @@ pub async fn write_list_position(
     .map(|_| ())
 }
 
-/// Deletes a project, a label, or a section. A project and a label are tombstoned (a
+/// Deletes a project, a label, a section, or an objective. A project and a label are tombstoned (a
 /// project goes to the Trash); a section is tombstoned and its open tasks lose their section.
 pub async fn delete_list_item(
     server_origin: &str,
@@ -293,7 +293,11 @@ pub async fn delete_list_item(
     collection: &str,
     id: &str,
 ) -> Result<(), String> {
-    if !matches!(collection, "projects" | "labels" | "sections") || !valid_path_id(id) {
+    if !matches!(
+        collection,
+        "projects" | "labels" | "sections" | "objectives"
+    ) || !valid_path_id(id)
+    {
         return Err("The identifier is invalid.".into());
     }
     let response = shared_client(server_origin)?
@@ -1753,6 +1757,16 @@ pub async fn list_views(server_origin: &str, token: &str) -> Result<Value, Strin
         .bearer_auth(token);
     let (views, _) = send_json_with_limit(request, token, MAX_SUGGESTION_RESPONSE_BYTES).await?;
     Ok(views)
+}
+
+/// The account's objectives, of every period.
+pub async fn list_objectives(server_origin: &str, token: &str) -> Result<Value, String> {
+    let request = shared_client(server_origin)?
+        .get(endpoint(server_origin, "/objectives")?)
+        .bearer_auth(token);
+    let (objectives, _) =
+        send_json_with_limit(request, token, MAX_SUGGESTION_RESPONSE_BYTES).await?;
+    Ok(objectives)
 }
 
 /// The tasks a saved view matches now, filtered and sorted by the server.

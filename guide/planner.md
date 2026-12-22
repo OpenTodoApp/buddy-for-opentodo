@@ -23,6 +23,7 @@ Buddy remembers the window's size and place. Closing it with a drawing or text n
 | Inbox | `g i` | Tasks without a project |
 | Anytime | `g n` | [Tasks with no date](#anytime) |
 | Habits | `g h` | [Today's progress of your habits](#habits) |
+| Objectives | `g o` | [What you want to reach this week and this quarter](#objectives) |
 | Notes | `g e` | [Your notes, to read and edit](#notes) |
 | Calendar | `g d`, `g w`, `g m`, `g q`, `g ⇧C` | A [day, week, month, quarter, or the coming days](#calendar) |
 
@@ -59,6 +60,16 @@ Quick Add cannot choose a workspace: a task added without a project goes to the 
 **Habits** (**g h**) shows three tiles (today, the last seven days, and your best streak) and your habits by part of the day, each with its last week. Press **c**, or its circle, to check one in; a habit counted by amount adds its step. **t** counts the tiny version, **s** skips today, and **n** makes a new habit. **Enter** opens the habit's page: streak, best streak, strength, a month, the days of the week, the past year, your notes, and the last 31 check-ins, which you can set to done, tiny, skipped, or cleared, with a note, or correct as an amount. **Edit** changes how it repeats (in words OpenTodo reads, such as “every weekday”), or counts it as times a week or month, or an amount a day; **Graduate** takes it out of your lists and keeps its history, **Stop tracking as a habit** keeps the task, and **Delete habit** moves it to the Trash. All the numbers are the ones OpenTodo counts. A repeating date that moved on does not come back when you clear a day.
 
 <img src="images/habits.png" alt="The Habits screen with today's progress of four habits" width="860">
+
+## Objectives
+
+**Objectives** (**g o**) holds a few short lines for **This quarter**, **This week**, and **Next week**, at most five open ones in each. They are the ones of your OpenTodo account and belong to you, not to a workspace.
+
+Press **a** to write one; **Enter** saves it and goes on to the next, **Esc** stops. **j** and **k** move among them, **Space** checks one off, **Enter** changes its text, and **Alt ↑ ↓** or the mouse changes the order. **Delete** drops one after a question. **⌘ Z** takes any of these changes back.
+
+What last week or last quarter left open is listed below the current one: carry it over, check it off, or drop it. An open one of this week can also be carried to next week, with **m** or its button.
+
+The same objectives stand above the days in the calendar's [Plan](#plan). Click **Objectives** there to fold them to one line, or press **o** to go to them and **Esc** to go back to the days. If your server has no objectives, the Plan shows nothing there and the page says so.
 
 ## Notes
 
@@ -226,7 +237,7 @@ The arrows choose a day or a week, **Page Up** and **Page Down** a month, **Home
 
 <img src="images/plan.png" alt="The Plan with the next fourteen days, each with a bar of planned time against the length of a day" width="860">
 
-The Plan shows the coming days from today: 14, or 3, 7, or 21 chosen in the view menu. Each day has a bar of planned time against the length of your day, solid for tasks, hatched for meetings, and light for repeating dates. Here the total counts all three, and turns red when it passes the day. Moving works as in Month, and `[` and `]` turn the page.
+The Plan shows the coming days from today: 14, or 3, 7, or 21 chosen in the view menu. Each day has a bar of planned time against the length of your day, solid for tasks, hatched for meetings, and light for repeating dates. Here the total counts all three, and turns red when it passes the day. Moving works as in Month, and `[` and `]` turn the page. Your [objectives](#objectives) stand above the days.
 
 <img src="images/inboxplan.png" alt="Planning from the Inbox: the waiting tasks beside the days, with a preview on the chosen day" width="860">
 
