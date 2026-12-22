@@ -88,6 +88,10 @@ type Props = {
   onSplit: (task: CalendarTask, change: { time: string | null; rule: string | null }) => Promise<boolean>;
   onAdd: (day: string) => void;
   onMessage: (text: string) => void;
+  /** The objectives, shown above the Plan that begins on the given day. */
+  objectives: (planStart: string) => ReactNode;
+  /** Moves the focus to them; false when there are none. */
+  onObjectives: () => boolean;
 };
 
 function Icon({ path }: { path: string }) {
@@ -535,6 +539,7 @@ export function Calendar(props: Props) {
         }
       } else if (event.key === "p") grab(current);
       else if (event.key === "v") setMenu("view");
+      else if (event.key === "o" && mode === "plan") return props.onObjectives();
       else if (event.key === "l" && mode === "plan") startPlanning();
       else if (event.key === "l" && (mode === "day" || mode === "week")) setShelf((open) => !open);
       else if (event.key === "u") unschedule(current);
@@ -985,6 +990,7 @@ export function Calendar(props: Props) {
 
       {props.alert}
       {notes.length > 0 && <p className="cal-note" role="status">{notes.join(" ")}</p>}
+      {mode === "plan" && !inPlanning && props.objectives(range.from)}
 
       <div className="cal-body" data-mode={mode} data-planning={inPlanning || undefined} data-shelf={shelfOpen || undefined} style={{ "--n": range.days.length } as CSSProperties}>
         {(inPlanning || shelfOpen) && <PlanningList rows={waiting} selected={inPlanning ? chosen?.id ?? null : null} drag={drag} handlers={dragHandlers} onSelect={(id) => pick(waiting.findIndex((row) => row.id === id))} />}

@@ -18,6 +18,8 @@ pub enum Kind {
     Project,
     Label,
     Anytime,
+    /// A saved view, whose tasks the server chooses.
+    View,
 }
 
 #[derive(Debug, Deserialize)]
@@ -28,21 +30,25 @@ pub struct ListRef {
 
 #[derive(Debug, Serialize)]
 pub struct Group {
-    key: String,
-    name: String,
+    pub key: String,
+    pub name: String,
     /// Tasks deferred to a later day or to Someday.
-    later: bool,
-    rows: Vec<Row>,
+    pub later: bool,
+    /// An archived section, listed after everything else.
+    pub archived: bool,
+    pub rows: Vec<Row>,
 }
 
 #[derive(Debug, Serialize)]
 pub struct List {
-    kind: Kind,
-    id: String,
-    groups: Vec<Group>,
+    pub kind: Kind,
+    pub id: String,
+    pub groups: Vec<Group>,
     /// Open tasks, before the list was bounded.
-    open: usize,
-    done: usize,
+    pub open: usize,
+    pub done: usize,
+    /// What the server could not find of a saved view's filter.
+    pub warnings: Vec<String>,
 }
 
 impl List {
@@ -60,7 +66,7 @@ pub struct Counts {
     labels: HashMap<String, usize>,
 }
 
-fn tasks(response: &Value) -> Result<&Vec<Value>, String> {
+pub fn tasks(response: &Value) -> Result<&Vec<Value>, String> {
     response
         .get("tasks")
         .and_then(Value::as_array)
@@ -122,9 +128,9 @@ pub fn counts(
     Ok(counts)
 }
 
-struct Entry<'a> {
-    task: &'a Value,
-    row: Row,
+pub struct Entry<'a> {
+    pub task: &'a Value,
+    pub row: Row,
 }
 
 /// The manual order, with every subtask right under its parent.
@@ -135,6 +141,11 @@ fn nested(mut entries: Vec<Entry>) -> Vec<Row> {
             .total_cmp(&b.row.position)
             .then_with(|| a.row.id.cmp(&b.row.id))
     });
+    under_parents(entries)
+}
+
+/// The order given, with every subtask right under its parent.
+pub fn under_parents(entries: Vec<Entry>) -> Vec<Row> {
     let present: HashSet<String> = entries.iter().map(|entry| entry.row.id.clone()).collect();
     let mut children: HashMap<Option<String>, Vec<Row>> = HashMap::new();
     for entry in entries {
@@ -161,6 +172,20 @@ fn nested(mut entries: Vec<Entry>) -> Vec<Row> {
     ordered
 }
 
+/// The section of the top-level task a task sits under; subtasks go with it.
+fn root_section<'a>(task: &'a Value, by_id: &HashMap<&str, &'a Value>) -> Option<&'a str> {
+    let mut root = task;
+    let mut seen = HashSet::new();
+    while let Some(parent) = text(root, "parent_id")
+        .filter(|parent| seen.insert(*parent))
+        .and_then(|parent| by_id.get(parent).copied())
+        .filter(|parent| text(parent, "project_id") == text(task, "project_id"))
+    {
+        root = parent;
+    }
+    text(root, "section_id")
+}
+
 /// Whether a task, or one it sits under, is parked or deferred; subtasks go with it.
 fn held(task: &Value, by_id: &HashMap<&str, &Value>, today: NaiveDate) -> bool {
     let mut current = Some(task);
@@ -183,9 +208,17 @@ fn any_time(task: &Value) -> bool {
         .all(|key| task.get(*key).is_none_or(Value::is_null))
 }
 
+#[derive(Debug, PartialEq)]
+pub struct Section {
+    pub id: String,
+    pub name: String,
+    /// Since OpenTodo 1.24. Only a project's section can be archived there.
+    pub archived: bool,
+}
+
 /// The sections of a project, in their order. The Inbox's have no project.
-pub fn section_names(response: &Value, project: &str) -> Result<Vec<(String, String)>, String> {
-    let mut sections: Vec<(f64, String, String)> = response
+pub fn sections_of(response: &Value, project: &str) -> Result<Vec<Section>, String> {
+    let mut sections: Vec<(f64, Section)> = response
         .get("sections")
         .and_then(Value::as_array)
         .ok_or("The OpenTodo server returned an invalid section list.")?
@@ -200,16 +233,18 @@ pub fn section_names(response: &Value, project: &str) -> Result<Vec<(String, Str
             let position = section.get("position").and_then(Value::as_f64);
             Some((
                 position.unwrap_or_default(),
-                id.to_owned(),
-                name.chars().take(200).collect(),
+                Section {
+                    id: id.to_owned(),
+                    name: name.chars().take(200).collect(),
+                    archived: section
+                        .get("archived_at")
+                        .is_some_and(|archived| !archived.is_null()),
+                },
             ))
         })
         .collect();
-    sections.sort_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
-    Ok(sections
-        .into_iter()
-        .map(|(_, id, name)| (id, name))
-        .collect())
+    sections.sort_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.id.cmp(&b.1.id)));
+    Ok(sections.into_iter().map(|(_, section)| section).collect())
 }
 
 /// Reads one list out of the tasks. A project needs its sections.
@@ -226,26 +261,39 @@ pub fn list(
         Kind::Project => suggestions.projects.iter().any(|project| project.id == id),
         Kind::Label => suggestions.labels.iter().any(|label| label.id == id),
         Kind::Anytime => id.is_empty(),
+        // The views module lists these.
+        Kind::View => false,
     };
     if !known {
         return Err("This project or label is no longer available.".into());
     }
+    let mut archived = Vec::new();
     // The headings in order; the empty key collects what belongs under no other.
     let headings: Vec<(String, String)> = match wanted.kind {
         Kind::Project => {
             let sections = sections.ok_or("The sections of this project were not read.")?;
+            let current;
+            (archived, current) = sections_of(sections, id)?
+                .into_iter()
+                .partition(|section| section.archived);
             std::iter::once((String::new(), "No section".to_owned()))
-                .chain(section_names(sections, id)?)
+                .chain(
+                    current
+                        .into_iter()
+                        .map(|section| (section.id, section.name)),
+                )
                 .collect()
         }
-        Kind::Label | Kind::Anytime => std::iter::once((String::new(), "Inbox".to_owned()))
-            .chain(
-                suggestions
-                    .projects
-                    .iter()
-                    .map(|project| (project.id.clone(), project.name.clone())),
-            )
-            .collect(),
+        Kind::Label | Kind::Anytime | Kind::View => {
+            std::iter::once((String::new(), "Inbox".to_owned()))
+                .chain(
+                    suggestions
+                        .projects
+                        .iter()
+                        .map(|project| (project.id.clone(), project.name.clone())),
+                )
+                .collect()
+        }
     };
     let by_id: HashMap<&str, &Value> = tasks(response)?
         .iter()
@@ -262,6 +310,7 @@ pub fn list(
                 .get("labels")
                 .and_then(Value::as_array)
                 .is_some_and(|labels| labels.iter().any(|label| label.as_str() == Some(id))),
+            Kind::View => false,
             // Tasks assigned to someone else wait in their project.
             Kind::Anytime => {
                 planner::is_mine(task, user_id) && any_time(task) && !held(task, &by_id, today)
@@ -279,13 +328,22 @@ pub fn list(
         }
         open += 1;
         let entry = Entry { task, row };
+        // An archived section keeps all its tasks, the deferred ones too.
+        if !archived.is_empty() {
+            let section = root_section(task, &by_id)
+                .filter(|section| archived.iter().any(|entry| entry.id == *section));
+            if let Some(section) = section {
+                grouped.entry(section.to_owned()).or_default().push(entry);
+                continue;
+            }
+        }
         if wanted.kind == Kind::Project && waits(task, today) {
             later.push(entry);
             continue;
         }
         let heading = match wanted.kind {
             Kind::Project => text(task, "section_id"),
-            Kind::Label | Kind::Anytime => text(task, "project_id"),
+            Kind::Label | Kind::Anytime | Kind::View => text(task, "project_id"),
         };
         let key = heading
             .filter(|key| headings.iter().any(|(known, _)| known == key))
@@ -304,6 +362,7 @@ pub fn list(
                 key: if key.is_empty() { "none".into() } else { key },
                 name,
                 later: false,
+                archived: false,
                 rows,
             })
         })
@@ -313,9 +372,17 @@ pub fn list(
             key: "later".into(),
             name: "Later".into(),
             later: true,
+            archived: false,
             rows: nested(later),
         });
     }
+    groups.extend(archived.into_iter().map(|section| Group {
+        rows: grouped.remove(&section.id).map_or_else(Vec::new, nested),
+        key: section.id,
+        name: section.name,
+        later: false,
+        archived: true,
+    }));
     let mut room = planner::MAX_ROWS;
     groups.retain_mut(|group| {
         group.rows.truncate(room);
@@ -329,6 +396,7 @@ pub fn list(
         groups,
         open,
         done,
+        warnings: Vec::new(),
     })
 }
 
@@ -439,6 +507,48 @@ mod tests {
             ]
         );
         assert_eq!((found.open, found.done), (8, 1));
+    }
+
+    #[test]
+    fn keeps_archived_sections_apart_with_all_their_tasks() {
+        let account = json!({ "tasks": [
+            { "id": "open", "title": "Open", "project_id": "work", "section_id": "s1" },
+            { "id": "old", "title": "Old", "project_id": "work", "section_id": "s2" },
+            { "id": "step", "title": "Step", "project_id": "work", "parent_id": "old" },
+            { "id": "parked", "title": "Parked", "project_id": "work", "section_id": "s2",
+              "start": "someday", "position": 2.0 },
+            { "id": "later", "title": "Later", "project_id": "work", "start": "someday" },
+        ] });
+        let sections = json!({ "sections": [
+            { "id": "s2", "name": "Finished", "project_id": "work", "position": 1.0, "archived_at": 1 },
+            { "id": "s1", "name": "Doing", "project_id": "work", "position": 2.0, "archived_at": null },
+        ] });
+        let wanted = ListRef {
+            kind: Kind::Project,
+            id: "work".into(),
+        };
+        let found = list(
+            &account,
+            Some(&sections),
+            &wanted,
+            "me",
+            today(),
+            &suggestions(),
+        )
+        .unwrap();
+        assert_eq!(
+            shape(&found),
+            [
+                ("Doing".to_owned(), rows(&[("open", 0)])),
+                ("Later".to_owned(), rows(&[("later", 0)])),
+                (
+                    "Finished".to_owned(),
+                    rows(&[("old", 0), ("step", 1), ("parked", 0)])
+                ),
+            ]
+        );
+        let archived: Vec<bool> = found.groups.iter().map(|group| group.archived).collect();
+        assert_eq!(archived, [false, false, true]);
     }
 
     #[test]

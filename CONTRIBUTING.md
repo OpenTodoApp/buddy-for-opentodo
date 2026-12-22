@@ -115,6 +115,7 @@ Buddy looks like one app because the same choice looks and behaves the same ever
 | Completions while typing a line | `SuggestionList` | Quick Add, the note composer |
 | One of a few settings | `Choice`, never a native `<select>`, which cannot be clicked in the floating panel over a full-screen app | Settings |
 | Close an open menu on Escape or a click elsewhere | `useDismiss` | Notes |
+| Objectives of a week or a quarter, read and changed | `ObjectivesStrip`, or `Objectives` for the page (`Objectives.tsx`) | The Plan, the Objectives page |
 | A task's subtasks, with a line to add one | `SubtaskList` | The task screen |
 | A note read in place and written in with a click, saved as you type | `NoteBody` (`NoteBody.tsx`), with drafts from `noteDrafts.ts` | The Journal, a project's notes |
 | A task's reminders, with a menu to add or change one | `ReminderList` | The task screen |

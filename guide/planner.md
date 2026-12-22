@@ -23,6 +23,7 @@ Buddy remembers the window's size and place. Closing it with a drawing or text n
 | Inbox | `g i` | Tasks without a project |
 | Anytime | `g n` | [Tasks with no date](#anytime) |
 | Habits | `g h` | [Today's progress of your habits](#habits) |
+| Objectives | `g o` | [What you want to reach this week and this quarter](#objectives) |
 | Notes | `g e` | [Your notes, to read and edit](#notes) |
 | Calendar | `g d`, `g w`, `g m`, `g q`, `g ⇧C` | A [day, week, month, quarter, or the coming days](#calendar) |
 
@@ -59,6 +60,16 @@ Quick Add cannot choose a workspace: a task added without a project goes to the 
 **Habits** (**g h**) shows three tiles (today, the last seven days, and your best streak) and your habits by part of the day, each with its last week. Press **c**, or its circle, to check one in; a habit counted by amount adds its step. **t** counts the tiny version, **s** skips today, and **n** makes a new habit. **Enter** opens the habit's page: streak, best streak, strength, a month, the days of the week, the past year, your notes, and the last 31 check-ins, which you can set to done, tiny, skipped, or cleared, with a note, or correct as an amount. **Edit** changes how it repeats (in words OpenTodo reads, such as “every weekday”), or counts it as times a week or month, or an amount a day; **Graduate** takes it out of your lists and keeps its history, **Stop tracking as a habit** keeps the task, and **Delete habit** moves it to the Trash. All the numbers are the ones OpenTodo counts. A repeating date that moved on does not come back when you clear a day.
 
 <img src="images/habits.png" alt="The Habits screen with today's progress of four habits" width="860">
+
+## Objectives
+
+**Objectives** (**g o**) holds a few short lines for **This quarter**, **This week**, and **Next week**, at most five open ones in each. They are the ones of your OpenTodo account and belong to you, not to a workspace.
+
+Press **a** to write one; **Enter** saves it and goes on to the next, **Esc** stops. **j** and **k** move among them, **Space** checks one off, **Enter** changes its text, and **Alt ↑ ↓** or the mouse changes the order. **Delete** drops one after a question. **⌘ Z** takes any of these changes back.
+
+What last week or last quarter left open is listed below the current one: carry it over, check it off, or drop it. An open one of this week can also be carried to next week, with **m** or its button.
+
+The same objectives stand above the days in the calendar's [Plan](#plan). Click **Objectives** there to fold them to one line, or press **o** to go to them and **Esc** to go back to the days. If your server has no objectives, the Plan shows nothing there and the page says so.
 
 ## Notes
 
@@ -114,16 +125,25 @@ To keep a project or a label at the top of the sidebar, open it and press `f`, o
 
 | Key | Does |
 | --- | --- |
-| `g` `/` | Find a project or a label |
+| `g` `/` | Find a project, a label, or a view |
 | `g` **⇧ P** | Find a project |
 | `g` `l` | Find a label |
+| `g` **⇧ V** | Find a view |
 | `←` `→` | Fold or unfold the sub-projects of the focused project |
 | `[` | Hide or show the sidebar, outside the calendar |
 | `e` | Edit the open project or label |
 | `i` | See the activity of the open project |
 | **⇧ S** | Add a section to the open project |
 
-Numbers show on a project while you point at it, on a folded one, which counts its sub-projects, and on the open label. Projects count open tasks that are not deferred or in Someday. What is folded or hidden is remembered on this computer. Reordering and deleting them stays in OpenTodo, as do saved views.
+Numbers show on a project while you point at it, on a folded one, which counts its sub-projects, and on the open label. Projects count open tasks that are not deferred or in Someday. What is folded or hidden is remembered on this computer.
+
+### Saved views
+
+The list views you saved in OpenTodo are under **Views** at the end of the sidebar. Open one with a click, or press `g` **⇧ V** and type part of its name. Its tasks take the same keys as the other lists, and `f` or the star keeps it in Favourites.
+
+Your server chooses and sorts the tasks, so a view shows here what it shows in OpenTodo, completed tasks too when the view includes them. Buddy puts them under the view's own grouping: project, date, deadline, priority, label, assignee, or workspace. A task with several labels is listed once, under the first of them. If the view names something the server no longer finds, such as a deleted label, a line under the title says so.
+
+The order is the view's, so tasks cannot be moved in it, and `q` adds a task without filing it, because a filter is not a place. Creating and changing views, dashboards, and the board and calendar layouts stay in OpenTodo; a view with another layout is shown here as a list. Opening a view needs OpenTodo 1.21.1 or newer on your server.
 
 ### Move between sections
 
@@ -152,6 +172,8 @@ These two lists start ordered by date and priority, as the button at the top rig
 ### Create and change
 
 The **+** beside **Projects** or **Labels** creates one, with a name and a colour. On an open project or label, `e` or the pencil renames it or changes its colour; a project, label, or section can also be deleted there, after Buddy asks (a project goes to the OpenTodo Trash and comes back from Buddy's Trash; a section leaves its open tasks under No section; a label cannot be undone here), and a project can be archived there, together with its sub-projects, and is brought back in OpenTodo. In a project, **Add section** (or **⇧ S**) adds a section and **Rename** on its heading renames it.
+
+**Archive** in that same window (OpenTodo 1.24 or later) puts a finished section away: it leaves the project's list with its tasks and waits in the folded **Archived sections** at the end. Open that heading to see it, and press **Unarchive** to bring it back; **⌘ Z** undoes either. The tasks themselves do not change, so one with a date still shows in Today and Upcoming.
 
 Drag a project, or press **Alt ↑ ↓** on it, to move it among the projects of the same parent; to give it another parent, use OpenTodo. Sub-projects and Inbox sections are made in OpenTodo. With a shared project, OpenTodo lets only its owner or an admin change or archive it, and says so if you cannot. A new project always goes to your default workspace.
 
@@ -215,7 +237,7 @@ The arrows choose a day or a week, **Page Up** and **Page Down** a month, **Home
 
 <img src="images/plan.png" alt="The Plan with the next fourteen days, each with a bar of planned time against the length of a day" width="860">
 
-The Plan shows the coming days from today: 14, or 3, 7, or 21 chosen in the view menu. Each day has a bar of planned time against the length of your day, solid for tasks, hatched for meetings, and light for repeating dates. Here the total counts all three, and turns red when it passes the day. Moving works as in Month, and `[` and `]` turn the page.
+The Plan shows the coming days from today: 14, or 3, 7, or 21 chosen in the view menu. Each day has a bar of planned time against the length of your day, solid for tasks, hatched for meetings, and light for repeating dates. Here the total counts all three, and turns red when it passes the day. Moving works as in Month, and `[` and `]` turn the page. Your [objectives](#objectives) stand above the days.
 
 <img src="images/inboxplan.png" alt="Planning from the Inbox: the waiting tasks beside the days, with a preview on the chosen day" width="860">
 

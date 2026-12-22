@@ -1,25 +1,29 @@
 import { foldName, projectPath, suggestionsForToken, type CaptureProject, type CaptureSuggestions } from "./captureSuggestions.ts";
 
-export type ListRef = { kind: "project" | "label"; id: string };
+export type ListRef = { kind: "project" | "label" | "view"; id: string };
 
 export type ListCounts = { projects: Record<string, number>; labels: Record<string, number> };
 
-/** What "g /", "g ⇧P", and "g l" look through. */
-export type Finding = "find" | "projects" | "labels";
+/** A filter saved in OpenTodo, whose tasks the server chooses. */
+export type SavedView = { id: string; name: string; color: string | null; groupBy: string };
+
+/** What "g /", "g ⇧P", "g l", and "g ⇧V" look through. */
+export type Finding = "find" | "projects" | "labels" | "views";
 
 export type SidebarChoices = {
   hidden: boolean;
   projectsOpen: boolean;
   labelsOpen: boolean;
+  viewsOpen: boolean;
   /** Projects whose sub-projects are folded away. */
   folded: string[];
   favouritesOpen: boolean;
-  /** "project:<id>" and "label:<id>", in the order they were added. Kept on this computer only. */
+  /** "project:<id>", "label:<id>", and "view:<id>", in the order they were added. Kept on this computer only. */
   favourites: string[];
 };
 
 const KEY = "buddy.sidebar";
-const FIRST: SidebarChoices = { hidden: false, projectsOpen: true, labelsOpen: false, folded: [], favouritesOpen: true, favourites: [] };
+const FIRST: SidebarChoices = { hidden: false, projectsOpen: true, labelsOpen: false, viewsOpen: true, folded: [], favouritesOpen: true, favourites: [] };
 
 const texts = (value: unknown) => (Array.isArray(value) ? value.filter((item): item is string => typeof item === "string").slice(0, 500) : []);
 
@@ -31,6 +35,7 @@ export function readSidebar(): SidebarChoices {
       hidden: flag(saved.hidden, FIRST.hidden),
       projectsOpen: flag(saved.projectsOpen, FIRST.projectsOpen),
       labelsOpen: flag(saved.labelsOpen, FIRST.labelsOpen),
+      viewsOpen: flag(saved.viewsOpen, FIRST.viewsOpen),
       folded: texts(saved.folded),
       favouritesOpen: flag(saved.favouritesOpen, FIRST.favouritesOpen),
       favourites: texts(saved.favourites),
@@ -111,27 +116,33 @@ export function pathText(projects: readonly CaptureProject[], id: string): strin
 
 export type Found = ListRef & { name: string; color: string | null };
 
-export function findLists(suggestions: CaptureSuggestions, finding: Finding, text: string): Found[] {
+export function findLists(suggestions: CaptureSuggestions, views: readonly SavedView[], finding: Finding, text: string): Found[] {
   const query = foldName(text);
-  const projects: Found[] = finding === "labels" ? [] : projectTree(suggestions.projects, {}, new Set())
+  const projects: Found[] = finding !== "find" && finding !== "projects" ? [] : projectTree(suggestions.projects, {}, new Set())
     .map(({ project }) => ({ kind: "project" as const, id: project.id, name: pathText(suggestions.projects, project.id), color: project.color }));
-  const labels: Found[] = finding === "projects" ? [] : suggestions.labels
+  const labels: Found[] = finding !== "find" && finding !== "labels" ? [] : suggestions.labels
     .map((label) => ({ kind: "label" as const, id: label.id, name: label.name, color: label.color }));
-  return [...projects, ...labels].filter((found) => foldName(found.name).includes(query));
+  const saved: Found[] = finding !== "find" && finding !== "views" ? [] : views
+    .map((view) => ({ kind: "view" as const, id: view.id, name: view.name, color: view.color }));
+  return [...projects, ...labels, ...saved].filter((found) => foldName(found.name).includes(query));
 }
 
+const listsOf = (suggestions: CaptureSuggestions, views: readonly SavedView[], kind: ListRef["kind"]): readonly { id: string; name: string; color: string | null }[] =>
+  (kind === "project" ? suggestions.projects : kind === "label" ? suggestions.labels : views);
+
 /** The favourites that exist here, in their order. One that is missing, such as another workspace's, stays stored. */
-export function favouriteLists(suggestions: CaptureSuggestions, choices: SidebarChoices): Found[] {
+export function favouriteLists(suggestions: CaptureSuggestions, views: readonly SavedView[], choices: SidebarChoices): Found[] {
   return choices.favourites.flatMap((entry) => {
     const [kind, id] = [entry.slice(0, entry.indexOf(":")), entry.slice(entry.indexOf(":") + 1)];
-    if (kind !== "project" && kind !== "label") return [];
-    const item = (kind === "project" ? suggestions.projects : suggestions.labels).find((other) => other.id === id);
+    if (kind !== "project" && kind !== "label" && kind !== "view") return [];
+    const item = listsOf(suggestions, views, kind).find((other) => other.id === id);
     return item ? [{ kind, id, name: item.name, color: item.color }] : [];
   });
 }
 
-/** The words that file a Quick Add line into a list, as typing its name would. */
+/** The words that file a Quick Add line into a list, as typing its name would. A saved view has none: its filter is not a place. */
 export function listToken(suggestions: CaptureSuggestions, list: ListRef): string | undefined {
+  if (list.kind === "view") return undefined;
   const entry = (list.kind === "project" ? suggestions.projects : suggestions.labels).find((item) => item.id === list.id);
   if (!entry) return undefined;
   const token = { kind: list.kind, start: 0, end: 0, query: entry.name };

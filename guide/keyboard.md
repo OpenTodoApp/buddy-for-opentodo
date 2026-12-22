@@ -64,6 +64,7 @@ All four can be changed in Settings.
 | **Alt ↑ ↓** | Move the task up or down its list; with **Shift**, to the top or bottom (**Option** on a Mac) |
 | **g h** | Habits: **c** checks in, **t** tiny version, **s** skips, **n** new habit, **Enter** opens the habit |
 | **g e** | Notes: **j** **k** choose, **Enter** writes in the note, **Esc** goes back to the list, **e** **s** **p** pick Edit, Split, or Preview, **Space** scrolls, **⌘ O** opens in OpenTodo, **v** switches to the Journal (see [Notes](planner.md#the-journal)) |
+| **g o** | Objectives: **j** **k** choose, **a** adds, **Enter** changes the text, **Space** checks off, **m** carries over, **Alt ↑ ↓** reorders, **Delete** drops after a question |
 | **g x** | Trash: **j** **k** choose, **r** restores, **Delete** removes for good after a question |
 | `y` | Start or stop the timer |
 | **F2** | Edit the title |
@@ -92,6 +93,7 @@ All four can be changed in Settings.
 | `q` | Add a task on this day |
 | Arrows, **Page Up** / **Page Down**, **Home** / **End** in Quarter | Choose a day, a week, a month, or its ends; **Enter** opens the day |
 | `l` in Plan | Plan from the Inbox: **↑ ↓** task, **← →** day, **Enter** save, **Esc** close |
+| `o` in Plan | Go to the objectives above the days; **Esc** goes back |
 | `l` in Day and Week | Show or hide the Inbox beside the calendar, to drag tasks from |
 | `v` | View menu |
 | `a` | View menu, at the calendars |
