@@ -2181,13 +2181,15 @@ pub async fn create_note(
     })
 }
 
+/// Whether an error is the server's answer that there is no such thing.
+pub fn not_found(error: &str) -> bool {
+    error.ends_with("(HTTP 404).") || error.ends_with("(HTTP 404)")
+}
+
 /// Whether a server answered that it has no such route, as one before OpenTodo's
 /// `PUT /daily-notes/{day}` does.
 fn lacks_route(error: &str) -> bool {
-    error.ends_with("(HTTP 404).")
-        || error.ends_with("(HTTP 405).")
-        || error.ends_with("(HTTP 404)")
-        || error.ends_with("(HTTP 405)")
+    not_found(error) || error.ends_with("(HTTP 405).") || error.ends_with("(HTTP 405)")
 }
 
 /// The web's own note of a day, made when it does not exist yet. The route is
