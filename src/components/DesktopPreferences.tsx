@@ -15,7 +15,7 @@ import { readNoteView, writeNoteView, type NoteView } from "./noteSettings";
 import { DAY_HOURS, readDayHours, readFirstDay, writeDayHours, writeFirstDay, type FirstDay } from "./calendarSettings";
 import { type UpdateStatus, useUpdateStatus } from "./useUpdateStatus";
 
-type ShortcutTarget = "quick-add" | "new-note" | "daily-note" | "show-main";
+type ShortcutTarget = "quick-add" | "new-note" | "daily-note" | "show-main" | "open-planner";
 type ShortcutMap = Record<ShortcutTarget, string>;
 type LinkTarget = { prefersApp: boolean; appFound: boolean };
 type AccountStatus = {
@@ -62,11 +62,12 @@ const shortcutCommands: Record<ShortcutTarget, string> = {
 "new-note": "set_note_shortcut",
 "daily-note": "set_daily_shortcut",
   "show-main": "set_show_main_shortcut",
+  "open-planner": "set_planner_shortcut",
 };
 
 export function DesktopPreferences({ onChangeAccount, onSignedOut }: { onChangeAccount: () => void; onSignedOut: () => void }) {
   const modifierHint = navigator.platform.includes("Mac") ? "Command, Control, or Option" : "Control or Alt";
-  const [shortcuts, setShortcuts] = useState<ShortcutMap>({ "quick-add": "Loading…", "new-note": "Loading…", "daily-note": "Loading…", "show-main": "Loading…" });
+  const [shortcuts, setShortcuts] = useState<ShortcutMap>({ "quick-add": "Loading…", "new-note": "Loading…", "daily-note": "Loading…", "show-main": "Loading…", "open-planner": "Loading…" });
   const [account, setAccount] = useState<AccountStatus | null>(null);
   /** Which shortcuts the system accepted; null until known. */
   const [availability, setAvailability] = useState<{ wayland: boolean; inactive: ShortcutTarget[] } | null>(null);
@@ -109,10 +110,11 @@ export function DesktopPreferences({ onChangeAccount, onSignedOut }: { onChangeA
       invoke<string>("get_show_main_shortcut"),
       invoke<string>("get_note_shortcut"),
       invoke<string>("get_daily_shortcut"),
+      invoke<string>("get_planner_shortcut"),
       invoke<AccountStatus | null>("get_account_status"),
     ])
-      .then(([quickAdd, showMain, newNote, dailyNote, currentAccount]) => {
-        setShortcuts({ "quick-add": quickAdd, "new-note": newNote, "daily-note": dailyNote, "show-main": showMain });
+      .then(([quickAdd, showMain, newNote, dailyNote, openPlanner, currentAccount]) => {
+        setShortcuts({ "quick-add": quickAdd, "new-note": newNote, "daily-note": dailyNote, "show-main": showMain, "open-planner": openPlanner });
         setAccount(currentAccount);
       })
       .catch(() => setMessage("Could not load the saved desktop settings."));
@@ -325,7 +327,7 @@ export function DesktopPreferences({ onChangeAccount, onSignedOut }: { onChangeA
 
   const shortcutWarning = (target: ShortcutTarget) => {
     if (!availability) return null;
-    const flag = target === "quick-add" ? "--quick-add" : target === "new-note" ? "--note" : target === "daily-note" ? "--daily" : null;
+    const flag = target === "quick-add" ? "--quick-add" : target === "new-note" ? "--note" : target === "daily-note" ? "--daily" : target === "open-planner" ? "--planner" : null;
     if (availability.wayland) {
       return (
         <p className="shortcut-note" role="note">
@@ -421,6 +423,7 @@ export function DesktopPreferences({ onChangeAccount, onSignedOut }: { onChangeA
         {renderShortcut("new-note", "New note shortcut", "Open a new note from any app. The first line is the title; paste or drop files to attach them.")}
         {renderShortcut("daily-note", "Daily note shortcut", "Add a line to today's note from any app. Each press adds an entry with its time to a note named Daily · date, so the day ends in one place.")}
         {renderShortcut("show-main", "Open OpenTodo shortcut", "Open your OpenTodo from any app.")}
+        {renderShortcut("open-planner", "Open Planner shortcut", "Open the Planner from any app, as the tray's Open Planner does.")}
 
         <section className="shortcut-setting" aria-labelledby="link-setting-title">
           <div>

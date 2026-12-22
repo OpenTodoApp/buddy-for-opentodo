@@ -61,7 +61,7 @@ To run Buddy without an installer, for example from a USB drive, download `…_x
 - **Debian and Ubuntu:** `sudo apt install ./Buddy*_amd64.deb`
 - **Fedora and similar:** `sudo dnf install ./Buddy*.x86_64.rpm`
 
-**Wayland:** a Wayland desktop does not let an app grab keys, so Buddy's global shortcuts may not work there. Bind a key in your compositor to a command instead, and Buddy opens on it: `buddy --quick-add` for a task, `--note` for a new note, `--daily` for the note of the day. With the AppImage, put its path first, for example `~/Applications/Buddy.AppImage --quick-add`. In Niri, for example: `Mod+Space { spawn "buddy" "--quick-add"; }`. Buddy must be running, or the command starts it.
+**Wayland:** a Wayland desktop does not let an app grab keys, so Buddy's global shortcuts may not work there. Bind a key in your compositor to a command instead, and Buddy opens on it: `buddy --quick-add` for a task, `--note` for a new note, `--daily` for the note of the day, `--planner` for the Planner. With the AppImage, put its path first, for example `~/Applications/Buddy.AppImage --quick-add`. In Niri, for example: `Mod+Space { spawn "buddy" "--quick-add"; }`. Buddy must be running, or the command starts it.
 
 The tray icon needs a desktop environment with status icon support. Some, such as GNOME, need an extension for it. A token is stored through your desktop's secret service, so a keyring must be available.
 

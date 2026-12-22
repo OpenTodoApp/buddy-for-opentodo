@@ -16,8 +16,9 @@ Press `?` in the Planner or on a task to see this list in the app.
 | **⌘⌥Space** (macOS) · **Ctrl+Alt+Space** | A new note |
 | **⌘⌥J** (macOS) · **Ctrl+Alt+J** | Add a line to today's note |
 | **⌘⌥O** (macOS) · **Ctrl+Alt+O** | Open OpenTodo in your browser |
+| **⌘⌥P** (macOS) · **Ctrl+Alt+P** | Open the Planner |
 
-All four can be changed in Settings.
+All five can be changed in Settings.
 
 ## Go to
 
