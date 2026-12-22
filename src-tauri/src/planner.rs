@@ -114,10 +114,13 @@ struct Heading {
 /// The Inbox's sections in their order, empty ones too, so tasks can be moved there.
 fn inbox_headings(response: Option<&Value>) -> Vec<Heading> {
     response
-        .and_then(|response| lists::section_names(response, "").ok())
+        .and_then(|response| lists::sections_of(response, "").ok())
         .unwrap_or_default()
         .into_iter()
-        .map(|(id, name)| Heading { id, name })
+        .map(|section| Heading {
+            id: section.id,
+            name: section.name,
+        })
         .collect()
 }
 

@@ -843,6 +843,7 @@ button.task-property:hover, button.task-property:focus-visible, .task-add:hover,
 .list-actions span { margin-right: auto; }
 .list-actions button { min-height: 30px; padding: 0 12px; border: 1px solid var(--border); border-radius: 8px; background: transparent; color: var(--text); font-weight: 650; }
 .list-actions .list-archive { margin-right: auto; color: var(--muted); }
+.list-actions .list-archive:has(+ .list-archive) { margin-right: 0; }
 .list-actions .list-save { border-color: var(--accent); background: var(--accent); color: #fff; }
 .list-actions .list-danger { color: var(--danger); }
 .planner-header p { margin: 3px 0 0; color: var(--muted); font-size: 12.5px; }
@@ -868,6 +869,7 @@ button.task-property:hover, button.task-property:focus-visible, .task-add:hover,
 .planner-loading { padding: 12px; color: var(--muted); font-size: 12.5px; text-align: center; }
 .planner-empty { padding-top: 90px; }
 .plan-group { margin-bottom: 10px; }
+.plan-group[data-archived] { margin-left: 18px; }
 .plan-group ul, .plan-group:only-child ul { margin: 0; padding: 2px 0 0; list-style: none; }
 .plan-group-header { position: sticky; z-index: 5; top: 0; display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 10px 0 4px; border-radius: 9px; background: var(--sunken); }
 .plan-group-toggle { display: flex; flex: 1; align-items: center; gap: 8px; min-width: 0; min-height: 36px; padding: 0 6px; border: 0; background: transparent; font-size: 13px; font-weight: 680; text-align: left; }

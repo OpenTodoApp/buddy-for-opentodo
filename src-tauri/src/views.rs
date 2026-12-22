@@ -344,6 +344,7 @@ pub fn list(response: &Value, view: &View, context: &Context) -> Result<List, St
                 name: if inbox { "Inbox".into() } else { name },
                 key,
                 later: false,
+                archived: false,
                 rows: if view.nested {
                     lists::under_parents(entries)
                 } else {

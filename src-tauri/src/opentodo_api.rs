@@ -1613,6 +1613,14 @@ pub async fn write_list(
         client.patch(url)
     };
     let (saved, _) = send_json(request.bearer_auth(token).json(&write.body), token).await?;
+    // A server older than 1.24 does not know this field and may ignore it.
+    if let Some(archived) = write.body.get("archived_at") {
+        if saved.get("archived_at").is_none_or(Value::is_null) != archived.is_null() {
+            return Err(
+                "This OpenTodo server cannot archive sections. It needs 1.24 or later.".into(),
+            );
+        }
+    }
     saved
         .get("id")
         .and_then(Value::as_str)
