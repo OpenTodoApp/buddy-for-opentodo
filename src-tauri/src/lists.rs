@@ -355,7 +355,7 @@ pub fn list(
         .filter_map(|(key, name)| {
             let rows = match grouped.remove(&key) {
                 Some(entries) => nested(entries),
-                None if wanted.kind == Kind::Project && !key.is_empty() => Vec::new(),
+                None if wanted.kind == Kind::Project => Vec::new(),
                 None => return None,
             };
             Some(Group {
@@ -387,8 +387,8 @@ pub fn list(
     groups.retain_mut(|group| {
         group.rows.truncate(room);
         room -= group.rows.len();
-        // Only a section is listed without rows.
-        !group.rows.is_empty() || (wanted.kind == Kind::Project && group.key != "none")
+        // A project lists its groups without rows too, "No section" included.
+        !group.rows.is_empty() || wanted.kind == Kind::Project
     });
     Ok(List {
         kind: wanted.kind,
@@ -539,6 +539,7 @@ mod tests {
         assert_eq!(
             shape(&found),
             [
+                ("No section".to_owned(), rows(&[])),
                 ("Doing".to_owned(), rows(&[("open", 0)])),
                 ("Later".to_owned(), rows(&[("later", 0)])),
                 (
@@ -548,7 +549,31 @@ mod tests {
             ]
         );
         let archived: Vec<bool> = found.groups.iter().map(|group| group.archived).collect();
-        assert_eq!(archived, [false, false, true]);
+        assert_eq!(archived, [false, false, false, true]);
+    }
+
+    #[test]
+    fn a_project_without_open_tasks_keeps_its_groups() {
+        let wanted = ListRef {
+            kind: Kind::Project,
+            id: "work".into(),
+        };
+        let found = list(
+            &json!({ "tasks": [] }),
+            Some(&json!({ "sections": [{ "id": "s1", "project_id": "work", "name": "Doing" }] })),
+            &wanted,
+            "me",
+            today(),
+            &suggestions(),
+        )
+        .unwrap();
+        assert_eq!(
+            shape(&found),
+            [
+                ("No section".to_owned(), vec![]),
+                ("Doing".to_owned(), vec![])
+            ]
+        );
     }
 
     #[test]

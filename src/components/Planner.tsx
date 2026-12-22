@@ -471,7 +471,7 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
   const unfolded = (group: Group) => toggled.has(groupKey(group)) === Boolean(group.closed);
   const archiveOpen = groups.some((group) => group.key === ARCHIVED && unfolded(group));
   const isOpen = (group: Group) => unfolded(group) && (!group.archived || archiveOpen);
-  const isListed = (group: Group) => (group.archived ? archiveOpen : group.rows.length > 0 || Boolean(group.section) || Boolean(group.holds));
+  const isListed = (group: Group) => (group.archived ? archiveOpen : group.rows.length > 0 || Boolean(group.section) || Boolean(group.holds) || (inProject !== null && group.key === "none"));
   const part = (group: Group) => shortened(group.rows, view !== "anytime" || whole.has(group.key));
   const toggleWhole = (key: string) => setWhole((current) => {
     const next = new Set(current);
@@ -1679,7 +1679,7 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
                 )}
               </section>
             ))}
-          {sectionDrag.drag && sectionChoices.length > 1 && !groups.some((group) => group.key === "none" && group.rows.length > 0) && (
+          {sectionDrag.drag && sectionChoices.length > 1 && !inProject && !groups.some((group) => group.key === "none" && group.rows.length > 0) && (
             <div className="plan-drop-none" data-section="none" data-drop={sectionDrag.drag.over === "none" || undefined}>Drop here for No section</div>
           )}
           {view === "list" && list?.kind === "project" && shown && (
