@@ -21,6 +21,8 @@ export type ListForm = {
   color: string | null;
   note?: string;
   archivable?: boolean;
+  /** Archiving a section, which comes back here, so it is not asked about. */
+  shelvable?: boolean;
   /** Deleting it, which the window asks about first. */
   removable?: { kind: "project" | "label" | "section"; warning: string };
   /** Names it may not take. */
@@ -81,6 +83,6 @@ export function newSection(projectId: string): ListForm {
   return { title: "New section", name: "", color: null, taken: [], change: (name) => ({ action: "createSection", projectId, name }) };
 }
 
-export function renameSection(id: string, name: string): ListForm {
-  return { title: "Rename section", id, name, color: null, taken: [], removable: { kind: "section", warning: `Delete the section “${name}”? Its open tasks stay in the project, under No section. This cannot be undone here.` }, change: (next) => ({ action: "renameSection", id, name: next }) };
+export function renameSection(id: string, name: string, shelvable = false): ListForm {
+  return { title: "Rename section", id, name, color: null, shelvable, taken: [], removable: { kind: "section", warning: `Delete the section “${name}”? Its open tasks stay in the project, under No section. This cannot be undone here.` }, change: (next) => ({ action: "renameSection", id, name: next }) };
 }

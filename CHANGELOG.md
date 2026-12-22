@@ -4,12 +4,17 @@ This changelog records user-visible changes. Releases follow [Semantic Versionin
 
 ## [Unreleased]
 
+### Added
+
+- **Archive a section.** **Rename** on a project's section now also offers **Archive**, and an archived one offers **Unarchive**, both with Undo. The tasks in it do not change. Needs OpenTodo 1.24 or later.
+
 ### Fixed
 
 - On Linux, Quick Add, Settings, Account and the Planner page no longer leave a transparent margin around the card. A compositor that draws a focus frame behind the window, such as niri, showed it as a coloured border (#80).
 - On Linux, a reminder and the tray's task panel have no transparent margin either, and a reminder no longer leaves an empty space below its card (#80).
 - Settings opened from the tray now closes with one press of Escape instead of going to Quick Add first. Opened from Quick Add or the Planner, it still goes back there, and its back button says which (#80).
 - **A reminder leaves when you deal with it elsewhere.** Complete or delete the task on another device and its reminder card closes in Buddy too, usually within 15 seconds; one you snooze or dismiss elsewhere now closes as quickly ([#294](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/294)).
+- A section archived in OpenTodo no longer stays among a project's sections: it moves with its tasks to a folded **Archived sections** at the end of the list, as in the web app.
 
 ## [0.12.0] - 2026-12-18
 

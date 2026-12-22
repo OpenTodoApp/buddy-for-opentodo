@@ -2,10 +2,11 @@ import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 
 import { invoke } from "@tauri-apps/api/core";
 import { formProblem, LIST_COLORS, type ListForm as Form } from "./manageModel";
 
-/** Names and colours a project, label, or section, and archives a project. */
-export function ListForm({ form, onSaved, onDeleted, onClose }: {
+/** Names and colours a project, label, or section, and archives a project or a section. */
+export function ListForm({ form, onSaved, onArchiveSection, onDeleted, onClose }: {
   form: Form;
   onSaved: (id: string, archived: boolean) => void;
+  onArchiveSection: (form: Form) => void;
   onDeleted: (form: Form) => void;
   onClose: () => void;
 }) {
@@ -91,6 +92,7 @@ export function ListForm({ form, onSaved, onDeleted, onClose }: {
         ) : (
           <div className="list-actions">
             {form.archivable && <button type="button" className="list-archive" disabled={busy} onClick={() => setArchiving(true)}>Archive…</button>}
+            {form.shelvable && <button type="button" className="list-archive" disabled={busy} onClick={() => onArchiveSection(form)}>Archive</button>}
             {form.removable && form.id && <button type="button" className="list-archive" disabled={busy} onClick={() => setDeleting(true)}>Delete…</button>}
             <button type="button" disabled={busy} onClick={onClose}>Cancel</button>
             <button type="submit" className="list-save" disabled={busy}>{form.id ? "Save" : "Create"}</button>

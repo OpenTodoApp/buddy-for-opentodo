@@ -11,7 +11,8 @@ export function SectionPicker({ title, choices, current, onChoose, onClose }: {
   onClose: () => void;
 }) {
   const list = useRef<HTMLDivElement>(null);
-  useEffect(() => list.current?.querySelector<HTMLButtonElement>("[aria-current]")?.focus(), []);
+  // A task in an archived section has no choice of its own.
+  useEffect(() => (list.current?.querySelector<HTMLButtonElement>("[aria-current]") ?? list.current?.querySelector("button"))?.focus(), []);
 
   const onKeyDown = (event: KeyboardEvent) => {
     const down = event.key === "ArrowDown" || event.key === "j";

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { editList, formProblem, newLabel, newProject } from "../src/components/manageModel.ts";
+import { editList, formProblem, newLabel, newProject, renameSection } from "../src/components/manageModel.ts";
 
 const suggestions = {
   projects: [{ id: "p1", name: "Work", parentId: null, color: "#2563eb" }],
@@ -21,5 +21,7 @@ test("builds the change of each form", () => {
   assert.equal(editList(suggestions, "project", "p1").archivable, true);
   assert.equal(editList(suggestions, "label", "l1").archivable, false);
   assert.equal(editList(suggestions, "project", "gone"), null);
+  assert.equal(renameSection("s1", "Doing", true).shelvable, true);
+  assert.equal(renameSection("s1", "Doing").shelvable, false);
   assert.match(newProject(true).note, /default workspace/);
 });

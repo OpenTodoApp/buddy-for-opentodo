@@ -79,7 +79,7 @@ function readFolded(): ReadonlySet<string> {
 }
 
 type TaskList = Wanted & {
-  groups: { key: string; name: string; later: boolean; rows: PlanRow[] }[];
+  groups: { key: string; name: string; later: boolean; archived?: boolean; rows: PlanRow[] }[];
   open: number;
   done: number;
 };
@@ -97,12 +97,18 @@ type Group = {
   closed?: boolean;
   /** A section of a project, which can be renamed and is shown even when empty. */
   section?: boolean;
+  /** An archived section, shown only while the "Archived sections" heading is open. */
+  archived?: boolean;
+  /** How many sections the "Archived sections" heading holds; it has no rows. */
+  holds?: number;
   movable?: PlanRow[];
   /** A project's colour, beside its name. */
   color?: string | null;
 };
 
 type Toast = {
+  /** A section just archived or brought back, to do the opposite. */
+  shelved?: { id: string; name: string; archived: boolean };
   /** A task put in another place of its list, and where it was. */
   placed?: { id: string; from: number; to: number; kind?: "project" | "label" | "section" };
   /** A task moved to another section, and where it was. */
@@ -181,6 +187,9 @@ function dayName(date: string, today: string): string {
   return short === "Tomorrow" ? `Tomorrow · ${long}` : long;
 }
 
+/** The heading that holds a project's archived sections. */
+const ARCHIVED = "archived-sections";
+
 /** The read list, once it is the one asked for. */
 const readList = (data: PlannerData | null, wanted: Wanted | null) =>
   (wanted && data?.list?.kind === wanted.kind && data.list.id === wanted.id ? data.list : null);
@@ -198,7 +207,13 @@ function groupsFor(view: View, data: PlannerData, wanted: Wanted | null): Group[
     }));
   }
   if (view === "list") {
-    return (readList(data, wanted)?.groups ?? []).map((group) => ({ key: group.key, name: group.name, rows: group.rows, closed: group.later, section: wanted?.kind === "project" && !group.later && group.key !== "none" }));
+    const read = readList(data, wanted)?.groups ?? [];
+    const archived = read.filter((group) => group.archived);
+    return [
+      ...read.filter((group) => !group.archived).map((group) => ({ key: group.key, name: group.name, rows: group.rows, closed: group.later, section: wanted?.kind === "project" && !group.later && group.key !== "none" })),
+      ...(archived.length > 0 ? [{ key: ARCHIVED, name: "Archived sections", rows: [], closed: true, holds: archived.length }] : []),
+      ...archived.map((group) => ({ key: group.key, name: group.name, rows: group.rows, archived: true })),
+    ];
   }
   if (view === "inbox") return inboxGroups(data.inbox, data.inboxSections).map((group) => ({ ...group, section: group.key !== "inbox" && group.key !== "none" }));
   if (view === "upcoming") {
@@ -430,7 +445,10 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
     localStorage.setItem(FOLDED_KEY, JSON.stringify([...toggled].filter((key) => key.startsWith("anytime:")).slice(0, 500)));
   }, [toggled]);
   const groupKey = (group: Group) => `${view === "list" ? listKey : view}:${group.key}`;
-  const isOpen = (group: Group) => toggled.has(groupKey(group)) === Boolean(group.closed);
+  const unfolded = (group: Group) => toggled.has(groupKey(group)) === Boolean(group.closed);
+  const archiveOpen = groups.some((group) => group.key === ARCHIVED && unfolded(group));
+  const isOpen = (group: Group) => unfolded(group) && (!group.archived || archiveOpen);
+  const isListed = (group: Group) => (group.archived ? archiveOpen : group.rows.length > 0 || Boolean(group.section) || Boolean(group.holds));
   const part = (group: Group) => shortened(group.rows, view !== "anytime" || whole.has(group.key));
   const toggleWhole = (key: string) => setWhole((current) => {
     const next = new Set(current);
@@ -861,6 +879,15 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
     void load();
   };
 
+  /** Archives a section, or brings it back; its tasks are not changed. */
+  const shelveSection = (id: string, name: string, archived: boolean) => {
+    setForm(null);
+    void act(`section:${id}`, async () => {
+      await invoke("manage_list", { change: { action: "archiveSection", id, archived }, requestKey: crypto.randomUUID() });
+      return { text: archived ? `“${name}” archived.` : `“${name}” is back in the project.`, shelved: { id, name, archived } };
+    }, archived ? "Could not archive the section." : "Could not bring the section back.");
+  };
+
   const deletedList = (made: Form) => {
     setForm(null);
     // A project or label that was open is gone; a section's list stays.
@@ -894,7 +921,12 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
   const addTask = () => onQuickAdd(list && data ? listToken(data.suggestions, list) : undefined);
 
   const undo = () => {
-    const { undo: row, back, reopen, unplan, filed, trashed, placed, bulkBack } = toast ?? {};
+    const { undo: row, back, reopen, unplan, filed, trashed, placed, bulkBack, shelved } = toast ?? {};
+    if (shelved) {
+      setToast(null);
+      shelveSection(shelved.id, shelved.name, !shelved.archived);
+      return;
+    }
     if (bulkBack) {
       void undoBulk(bulkBack.steps);
       return;
@@ -1029,7 +1061,7 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
         else if (key === "r") void load(true);
         // Undo in a text field is the field's own.
         else if (key === "z" && isTyping(event.target)) return;
-        else if (key === "z" && (toast?.undo || toast?.back || toast?.reopen || toast?.unplan || toast?.filed || toast?.trashed || toast?.placed || toast?.bulkBack)) undo();
+        else if (key === "z" && (toast?.undo || toast?.back || toast?.reopen || toast?.unplan || toast?.filed || toast?.trashed || toast?.placed || toast?.bulkBack || toast?.shelved)) undo();
         else return;
       // Alt with Shift and an arrow changes the first day of a task on the calendar.
       } else if (event.altKey && !mode && !isTyping(event.target) && (event.key === "ArrowUp" || event.key === "ArrowDown") && row) {
@@ -1515,14 +1547,14 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
           )}
 
           {!data || ((view === "list" || view === "anytime") && !shown) ? (!error && <p className="planner-loading">Loading your tasks…</p>)
-            : groups.every((group) => group.rows.length === 0 && !group.section) ? (
+            : !groups.some(isListed) ? (
               <div className="tray-empty planner-empty">
                 <span className="tray-empty-mark"><Icon path={CHECK} /></span>
                 <strong>{empty.title}</strong>
                 <p>{empty.text}</p>
               </div>
-            ) : groups.filter((group) => group.rows.length > 0 || group.section).map((group) => (
-              <section className="plan-group" key={group.key} data-section={group.section || group.key === "none" ? group.key : undefined} data-drop={sectionDrag.drag?.over === group.key || undefined}>
+            ) : groups.filter(isListed).map((group) => (
+              <section className="plan-group" key={group.key} data-archived={group.archived || undefined} data-section={group.section || group.key === "none" ? group.key : undefined} data-drop={sectionDrag.drag?.over === group.key || undefined}>
                 {group.key !== "inbox" && (
                   <div
                     className="plan-group-header"
@@ -1564,10 +1596,13 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
                       <Icon path="M7.500 5.500 12 10l-4.500 4.500" />
                       {group.color && <i className="side-dot" style={group.color.startsWith("#") ? { "--hue": group.color } as React.CSSProperties : undefined} aria-hidden="true" />}
                       <span>{group.name}</span>
-                      <b>{group.rows.length}</b>
+                      <b>{group.holds ?? group.rows.length}</b>
                     </button>
                     {group.section && (
-                      <button type="button" className="plan-group-action" onClick={() => setForm(renameSection(group.key, group.name))}>Rename</button>
+                      <button type="button" className="plan-group-action" onClick={() => setForm(renameSection(group.key, group.name, view === "list"))}>Rename</button>
+                    )}
+                    {group.archived && (
+                      <button type="button" className="plan-group-action" disabled={busy.has(`section:${group.key}`)} onClick={() => shelveSection(group.key, group.name, false)}>Unarchive</button>
                     )}
                     {group.movable && group.movable.length > 0 && (confirmMove ? (
                       <span className="plan-confirm">
@@ -1580,7 +1615,7 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
                     ))}
                   </div>
                 )}
-                {isOpen(group) && <ul>{part(group).shown.map(renderRow)}</ul>}
+                {isOpen(group) && !group.holds && <ul>{part(group).shown.map(renderRow)}</ul>}
                 {isOpen(group) && view === "anytime" && group.rows.length > SHORT_LIST && (
                   <button type="button" className="plan-more" title="Show all or fewer (+)" onClick={() => toggleWhole(group.key)}>
                     {part(group).more > 0 ? `Show ${part(group).more} more` : "Show fewer"}
@@ -1696,7 +1731,7 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
         </div>
       )}
 
-      {form && <ListForm form={form} onDeleted={deletedList} onSaved={(id, archived) => savedList(form, id, archived)} onClose={() => setForm(null)} />}
+      {form && <ListForm form={form} onArchiveSection={(made) => shelveSection(made.id!, made.name, true)} onDeleted={deletedList} onSaved={(id, archived) => savedList(form, id, archived)} onClose={() => setForm(null)} />}
 
       {filing && (
         <SectionPicker title={filing.title} choices={sectionChoices} current={filing.section ?? null} onChoose={(section) => fileUnder(filing, section)} onClose={() => setFiling(null)} />
@@ -1724,7 +1759,7 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
       {toast && (
         <div className="tray-toast planner-toast" role="status" data-failed={toast.failed || undefined}>
           <span>{toast.text}</span>
-          {(toast.undo || toast.back || toast.reopen || toast.unplan || toast.filed || toast.trashed || toast.placed || toast.bulkBack) && <button type="button" onClick={undo}>Undo <kbd>{MOD_KEY}Z</kbd></button>}
+          {(toast.undo || toast.back || toast.reopen || toast.unplan || toast.filed || toast.trashed || toast.placed || toast.bulkBack || toast.shelved) && <button type="button" onClick={undo}>Undo <kbd>{MOD_KEY}Z</kbd></button>}
         </div>
       )}
     </div>
