@@ -229,17 +229,17 @@ fn keeps_open_subtasks_of(me: &Value) -> bool {
     me.get("keep_open_subtasks") == Some(&Value::Bool(true))
 }
 
-/// The public health answer of the server; no token is sent.
-pub async fn server_health(server_origin: &str) -> Result<Value, String> {
-    // Nothing secret is sent, so there is nothing to redact: a value that cannot
-    // appear in a message stands in for the token.
+/// The health answer of the server. Since OpenTodo 1.21.1 it carries the version only
+/// for a valid token; without one, or with a refused one, the server still answers.
+pub async fn server_health(server_origin: &str, token: Option<&str>) -> Result<Value, String> {
+    // Without a token there is nothing to redact: a value that cannot appear in a
+    // message stands in for it.
     const NO_TOKEN: &str = "\u{0}none\u{0}";
-    let (health, _) = send_json_with_limit(
-        shared_client(server_origin)?.get(endpoint(server_origin, "/health")?),
-        NO_TOKEN,
-        64 * 1024,
-    )
-    .await?;
+    let mut request = shared_client(server_origin)?.get(endpoint(server_origin, "/health")?);
+    if let Some(token) = token {
+        request = request.bearer_auth(token);
+    }
+    let (health, _) = send_json_with_limit(request, token.unwrap_or(NO_TOKEN), 64 * 1024).await?;
     Ok(health)
 }
 
