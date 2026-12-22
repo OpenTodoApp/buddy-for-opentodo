@@ -25,7 +25,8 @@ While the companion is running, a time reminder that comes due appears in its ow
 
 Know the limits:
 
-- Reminders are checked about once a minute.
+- Reminders are checked about once a minute, and about every 15 seconds while a card is on screen.
+- Complete, delete, snooze, or dismiss it on another device and the card closes here too.
 - A repeating task you left open reminds you again on its later days. Your server (OpenTodo 1.17 or newer) decides when.
 - Nothing is delivered while the app is closed or the computer is asleep. Afterwards, only reminders from the last 12 hours are brought up.
 - Location reminders and operating-system notifications are not provided.
