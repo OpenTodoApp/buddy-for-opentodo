@@ -16,6 +16,8 @@ use crate::{account, desktop, notes, opentodo_api, search, ActiveAccount, AppSta
 /// More than is shown, because the window narrows them to its workspace.
 const MAX_RESULTS: usize = 40;
 const MAX_LINKED: usize = 20;
+/// The longest line shown around a link, in characters.
+const MAX_REFERENCE_CHARS: usize = 160;
 const MAX_QUERY_CHARS: usize = 200;
 const FRESH_FOR: Duration = Duration::from_secs(60);
 
@@ -148,6 +150,102 @@ fn linking_to(all: &[IndexedNote], task_id: &str) -> Vec<Found> {
         .collect()
 }
 
+/// A note that links to another, with the line around its first link.
+#[derive(Clone, Debug, Serialize, PartialEq)]
+pub struct Reference {
+    /// `note`, `task`, or `project`.
+    kind: &'static str,
+    id: String,
+    title: String,
+    line: String,
+}
+
+/// The line of `written` that holds `link`, cut to fit, with Markdown links
+/// shown as their text.
+fn line_around(written: &str, link: &str) -> String {
+    let line = written
+        .lines()
+        .find(|line| line.contains(link))
+        .unwrap_or_default();
+    let mut plain = String::new();
+    let mut rest = line.trim();
+    while let Some(start) = rest.find('[') {
+        let Some(middle) = rest[start..].find("](") else {
+            break;
+        };
+        let Some(end) = rest[start + middle..].find(')') else {
+            break;
+        };
+        plain.push_str(&rest[..start]);
+        plain.push_str(&rest[start + 1..start + middle]);
+        rest = &rest[start + middle + end + 1..];
+    }
+    plain.push_str(rest);
+    let plain = plain.split_whitespace().collect::<Vec<_>>().join(" ");
+    if plain.chars().count() > MAX_REFERENCE_CHARS {
+        let cut: String = plain.chars().take(MAX_REFERENCE_CHARS).collect();
+        format!("{cut}…")
+    } else {
+        plain
+    }
+}
+
+/// The other notes, then the tasks and projects, whose text links to a note.
+fn references_to(
+    all: &[IndexedNote],
+    tasks: &[search::IndexedTask],
+    projects: &Value,
+    note_id: &str,
+) -> Vec<Reference> {
+    let link = format!("](?note={note_id})");
+    let notes = all
+        .iter()
+        .filter(|note| note.found.id != note_id && note.written.contains(&link))
+        .map(|note| Reference {
+            kind: "note",
+            id: note.found.id.clone(),
+            title: note.found.title.clone(),
+            line: line_around(&note.written, &link),
+        });
+    let tasks = tasks.iter().filter_map(|task| {
+        let (title, written) = task.linking_with(&link)?;
+        Some(Reference {
+            kind: "task",
+            id: task.id().to_owned(),
+            title: title.to_owned(),
+            line: line_around(written, &link),
+        })
+    });
+    let projects = projects
+        .get("projects")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter(|project| project.get("deleted_at").is_none_or(Value::is_null))
+        .filter_map(|project| {
+            let id = project
+                .get("id")
+                .and_then(Value::as_str)
+                .filter(|id| opentodo_api::valid_path_id(id))?;
+            let written = project.get("description").and_then(Value::as_str)?;
+            written.contains(&link).then(|| Reference {
+                kind: "project",
+                id: id.to_owned(),
+                title: project
+                    .get("name")
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+                    .to_owned(),
+                line: line_around(written, &link),
+            })
+        });
+    notes
+        .chain(tasks)
+        .chain(projects)
+        .take(MAX_LINKED)
+        .collect()
+}
+
 /// Reads both lists unless they were just read.
 async fn ensure(account: &ActiveAccount) -> Result<(), String> {
     let key = account.key();
@@ -249,6 +347,26 @@ pub async fn linked_notes(
     with_held(&account.key(), |held| linking_to(&held.notes, &task_id))
 }
 
+/// The notes that link to a note, for the end of that note.
+#[tauri::command]
+pub async fn note_references(
+    app: AppHandle,
+    window: WebviewWindow,
+    note_id: String,
+) -> Result<Vec<Reference>, String> {
+    desktop::require_task_window(&window)?;
+    if !opentodo_api::valid_path_id(&note_id) {
+        return Err("The note identifier is invalid.".into());
+    }
+    let account = app.state::<AppState>().require_active_account()?;
+    ensure(&account).await?;
+    let token = account::token_for_api(&account.server_origin, &account.user_id)?;
+    let projects = opentodo_api::list_projects(&account.server_origin, &token).await?;
+    with_held(&account.key(), |held| {
+        references_to(&held.notes, &held.tasks, &projects, &note_id)
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
@@ -285,6 +403,36 @@ mod tests {
             find_notes(&all(), "trip")[1].snippet.as_deref(),
             Some("Talk about the trip")
         );
+    }
+
+    #[test]
+    fn lists_the_notes_that_link_to_a_note_with_the_line_around_the_link() {
+        let notes = index_notes(&json!({ "notes": [
+            { "id": "a", "title": "Trip", "description": "Intro\nSee [Lisbon](?note=n1) for **food**.", "created_at": 1 },
+            { "id": "n1", "title": "Lisbon", "description": "[itself](?note=n1)", "created_at": 2 },
+            { "id": "c", "title": "Gone", "description": "[x](?note=n1)", "created_at": 3, "deleted_at": 5 },
+            { "id": "d", "title": "Other", "description": "[x](?note=n10)", "created_at": 4 },
+        ] }));
+        let tasks = search::index_tasks(&json!({ "tasks": [
+            { "id": "t1", "title": "Book", "description": "Read [Lisbon](?note=n1) first" },
+            { "id": "t2", "title": "Other", "description": "[x](?note=n10)" },
+            { "id": "t3", "title": "Gone", "description": "[x](?note=n1)", "deleted_at": 5 },
+        ] }))
+        .unwrap();
+        let projects = json!({ "projects": [
+            { "id": "p1", "name": "Trip", "description": "Plan in [Lisbon](?note=n1)" },
+            { "id": "p2", "name": "Gone", "description": "[x](?note=n1)", "deleted_at": 5 },
+            { "id": "p3", "name": "Empty" },
+        ] });
+        let found = references_to(&notes, &tasks, &projects, "n1");
+        let seen: Vec<_> = found
+            .iter()
+            .map(|item| (item.kind, item.id.as_str()))
+            .collect();
+        assert_eq!(seen, [("note", "a"), ("task", "t1"), ("project", "p1")]);
+        assert_eq!(found[0].line, "See Lisbon for **food**.");
+        assert_eq!(found[1].line, "Read Lisbon first");
+        assert!(references_to(&notes, &tasks, &projects, "zz").is_empty());
     }
 
     #[test]

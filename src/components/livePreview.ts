@@ -11,6 +11,7 @@ export type PreviewMark =
   | { type: "task"; from: number; to: number; checked: boolean }
   | { type: "image"; from: number; to: number; id: string }
   | { type: "quote"; from: number; to: number }
+  | { type: "code"; from: number; to: number; first: boolean; last: boolean }
   | { type: "link"; from: number; to: number }
   | { type: "highlight"; from: number; to: number }
   | { type: "footnote"; from: number; to: number; label: string; definition: boolean }
@@ -60,6 +61,18 @@ export function previewMarks(state: EditorState, from = 0, to = state.doc.length
       const parent = node.node.parent;
       if (node.name === "HeaderMark" && parent?.name.startsWith("ATXHeading")) {
         if (!lineTouched(node.from)) marks.push({ type: "hide", from: node.from, to: withSpace(node.to) });
+      } else if (node.name === "FencedCode") {
+        // Every line of the block is drawn as one box; the fences go while the cursor is elsewhere.
+        const first = state.doc.lineAt(node.from).number;
+        const last = state.doc.lineAt(node.to).number;
+        for (let number = first; number <= last; number++) {
+          const line = state.doc.line(number);
+          marks.push({ type: "code", from: line.from, to: line.from, first: number === first, last: number === last });
+        }
+        if (!touches(node.from, node.to)) {
+          for (const mark of node.node.getChildren("CodeMark")) marks.push({ type: "hide", from: mark.from, to: mark.to });
+        }
+        return undefined;
       } else if (node.name in INLINE_MARKS && parent) {
         const container = INLINE_MARKS[node.name];
         if ((!container || parent.name === container) && !touches(parent.from, parent.to)) {
@@ -281,6 +294,7 @@ function decorations(view: EditorView, resolveImage: ImageResolver): DecorationS
       if (mark.type === "footnote") return [Decoration.replace({ widget: new FootnoteWidget(mark.label, mark.definition) }).range(mark.from, mark.to)];
       if (mark.type === "callout") return [Decoration.line({ class: `cm-callout cm-callout-${mark.kind}${mark.first ? " cm-callout-first" : ""}` }).range(mark.from)];
       if (mark.type === "calloutTitle") return [Decoration.replace({ widget: new CalloutTitle(mark.kind) }).range(mark.from, mark.to)];
+      if (mark.type === "code") return [Decoration.line({ class: `cm-codeblock${mark.first ? " cm-codeblock-first" : ""}${mark.last ? " cm-codeblock-last" : ""}` }).range(mark.from)];
       if (mark.type === "quote") return [Decoration.line({ class: "cm-preview-quote" }).range(mark.from)];
       if (mark.type === "image") {
         const url = resolveImage(mark.id);

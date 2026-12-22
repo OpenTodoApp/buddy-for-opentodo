@@ -5,13 +5,12 @@ import { DailyCalendar } from "./DailyCalendar";
 import { Drawing } from "./LazyDrawing";
 import { MarkdownEditor } from "./LazyMarkdownEditor";
 import type { MarkdownEditorHandle } from "./MarkdownEditor";
-import type { LinkTarget } from "./linkModel";
-import type { NoteReader } from "./noteEmbeds";
-import { PRIORITY_HUES } from "./SearchPanel";
-import { anyUnsaved, draftOf, dropDraft, editDraft, isUnsaved, saveDraft, type Saver, type Reader } from "./noteDrafts";
+import { findNoteLinks } from "./noteLinks";
+import { peekNote, readNoteAgain, saveNoteText } from "./noteIo";
+import { anyUnsaved, draftOf, dropDraft, editDraft, isUnsaved, saveDraft } from "./noteDrafts";
 import { FormattingBar } from "./FormattingBar";
 import { Journal, type JournalHandle } from "./Journal";
-import { foldName, type CaptureSuggestions } from "./captureSuggestions";
+import type { CaptureSuggestions } from "./captureSuggestions";
 import { NoteFiling } from "./NoteFiling";
 import { NewNoteDraft, type FreshNote } from "./NewNoteDraft";
 import { NoteListTools } from "./NoteListTools";
@@ -78,10 +77,9 @@ const CALENDAR_KEY = "buddy.notesCalendar";
 const MODE_KEY = "buddy.noteMode";
 const VIEW_KEY = "buddy.notesView";
 
-const save: Saver = (noteId, text, version) => invoke("save_note", { noteId, text, version });
-const readAgain: Reader = (noteId) => invoke("read_note", { noteId });
-/** A note shown inside another, without becoming the one shown. */
-const peek: NoteReader = (noteId) => invoke("peek_note", { noteId });
+const save = saveNoteText;
+const readAgain = readNoteAgain;
+const peek = peekNote;
 
 function localDay(): string {
   const now = new Date();
@@ -152,6 +150,23 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
   const daily = new Map((view === "journal" ? unshelved : notes).flatMap((item) => { const found = dayOf(item); return found ? [[found, item.id] as const] : []; }));
   const shownText = note && note.id === current?.id ? draftOf(note.id)?.body ?? note.text : "";
   const pictures = usePictures(shownText);
+  /** The notes, tasks, and projects that link to the open note, read when it opens. */
+  const [references, setReferences] = useState<{ kind: "note" | "task" | "project"; id: string; title: string; line: string }[]>([]);
+  const referencedId = current?.id;
+  const openReference = (item: { kind: string; id: string }) => {
+    if (item.kind === "task") void invoke("reach_task", { taskId: item.id }).then(() => onOpenTask(item.id)).catch((reason) => onMessage(String(reason), true));
+    else if (item.kind === "project") onOpenProject(item.id);
+    else select(item.id);
+  };
+  useEffect(() => {
+    setReferences([]);
+    if (!referencedId) return;
+    let stale = false;
+    void invoke<{ kind: "note" | "task" | "project"; id: string; title: string; line: string }[]>("note_references", { noteId: referencedId })
+      .then((found) => { if (!stale) setReferences(found); })
+      .catch(() => undefined);
+    return () => { stale = true; };
+  }, [referencedId, stamp]);
 
   useEffect(() => {
     if (!current) return setNote(null);
@@ -431,7 +446,7 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
     setView(next);
   };
 
-  /** Makes the note of a day, named as the daily note shortcut names it, so that both fill one note. */
+  /** Makes the note of a day, the one the daily note shortcut fills, so that both write one note. */
   const createDaily = async (day: string): Promise<string | null> => {
     if (workspace !== null && !inDefault) {
       onMessage("The note of a day is written in your default workspace. Switch to it to write one.", true);
@@ -440,7 +455,9 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
     if (making.current === day) return null;
     making.current = day;
     try {
-      const id = await invoke<string>("add_note", { title: `Daily · ${day}`, projectId: null, labels: [], idempotencyKey: crypto.randomUUID() });
+      // OpenTodo's own note of the day; a server before that route gets the note named after it.
+      const id = await invoke<string | null>("make_daily_note", { day })
+        ?? await invoke<string>("add_note", { title: `Daily · ${day}`, projectId: null, labels: [], idempotencyKey: crypto.randomUUID() });
       await read();
       return id;
     } catch (reason) {
@@ -456,7 +473,20 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
     setCalendar(!calendar);
   };
 
-  const writeDay = (day: string) => void invoke("open_daily_note", { day }).catch((reason) => onMessage(String(reason), true));
+  /** Makes the note of a day in OpenTodo and opens it here; a server without the route gets the web page. */
+  const writeDay = (day: string) => {
+    if (making.current === day) return;
+    making.current = day;
+    invoke<string | null>("make_daily_note", { day })
+      .then(async (id) => {
+        if (!id) return invoke("open_daily_note", { day });
+        await read();
+        select(id);
+        chooseMode("edit", true);
+      })
+      .catch((reason) => onMessage(String(reason), true))
+      .finally(() => { making.current = null; });
+  };
 
   const openLink = (link: string) => {
     const inside = internalLink(link);
@@ -469,17 +499,7 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
     } else onMessage("That note is not in this list.");
   };
 
-  const findLinks = async (query: string): Promise<LinkTarget[]> => {
-    const found = await invoke<{ tasks: { id: string; title: string; completed: boolean; priority: number; projectId: string | null }[]; notes: { id: string; title: string }[] }>("look_up", { query });
-    const projects = suggestions?.projects ?? [];
-    const named = (id: string | null | undefined) => projects.find((item) => item.id === id)?.name;
-    const wanted = foldName(query.trim());
-    return [
-      ...found.tasks.slice(0, 6).map((task): LinkTarget => ({ kind: "task", id: task.id, title: task.title, hue: PRIORITY_HUES[task.priority - 1], detail: task.completed ? "Done" : named(task.projectId) })),
-      ...found.notes.filter((item) => item.id !== selected).slice(0, 6).map((item): LinkTarget => ({ kind: "note", id: item.id, title: item.title, detail: named(list?.notes.find((row) => row.id === item.id)?.projectId) })),
-      ...projects.filter((item) => foldName(item.name).includes(wanted)).slice(0, 4).map((item): LinkTarget => ({ kind: "project", id: item.id, title: item.name, color: item.color })),
-    ];
-  };
+  const findLinks = (query: string) => findNoteLinks(query, suggestions?.projects ?? [], list?.notes ?? [], selected);
 
   const chooseMode = (next: Mode, focus = next !== "preview") => {
     focusEditor.current = focus;
@@ -719,8 +739,8 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
               {emptyDay && !fresh && (
                 <div className="tray-empty">
                   <strong>No daily note for {dayLabel(emptyDay, { weekday: "long", month: "long", day: "numeric" })}</strong>
-                  <p>OpenTodo writes it, with your template, when you start typing.</p>
-                  <button type="button" onClick={() => writeDay(emptyDay)}>Write it in OpenTodo (Enter)</button>
+                  <p>It is made with your template, as OpenTodo makes it.</p>
+                  <button type="button" onClick={() => writeDay(emptyDay)}>Create it and write (Enter)</button>
                 </div>
               )}
               {shown && !emptyDay && !fresh && (
@@ -776,6 +796,17 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
                             <button type="button" className="notes-file-x" aria-label={`Remove ${file.name}`} title="Remove from the note" onClick={() => setRemovingFile(file.id)}>×</button>
                           )}
                         </div>
+                      ))}
+                    </section>
+                  )}
+                  {current && references.length > 0 && (
+                    <section className="notes-references" aria-label="Linked references">
+                      <h3>Linked references {references.length}</h3>
+                      {references.map((item) => (
+                        <button type="button" key={`${item.kind}:${item.id}`} onClick={() => openReference(item)}>
+                          <span>{item.kind !== "note" && <em>{item.kind === "task" ? "Task" : "Project"}</em>}{item.title || "Untitled"}</span>
+                          {item.line && <small>{item.line}</small>}
+                        </button>
                       ))}
                     </section>
                   )}

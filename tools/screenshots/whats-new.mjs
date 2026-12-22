@@ -512,6 +512,76 @@ const clips = {
       await wait(2600);
     },
   },
+  undo: {
+    ready: async () => {
+      await key("g");
+      await key("t");
+      await wait(900);
+      await find("[data-row]");
+    },
+    film: async () => {
+      await wait(1000);
+      // The second row repeats, and a repeating task is not put back, so the clip skips it.
+      for (const skip of [false, true, false, false]) {
+        if (!skip) {
+          await key("x");
+          await wait(500);
+        }
+        await key("j");
+        await wait(250);
+      }
+      await find(".bulk-bar");
+      await wait(900);
+      await click(".bulk-bar button", "Complete");
+      await wait(1700);
+      await key("z", 4);
+      await wait(2200);
+    },
+  },
+  refs: {
+    ready: async () => {
+      await openNotes();
+      await click(".notes-list button", "Meeting");
+      await find(".notes-references");
+    },
+    film: async () => {
+      await wait(1000);
+      await evaluate(`document.querySelector(".notes-references").scrollIntoView({ behavior: "smooth", block: "center" })`);
+      await wait(1800);
+      await click(".notes-references button", "Planning");
+      await wait(2200);
+    },
+  },
+  newday: {
+    ready: async () => {
+      await openNotes();
+      await find(".daily-grid button");
+    },
+    film: async () => {
+      await wait(1000);
+      await click(".daily-grid button:not([data-outside])", "16");
+      await wait(1600);
+      await click("button", "Create it and write");
+      await wait(1400);
+      await write("Finish the demo, then call Ana", 55);
+      await wait(2000);
+    },
+  },
+  projnotes: {
+    ready: async () => {
+      await click(".side-row", "Work");
+      await find(".project-notes");
+    },
+    film: async () => {
+      await wait(1200);
+      await click(".project-notes button", "Meeting");
+      await wait(1800);
+      await click(".project-note-pane .notes-reading p, .project-note-pane .cm-content");
+      await wait(900);
+      await write(" Next: send the new headline to Ana.", 50);
+      await wait(2200);
+    },
+  },
   bulk: {
     ready: async () => {
       await key("g");
