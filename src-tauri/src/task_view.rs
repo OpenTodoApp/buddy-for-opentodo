@@ -446,14 +446,14 @@ fn updated(app: &AppHandle, response: &Value) -> Result<TaskDetail, String> {
 /// Someone a task can be given to.
 #[derive(Serialize, Debug, PartialEq)]
 pub struct Person {
-    id: String,
-    name: String,
+    pub id: String,
+    pub name: String,
     you: bool,
 }
 
 /// The people listed by a project, you first and the rest by name. Only names go to the window,
 /// never the addresses the list also carries. You are always there: a personal task can only be yours.
-fn people(members: &Value, me: &str) -> Vec<Person> {
+pub fn people(members: &Value, me: &str) -> Vec<Person> {
     let mut others: Vec<Person> = members
         .get("members")
         .and_then(Value::as_array)
