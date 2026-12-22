@@ -36,6 +36,12 @@ pub enum Scope {
     One(String),
 }
 
+impl Workspace {
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+}
+
 impl Scope {
     /// The choice as the window keeps it; empty when there is nothing to choose.
     pub fn name(&self) -> &str {
@@ -150,6 +156,14 @@ pub fn tasks_where(
         .cloned()
         .collect();
     serde_json::json!({ "tasks": tasks })
+}
+
+/// Whether something that names this workspace, or none, is in the chosen scope.
+pub fn holds(scope: &Scope, workspaces: &[Workspace], named: Option<&String>) -> bool {
+    match scope {
+        Scope::Everything | Scope::All => true,
+        Scope::One(id) => of(named, default_id(workspaces)) == id,
+    }
 }
 
 /// The projects and labels of one workspace.

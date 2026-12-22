@@ -85,7 +85,7 @@ Tokens and keys are sent to your server and nowhere else. Buddy does not keep th
 
 ## Sign out
 
-Under **OpenTodo account**, a line says whether the server answers, which version it reports, and how long it took. Buddy asks your server's public health address (`/api/v1/health`) when Settings opens and when you press **Check again**. No account, token, or task is sent.
+Under **OpenTodo account**, a line says whether the server answers, which version it reports, and how long it took. Buddy asks your server's health address (`/api/v1/health`) when Settings opens and when you press **Check again**. Your token goes with the request, because OpenTodo tells its version only to someone signed in; no task is sent.
 
 **Sign out…** under **OpenTodo account** removes the token and the account from this computer, after a confirmation. It also forgets the server address, your Favourites, the workspace shown, and the folded and hidden items; preferences such as shortcuts and the week start stay. The token itself keeps working until you revoke it in OpenTodo under **Settings → Integrations → API tokens**.
 

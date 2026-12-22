@@ -13,7 +13,8 @@ use serde_json::Value;
 use tauri::{AppHandle, Manager, WebviewWindow};
 
 use crate::{
-    account, calendar, desktop, lists, name_cache, opentodo_api, timer, workspaces, AppState,
+    account, calendar, desktop, lists, name_cache, opentodo_api, task_view, timer, views,
+    workspaces, AppState,
 };
 
 pub const MAX_ROWS: usize = 300;
@@ -113,10 +114,13 @@ struct Heading {
 /// The Inbox's sections in their order, empty ones too, so tasks can be moved there.
 fn inbox_headings(response: Option<&Value>) -> Vec<Heading> {
     response
-        .and_then(|response| lists::section_names(response, "").ok())
+        .and_then(|response| lists::sections_of(response, "").ok())
         .unwrap_or_default()
         .into_iter()
-        .map(|(id, name)| Heading { id, name })
+        .map(|section| Heading {
+            id: section.id,
+            name: section.name,
+        })
         .collect()
 }
 
@@ -146,6 +150,8 @@ pub struct PlannerData {
     calendar: Option<calendar::Calendar>,
     counts: lists::Counts,
     list: Option<lists::List>,
+    /// The saved views of the workspace shown.
+    views: Vec<views::View>,
     schedule: calendar::Today,
     /// Empty when the account has no second workspace.
     workspaces: Vec<workspaces::Workspace>,
@@ -251,7 +257,7 @@ pub fn row(task: &Value, suggestions: &opentodo_api::CaptureSuggestions) -> Opti
 /// Whether OpenTodo lists the task in its Inbox: it has no project and no
 /// schedule. A do-on date, a start date (or Someday), or a time sector places a
 /// task outside the Inbox; a deadline, a reminder, or a label alone does not.
-fn in_inbox(task: &Value) -> bool {
+pub fn in_inbox(task: &Value) -> bool {
     let present = |key: &str| task.get(key).is_some_and(|value| !value.is_null());
     let text = |key: &str| task.get(key).and_then(Value::as_str).unwrap_or_default();
     task.get("project_id").is_none_or(Value::is_null)
@@ -397,6 +403,33 @@ pub fn notify(app: &AppHandle) {
     }
 }
 
+/// Who the tasks of a view are assigned to, by name. Someone whose project cannot be
+/// read is listed without one.
+async fn named_people(
+    account: &crate::ActiveAccount,
+    token: &str,
+    tasks: &Value,
+) -> Vec<(String, String)> {
+    let mut reads = tokio::task::JoinSet::new();
+    for project in views::shared_projects(tasks, &account.user_id) {
+        let (origin, token) = (account.server_origin.clone(), token.to_owned());
+        reads.spawn(
+            async move { opentodo_api::list_project_members(&origin, &token, &project).await },
+        );
+    }
+    let mut people = Vec::new();
+    while let Some(read) = reads.join_next().await {
+        if let Ok(Ok(members)) = read {
+            people.extend(
+                task_view::people(&members, &account.user_id)
+                    .into_iter()
+                    .map(|person| (person.id, person.name)),
+            );
+        }
+    }
+    people
+}
+
 #[tauri::command]
 pub async fn planner_load(
     app: AppHandle,
@@ -420,8 +453,12 @@ pub async fn planner_load(
     let sectioned = list
         .as_ref()
         .is_some_and(|list| list.kind == lists::Kind::Project);
+    let viewed = list
+        .as_ref()
+        .filter(|list| list.kind == lists::Kind::View)
+        .map(|list| list.id.clone());
     let started = std::time::Instant::now();
-    let (everything, all_suggestions, headings, workspace_list) = tokio::try_join!(
+    let (everything, all_suggestions, headings, workspace_list, view_list, view_tasks) = tokio::try_join!(
         opentodo_api::list_tasks(&account.server_origin, &token),
         opentodo_api::list_capture_suggestions(&account.server_origin, &token),
         async {
@@ -434,6 +471,23 @@ pub async fn planner_load(
         },
         async {
             Ok::<_, String>(opentodo_api::list_workspaces(&account.server_origin, &token).await)
+        },
+        async {
+            match opentodo_api::list_views(&account.server_origin, &token).await {
+                Ok(views) => Ok(views),
+                // The other lists can do without the views; an open view cannot.
+                Err(problem) if viewed.is_some() => Err(problem),
+                Err(_) => Ok(Value::Null),
+            }
+        },
+        async {
+            // Judged below, once it is known whether the view still exists.
+            Ok::<_, String>(match &viewed {
+                Some(id) => {
+                    Some(opentodo_api::list_view_tasks(&account.server_origin, &token, id).await)
+                }
+                None => None,
+            })
         },
     )?;
     let all_suggestions = if name_cache::covers(&everything) {
@@ -448,6 +502,32 @@ pub async fn planner_load(
         |ms| DateTime::from_timestamp_millis(ms).map(|at| at.with_timezone(&Local).date_naive());
     let mut workspace_list = workspaces::parse(&workspace_list);
     let scope = workspaces::scope(&workspace_list, workspace.as_deref());
+    let mut view_list = views::parse(&view_list);
+    view_list.retain(|view| workspaces::holds(&scope, &workspace_list, view.workspace_id.as_ref()));
+    let view = match view_tasks {
+        Some(tasks) => {
+            let view = view_list
+                .iter()
+                .find(|view| Some(&view.id) == viewed.as_ref())
+                .ok_or("This view is no longer available.")?;
+            let tasks = tasks.map_err(views::refusal)?;
+            let people = if view.group_by == views::GroupBy::Assignee {
+                named_people(&account, &token, &tasks).await
+            } else {
+                Vec::new()
+            };
+            let context = views::Context {
+                suggestions: &all_suggestions,
+                workspaces: &workspace_list,
+                people: &people,
+                counts: &child_counts(lists::tasks(&everything)?),
+                me: &account.user_id,
+                today,
+            };
+            Some(views::list(&tasks, view, &context)?)
+        }
+        None => None,
+    };
     if scope != workspaces::Scope::Everything {
         count_workspaces(
             &mut workspace_list,
@@ -503,6 +583,7 @@ pub async fn planner_load(
     }
     let counts = lists::counts(&tasks, today, &suggestions)?;
     let list = list
+        .filter(|_| view.is_none())
         .map(|wanted| {
             lists::list(
                 &tasks,
@@ -513,7 +594,8 @@ pub async fn planner_load(
                 &suggestions,
             )
         })
-        .transpose()?;
+        .transpose()?
+        .or(view);
     let current = app.state::<AppState>().require_active_account()?;
     if current.key() != account.key() {
         return Err("The account changed. Refresh the Planner.".into());
@@ -547,6 +629,7 @@ pub async fn planner_load(
         calendar,
         counts,
         list,
+        views: view_list,
         schedule,
         workspaces: workspace_list,
         workspace: scope.name().to_owned(),

@@ -229,17 +229,17 @@ fn keeps_open_subtasks_of(me: &Value) -> bool {
     me.get("keep_open_subtasks") == Some(&Value::Bool(true))
 }
 
-/// The public health answer of the server; no token is sent.
-pub async fn server_health(server_origin: &str) -> Result<Value, String> {
-    // Nothing secret is sent, so there is nothing to redact: a value that cannot
-    // appear in a message stands in for the token.
+/// The health answer of the server. Since OpenTodo 1.21.1 it carries the version only
+/// for a valid token; without one, or with a refused one, the server still answers.
+pub async fn server_health(server_origin: &str, token: Option<&str>) -> Result<Value, String> {
+    // Without a token there is nothing to redact: a value that cannot appear in a
+    // message stands in for it.
     const NO_TOKEN: &str = "\u{0}none\u{0}";
-    let (health, _) = send_json_with_limit(
-        shared_client(server_origin)?.get(endpoint(server_origin, "/health")?),
-        NO_TOKEN,
-        64 * 1024,
-    )
-    .await?;
+    let mut request = shared_client(server_origin)?.get(endpoint(server_origin, "/health")?);
+    if let Some(token) = token {
+        request = request.bearer_auth(token);
+    }
+    let (health, _) = send_json_with_limit(request, token.unwrap_or(NO_TOKEN), 64 * 1024).await?;
     Ok(health)
 }
 
@@ -285,7 +285,7 @@ pub async fn write_list_position(
     .map(|_| ())
 }
 
-/// Deletes a project, a label, or a section. A project and a label are tombstoned (a
+/// Deletes a project, a label, a section, or an objective. A project and a label are tombstoned (a
 /// project goes to the Trash); a section is tombstoned and its open tasks lose their section.
 pub async fn delete_list_item(
     server_origin: &str,
@@ -293,7 +293,11 @@ pub async fn delete_list_item(
     collection: &str,
     id: &str,
 ) -> Result<(), String> {
-    if !matches!(collection, "projects" | "labels" | "sections") || !valid_path_id(id) {
+    if !matches!(
+        collection,
+        "projects" | "labels" | "sections" | "objectives"
+    ) || !valid_path_id(id)
+    {
         return Err("The identifier is invalid.".into());
     }
     let response = shared_client(server_origin)?
@@ -1613,6 +1617,14 @@ pub async fn write_list(
         client.patch(url)
     };
     let (saved, _) = send_json(request.bearer_auth(token).json(&write.body), token).await?;
+    // A server older than 1.24 does not know this field and may ignore it.
+    if let Some(archived) = write.body.get("archived_at") {
+        if saved.get("archived_at").is_none_or(Value::is_null) != archived.is_null() {
+            return Err(
+                "This OpenTodo server cannot archive sections. It needs 1.24 or later.".into(),
+            );
+        }
+    }
     saved
         .get("id")
         .and_then(Value::as_str)
@@ -1736,6 +1748,41 @@ fn workspace_id(entry: &Value) -> Option<String> {
         .and_then(Value::as_str)
         .filter(|id| valid_path_id(id))
         .map(str::to_owned)
+}
+
+/// The account's saved views.
+pub async fn list_views(server_origin: &str, token: &str) -> Result<Value, String> {
+    let request = shared_client(server_origin)?
+        .get(endpoint(server_origin, "/views")?)
+        .bearer_auth(token);
+    let (views, _) = send_json_with_limit(request, token, MAX_SUGGESTION_RESPONSE_BYTES).await?;
+    Ok(views)
+}
+
+/// The account's objectives, of every period.
+pub async fn list_objectives(server_origin: &str, token: &str) -> Result<Value, String> {
+    let request = shared_client(server_origin)?
+        .get(endpoint(server_origin, "/objectives")?)
+        .bearer_auth(token);
+    let (objectives, _) =
+        send_json_with_limit(request, token, MAX_SUGGESTION_RESPONSE_BYTES).await?;
+    Ok(objectives)
+}
+
+/// The tasks a saved view matches now, filtered and sorted by the server.
+pub async fn list_view_tasks(
+    server_origin: &str,
+    token: &str,
+    view_id: &str,
+) -> Result<Value, String> {
+    if !valid_path_id(view_id) {
+        return Err("This view is no longer available.".into());
+    }
+    let request = shared_client(server_origin)?
+        .get(endpoint(server_origin, &format!("/views/{view_id}/tasks"))?)
+        .bearer_auth(token);
+    let (tasks, _) = send_json_with_limit(request, token, MAX_TASK_LIST_BYTES).await?;
+    Ok(tasks)
 }
 
 /// The account's workspaces, or nothing when the server or the token has none to show.
@@ -2181,13 +2228,15 @@ pub async fn create_note(
     })
 }
 
+/// Whether an error is the server's answer that there is no such thing.
+pub fn not_found(error: &str) -> bool {
+    error.ends_with("(HTTP 404).") || error.ends_with("(HTTP 404)")
+}
+
 /// Whether a server answered that it has no such route, as one before OpenTodo's
 /// `PUT /daily-notes/{day}` does.
 fn lacks_route(error: &str) -> bool {
-    error.ends_with("(HTTP 404).")
-        || error.ends_with("(HTTP 405).")
-        || error.ends_with("(HTTP 404)")
-        || error.ends_with("(HTTP 405)")
+    not_found(error) || error.ends_with("(HTTP 405).") || error.ends_with("(HTTP 405)")
 }
 
 /// The web's own note of a day, made when it does not exist yet. The route is

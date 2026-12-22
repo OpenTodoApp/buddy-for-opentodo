@@ -1,6 +1,7 @@
 //! Creating, changing, and deleting projects, labels, and sections from the Planner. Nothing
 //! is deleted without the window asking first, and each change is one write to the server.
 
+use chrono::Utc;
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
 use tauri::{AppHandle, Manager, WebviewWindow};
@@ -45,6 +46,11 @@ pub enum Change {
     RenameSection {
         id: String,
         name: String,
+    },
+    /// Archives a section, or brings it back. Its tasks are not changed.
+    ArchiveSection {
+        id: String,
+        archived: bool,
     },
 }
 
@@ -157,6 +163,14 @@ impl Change {
                 id: section,
                 name: new,
             } => edit(format!("/sections/{}", id_of(section)?), new, None)?,
+            Change::ArchiveSection {
+                id: section,
+                archived,
+            } => Write {
+                create: false,
+                path: format!("/sections/{}", id_of(section)?),
+                body: json!({ "archived_at": archived.then(|| Utc::now().timestamp_millis()) }),
+            },
         })
     }
 }
@@ -258,6 +272,18 @@ mod tests {
         assert_eq!(renamed.body, json!({ "name": "Home" }));
         let archived = write(json!({ "action": "archiveProject", "id": "p1" })).unwrap();
         assert_eq!(archived.body, json!({ "archived": true }));
+    }
+
+    #[test]
+    fn archives_a_section_with_a_time_and_brings_it_back_with_none() {
+        let archive = |archived: bool| {
+            write(json!({ "action": "archiveSection", "id": "s1", "archived": archived })).unwrap()
+        };
+        let archived = archive(true);
+        assert_eq!(archived.path, "/sections/s1");
+        assert!(!archived.create);
+        assert!(archived.body["archived_at"].as_i64().unwrap() > 0);
+        assert_eq!(archive(false).body, json!({ "archived_at": null }));
     }
 
     #[test]

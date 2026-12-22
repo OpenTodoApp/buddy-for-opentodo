@@ -21,6 +21,8 @@ use crate::{
 pub const LABEL: &str = "reminder";
 const SETTING_FILE: &str = "reminders.txt";
 const POLL: Duration = Duration::from_secs(60);
+/// While a card is on screen, so one dealt with on another device leaves soon.
+const SHOWN_POLL: Duration = Duration::from_secs(15);
 const MIN_GAP: Duration = Duration::from_secs(1);
 /// Older firings are not brought up after the companion was closed or asleep.
 const LATE_LIMIT_MS: i64 = 12 * 60 * 60 * 1000;
@@ -173,10 +175,18 @@ pub fn start(app: &AppHandle) {
             tokio::time::sleep(MIN_GAP).await;
             let until_next = next
                 .map(|at| Duration::from_millis(u64::try_from(at - now_ms()).unwrap_or_default()));
-            let wait = until_next.map_or(POLL, |wait| wait.min(POLL));
+            let poll = if showing(&app) { SHOWN_POLL } else { POLL };
+            let wait = until_next.map_or(poll, |wait| wait.min(poll));
             let _ = tokio::time::timeout(wait, app.state::<Reminders>().wake.notified()).await;
         }
     });
+}
+
+fn showing(app: &AppHandle) -> bool {
+    app.state::<Reminders>()
+        .inner
+        .lock()
+        .is_ok_and(|inner| !inner.cards.is_empty())
 }
 
 pub fn wake(app: &AppHandle) {
@@ -196,7 +206,7 @@ async fn check(app: &AppHandle) -> Option<i64> {
         .ok()?;
     let reminders = parse(&response).ok()?;
     let now = now_ms();
-    let candidates: Vec<(String, String, i64)> = {
+    let (shown, candidates): (Vec<Card>, Vec<(String, String, i64)>) = {
         let state = app.state::<Reminders>();
         let mut inner = state.inner.lock().ok()?;
         if inner.account_key != account.key() {
@@ -213,7 +223,7 @@ async fn check(app: &AppHandle) -> Option<i64> {
         });
         inner.handled.retain(|(_, at)| *at > now - LATE_LIMIT_MS);
         let room = MAX_CARDS.saturating_sub(inner.cards.len());
-        due(&reminders, now, &inner.handled)
+        let candidates = due(&reminders, now, &inner.handled)
             .into_iter()
             .take(room)
             .map(|reminder| {
@@ -223,7 +233,8 @@ async fn check(app: &AppHandle) -> Option<i64> {
                     reminder.fire_at,
                 )
             })
-            .collect()
+            .collect();
+        (inner.cards.clone(), candidates)
     };
     let projects = if candidates.is_empty() {
         None
@@ -242,9 +253,6 @@ async fn check(app: &AppHandle) -> Option<i64> {
         let Ok(task) = task_view::task_detail(&response) else {
             continue;
         };
-        let present = |key: &str| response.get(key).is_some_and(|value| !value.is_null());
-        // A graduated habit stays quiet, as in OpenTodo.
-        let gone = present("deleted_at") || present("habit_graduated_at");
         let project = match (&task.project_id, &projects) {
             (Some(wanted), Some(projects)) => {
                 match projects.iter().find(|project| &project.id == wanted) {
@@ -261,7 +269,7 @@ async fn check(app: &AppHandle) -> Option<i64> {
             return None;
         }
         inner.handled.insert((id.clone(), fire_at));
-        if task.completed || gone {
+        if task.completed || gone(&response) {
             continue;
         }
         inner.cards.retain(|card| card.id != id);
@@ -278,7 +286,51 @@ async fn check(app: &AppHandle) -> Option<i64> {
         });
     }
     render(app);
+    withdraw(app, &account, &token, &shown).await;
     next_firing(&reminders, now_ms())
+}
+
+/// A deleted task, or a graduated habit, which stays quiet as in OpenTodo.
+fn gone(task: &Value) -> bool {
+    ["deleted_at", "habit_graduated_at"]
+        .iter()
+        .any(|key| task.get(key).is_some_and(|value| !value.is_null()))
+}
+
+/// Whether a card's task no longer needs its reminder. A failed read says
+/// nothing about the task, so the card stays.
+fn settled(answer: &Result<Value, String>) -> bool {
+    match answer {
+        Ok(task) => gone(task) || task_view::task_detail(task).is_ok_and(|task| task.completed),
+        Err(error) => opentodo_api::not_found(error),
+    }
+}
+
+/// Takes away the cards whose task was completed or deleted elsewhere. The
+/// server leaves the reminder of such a task as it was.
+async fn withdraw(app: &AppHandle, account: &ActiveAccount, token: &str, shown: &[Card]) {
+    let mut removed = false;
+    for card in shown {
+        let answer = opentodo_api::get_task(&account.server_origin, token, &card.task_id).await;
+        if !settled(&answer) {
+            continue;
+        }
+        let state = app.state::<Reminders>();
+        let Ok(mut inner) = state.inner.lock() else {
+            return;
+        };
+        if inner.account_key != account.key() {
+            return;
+        }
+        let before = inner.cards.len();
+        inner
+            .cards
+            .retain(|kept| kept.id != card.id || kept.fire_at != card.fire_at);
+        removed |= inner.cards.len() != before;
+    }
+    if removed {
+        render(app);
+    }
 }
 
 fn clear(app: &AppHandle) {
@@ -624,6 +676,23 @@ mod tests {
         assert_eq!(ids(&HashSet::new()), ["again", "now"]);
         assert_eq!(ids(&HashSet::from([("now".into(), now - 1000)])), ["again"]);
         assert_eq!(next_firing(&list, now), Some(now + 5000));
+    }
+
+    #[test]
+    fn a_card_leaves_only_when_its_task_is_known_to_be_settled() {
+        let task = |field: &str, value: serde_json::Value| {
+            let mut task = json!({ "id": "t", "title": "Task" });
+            task[field] = value;
+            Ok(task)
+        };
+        assert!(!super::settled(&task("completed_at", json!(null))));
+        assert!(super::settled(&task("completed_at", json!(1))));
+        assert!(super::settled(&task("deleted_at", json!(1))));
+        assert!(super::settled(&Err("Task not found (HTTP 404)".into())));
+        assert!(!super::settled(&Err("Busy (HTTP 503)".into())));
+        assert!(!super::settled(&Err(
+            "Could not reach the OpenTodo server securely: timed out".into()
+        )));
     }
 
     #[test]

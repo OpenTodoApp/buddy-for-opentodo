@@ -30,10 +30,12 @@ import { Habits, type HabitsHandle } from "./Habits";
 import { Trash, type TrashHandle } from "./Trash";
 import { Notes, type NotesHandle } from "./Notes";
 import { SectionPicker } from "./SectionPicker";
+import { Objectives, ObjectivesStrip, changeObjective, type ObjectivesHandle } from "./Objectives";
+import type { ObjectiveChange } from "./objectivesModel";
 import { useSectionDrag } from "./useSectionDrag";
 import { manualOrder, slotForStep, slotNear, type Slot, type Step } from "./reorderModel";
 import { editList, newLabel, newProject, newSection, renameSection, type ListForm as Form } from "./manageModel";
-import { isFavourite, listToken, pathText, readSidebar, subProjects, toggleFavourite, writeSidebar, type Finding, type ListCounts, type ListRef, type SidebarChoices } from "./sidebarModel";
+import { isFavourite, listToken, pathText, readSidebar, subProjects, toggleFavourite, writeSidebar, type Finding, type ListCounts, type ListRef, type SavedView, type SidebarChoices } from "./sidebarModel";
 import { formatDay, type TaskMenu } from "./TaskProperties";
 import { NotificationBell } from "./NotificationBell";
 import { TaskView } from "./TaskView";
@@ -56,6 +58,8 @@ type PlannerData = {
   calendar: CalendarData | null;
   counts: ListCounts;
   list: TaskList | null;
+  /** The saved views of the workspace shown. */
+  views: SavedView[];
   schedule: Schedule;
   /** Empty when the account has no second workspace. */
   workspaces: WorkspaceInfo[];
@@ -79,15 +83,17 @@ function readFolded(): ReadonlySet<string> {
 }
 
 type TaskList = Wanted & {
-  groups: { key: string; name: string; later: boolean; rows: PlanRow[] }[];
+  groups: { key: string; name: string; later: boolean; archived?: boolean; rows: PlanRow[] }[];
   open: number;
   done: number;
+  /** What the server could not find of a view's filter. */
+  warnings: string[];
 };
 
-/** The last one is a project or a label from the sidebar. */
+/** The last one is a project, a label, or a saved view from the sidebar. */
 type View = PlannerView | "list";
 
-const isFinding = (entry: PlannerEntry): entry is Finding => entry === "find" || entry === "projects" || entry === "labels";
+const isFinding = (entry: PlannerEntry): entry is Finding => entry === "find" || entry === "projects" || entry === "labels" || entry === "views";
 
 type Group = {
   key: string;
@@ -97,12 +103,18 @@ type Group = {
   closed?: boolean;
   /** A section of a project, which can be renamed and is shown even when empty. */
   section?: boolean;
+  /** An archived section, shown only while the "Archived sections" heading is open. */
+  archived?: boolean;
+  /** How many sections the "Archived sections" heading holds; it has no rows. */
+  holds?: number;
   movable?: PlanRow[];
   /** A project's colour, beside its name. */
   color?: string | null;
 };
 
 type Toast = {
+  /** A section just archived or brought back, to do the opposite. */
+  shelved?: { id: string; name: string; archived: boolean };
   /** A task put in another place of its list, and where it was. */
   placed?: { id: string; from: number; to: number; kind?: "project" | "label" | "section" };
   /** A task moved to another section, and where it was. */
@@ -118,6 +130,8 @@ type Toast = {
   trashed?: string;
   /** What each task had before a change to several, to put it back. */
   bulkBack?: { steps: { id: string; run: () => Promise<void> }[] };
+  /** What takes a change to an objective back. */
+  objective?: ObjectiveChange;
   failed?: boolean;
 };
 /** A written change of place or length, as undoing it needs. */
@@ -151,6 +165,7 @@ const VIEWS: { id: View; key: string; name: string; icon: string }[] = [
   { id: "week", key: "w", name: "Calendar", icon: "M4 5.500h12V16H4ZM4 8.500h12M7 3.500v3M13 3.500v3" },
   { id: "anytime", key: "n", name: "Anytime", icon: "M10 3.500 17 7l-7 3.500L3 7ZM3.500 10.500 10 14l6.500-3.500M3.500 13.500 10 17l6.500-3.500" },
   { id: "habits", key: "h", name: "Habits", icon: "M15.500 8A6 6 0 0 0 5 6M4.500 12A6 6 0 0 0 15 14M5 2.800V6h3.200M15 17.200V14h-3.200" },
+  { id: "objectives", key: "o", name: "Objectives", icon: "M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM10 6.500a3.500 3.500 0 1 0 0 7 3.500 3.500 0 0 0 0-7ZM10 10h.010" },
   { id: "notes", key: "e", name: "Notes", icon: "M5.500 3.500h7l3 3v10h-10ZM8 9h5M8 12h5" },
   { id: "trash", key: "x", name: "Trash", icon: "M4.500 6h11M8 6V4h4v2M6 6l.700 10h6.600L14 6M8.500 9v4M11.500 9v4" },
 ];
@@ -181,13 +196,16 @@ function dayName(date: string, today: string): string {
   return short === "Tomorrow" ? `Tomorrow · ${long}` : long;
 }
 
+/** The heading that holds a project's archived sections. */
+const ARCHIVED = "archived-sections";
+
 /** The read list, once it is the one asked for. */
 const readList = (data: PlannerData | null, wanted: Wanted | null) =>
   (wanted && data?.list?.kind === wanted.kind && data.list.id === wanted.id ? data.list : null);
 
 function groupsFor(view: View, data: PlannerData, wanted: Wanted | null): Group[] {
-  // The calendar, Habits, and Notes read their own.
-  if (calendarMode(view) || view === "habits" || view === "notes" || view === "trash") return [];
+  // The calendar, Habits, Objectives, Notes, and the Trash read their own.
+  if (calendarMode(view) || view === "habits" || view === "objectives" || view === "notes" || view === "trash") return [];
   if (view === "anytime") {
     const { projects } = data.suggestions;
     return (readList(data, wanted)?.groups ?? []).map((group) => ({
@@ -197,8 +215,26 @@ function groupsFor(view: View, data: PlannerData, wanted: Wanted | null): Group[
       rows: group.rows,
     }));
   }
+  if (view === "list" && wanted?.kind === "view") {
+    const { projects } = data.suggestions;
+    return (readList(data, wanted)?.groups ?? []).map((group) => {
+      const date = /^day:(\d{4}-\d{2}-\d{2})$/.exec(group.key)?.[1];
+      return {
+        key: group.key,
+        name: !date ? group.name : date === data.today ? "Today" : dayName(date, data.today),
+        color: projects.find((project) => project.id === group.key)?.color,
+        rows: group.rows,
+      };
+    });
+  }
   if (view === "list") {
-    return (readList(data, wanted)?.groups ?? []).map((group) => ({ key: group.key, name: group.name, rows: group.rows, closed: group.later, section: wanted?.kind === "project" && !group.later && group.key !== "none" }));
+    const read = readList(data, wanted)?.groups ?? [];
+    const archived = read.filter((group) => group.archived);
+    return [
+      ...read.filter((group) => !group.archived).map((group) => ({ key: group.key, name: group.name, rows: group.rows, closed: group.later, section: wanted?.kind === "project" && !group.later && group.key !== "none" })),
+      ...(archived.length > 0 ? [{ key: ARCHIVED, name: "Archived sections", rows: [], closed: true, holds: archived.length }] : []),
+      ...archived.map((group) => ({ key: group.key, name: group.name, rows: group.rows, archived: true })),
+    ];
   }
   if (view === "inbox") return inboxGroups(data.inbox, data.inboxSections).map((group) => ({ ...group, section: group.key !== "inbox" && group.key !== "none" }));
   if (view === "upcoming") {
@@ -284,6 +320,8 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
   const calendarRef = useRef<CalendarHandle>(null);
   const habitsRef = useRef<HabitsHandle>(null);
   const trashRef = useRef<TrashHandle>(null);
+  const objectivesRef = useRef<ObjectivesHandle>(null);
+  const stripRef = useRef<{ focus: () => boolean }>(null);
   const notesRef = useRef<NotesHandle>(null);
   const [wantedNote, setWantedNote] = useState<{ id: string } | null>(null);
   /** The note of the open project that is read beside its list, and whether it starts in writing. */
@@ -412,7 +450,7 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
   const sections = view === "inbox" || (view === "list" && list?.kind === "project") ? groups.filter((group) => group.section) : [];
   const sectionChoices = sections.length === 0 ? [] : [{ id: null, name: "No section" }, ...sections.map((group) => ({ id: group.key, name: group.name }))];
   // Lists OpenTodo keeps in a manual order: the Inbox, projects, and labels. Anytime has a fixed order there.
-  const canOrder = (group: Group) => (dated ? dayGroup(group) : view === "inbox" || view === "list");
+  const canOrder = (group: Group) => (dated ? dayGroup(group) : view === "inbox" || (view === "list" && list?.kind !== "view"));
   const orderable = new Set(groups.filter(canOrder).flatMap((group) => group.rows.map((row) => row.id)));
   const sectionDrag = useSectionDrag((id, section, near) => {
     const group = groups.find((entry) => entry.rows.some((item) => item.id === id));
@@ -430,7 +468,10 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
     localStorage.setItem(FOLDED_KEY, JSON.stringify([...toggled].filter((key) => key.startsWith("anytime:")).slice(0, 500)));
   }, [toggled]);
   const groupKey = (group: Group) => `${view === "list" ? listKey : view}:${group.key}`;
-  const isOpen = (group: Group) => toggled.has(groupKey(group)) === Boolean(group.closed);
+  const unfolded = (group: Group) => toggled.has(groupKey(group)) === Boolean(group.closed);
+  const archiveOpen = groups.some((group) => group.key === ARCHIVED && unfolded(group));
+  const isOpen = (group: Group) => unfolded(group) && (!group.archived || archiveOpen);
+  const isListed = (group: Group) => (group.archived ? archiveOpen : group.rows.length > 0 || Boolean(group.section) || Boolean(group.holds));
   const part = (group: Group) => shortened(group.rows, view !== "anytime" || whole.has(group.key));
   const toggleWhole = (key: string) => setWhole((current) => {
     const next = new Set(current);
@@ -849,7 +890,7 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
   }, [request]);
 
   const editOpenList = () => {
-    if (data && list) setForm(editList(data.suggestions, list.kind, list.id));
+    if (data && list && list.kind !== "view") setForm(editList(data.suggestions, list.kind, list.id));
   };
   // The first workspace is the default one.
   const otherWorkspace = data && workspaces.length > 1 && data.workspace !== workspaces[0]?.id ? data.workspace : undefined;
@@ -859,6 +900,15 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
     else if (!made.id && made.title === "New project" && !otherWorkspace) openList({ kind: "project", id });
     else if (!made.id && made.title === "New label") openList({ kind: "label", id });
     void load();
+  };
+
+  /** Archives a section, or brings it back; its tasks are not changed. */
+  const shelveSection = (id: string, name: string, archived: boolean) => {
+    setForm(null);
+    void act(`section:${id}`, async () => {
+      await invoke("manage_list", { change: { action: "archiveSection", id, archived }, requestKey: crypto.randomUUID() });
+      return { text: archived ? `“${name}” archived.` : `“${name}” is back in the project.`, shelved: { id, name, archived } };
+    }, archived ? "Could not archive the section." : "Could not bring the section back.");
   };
 
   const deletedList = (made: Form) => {
@@ -890,11 +940,26 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
     }
   };
 
+  const tellObjective = (text: string, extra?: { failed?: boolean; undo?: ObjectiveChange }) => setToast({ text, failed: extra?.failed, objective: extra?.undo });
+
   /** Quick Add, filing into the list in view. */
   const addTask = () => onQuickAdd(list && data ? listToken(data.suggestions, list) : undefined);
 
   const undo = () => {
-    const { undo: row, back, reopen, unplan, filed, trashed, placed, bulkBack } = toast ?? {};
+    const { undo: row, back, reopen, unplan, filed, trashed, placed, bulkBack, shelved, objective } = toast ?? {};
+    if (objective) {
+      setToast(null);
+      void act("objective", async () => {
+        await changeObjective(objective);
+        return { text: "Change undone." };
+      }, "Could not undo the change.");
+      return;
+    }
+    if (shelved) {
+      setToast(null);
+      shelveSection(shelved.id, shelved.name, !shelved.archived);
+      return;
+    }
     if (bulkBack) {
       void undoBulk(bulkBack.steps);
       return;
@@ -1029,7 +1094,7 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
         else if (key === "r") void load(true);
         // Undo in a text field is the field's own.
         else if (key === "z" && isTyping(event.target)) return;
-        else if (key === "z" && (toast?.undo || toast?.back || toast?.reopen || toast?.unplan || toast?.filed || toast?.trashed || toast?.placed || toast?.bulkBack)) undo();
+        else if (key === "z" && (toast?.undo || toast?.back || toast?.reopen || toast?.unplan || toast?.filed || toast?.trashed || toast?.placed || toast?.bulkBack || toast?.shelved || toast?.objective)) undo();
         else return;
       // Alt with Shift and an arrow changes the first day of a task on the calendar.
       } else if (event.altKey && !mode && !isTyping(event.target) && (event.key === "ArrowUp" || event.key === "ArrowDown") && row) {
@@ -1043,8 +1108,8 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
       else if (mode) {
         if (event.key === "?") setHelp(true);
         else if (!calendar?.handle(event)) return;
-      } else if (view === "habits" || view === "notes" || view === "trash") {
-        const page = view === "habits" ? habitsRef.current : view === "trash" ? trashRef.current : notesRef.current;
+      } else if (view === "habits" || view === "objectives" || view === "notes" || view === "trash") {
+        const page = view === "habits" ? habitsRef.current : view === "trash" ? trashRef.current : view === "objectives" ? objectivesRef.current : notesRef.current;
         if (event.key === "?") setHelp(true);
         else if (event.key === "q") addTask();
         else if (event.key === "[") chooseSidebar({ ...sidebar, hidden: !sidebar.hidden });
@@ -1084,6 +1149,7 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
     upcoming: data?.upcomingTotal ?? 0,
     anytime: 0,
     trash: 0,
+    objectives: 0,
     habits: 0,
     notes: 0,
     inbox: data?.inboxTotal ?? 0,
@@ -1122,10 +1188,13 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
   const hidden = !data ? 0
     : view === "upcoming" ? data.upcomingTotal - data.upcoming.length
       : view === "inbox" ? data.inboxTotal - data.inbox.length
-        : shown ? shown.open - listed.length : 0;
-  const listEntry = list && data
-    ? (list.kind === "project" ? data.suggestions.projects : data.suggestions.labels).find((entry) => entry.id === list.id)
-    : undefined;
+        : shown ? shown.open + (shown.kind === "view" ? shown.done : 0) - listed.length : 0;
+  const savedView = list?.kind === "view" ? data?.views.find((entry) => entry.id === list.id) : undefined;
+  /** A saved view names the project of a task, unless its groups do. */
+  const namesProject = view !== "inbox" && view !== "anytime" && (view !== "list" || Boolean(savedView && savedView.groupBy !== "project"));
+  const listEntry = savedView ?? (list && data
+    ? (list.kind === "project" ? data.suggestions.projects : list.kind === "label" ? data.suggestions.labels : []).find((entry) => entry.id === list.id)
+    : undefined);
   const title = view === "list" ? listEntry?.name ?? "" : VIEWS.find((item) => item.id === view)?.name ?? "";
   const children = list?.kind === "project" && data ? subProjects(data.suggestions.projects, list.id) : [];
   const datingRow = dating ? everyRow.find((row) => row.id === dating.id) : undefined;
@@ -1134,7 +1203,7 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
   const column = (used: (row: PlanRow) => unknown, width: number) => (listed.some(used) ? `${width}px` : "0px");
   const columns = {
     "--time": column((row) => row.time, 42),
-    "--project": view === "inbox" || view === "list" || view === "anytime" ? "0px" : column((row) => row.project, 118),
+    "--project": namesProject ? column((row) => row.project, 118) : "0px",
     "--labels": column((row) => row.labels.length > 0, 140),
     "--estimate": column((row) => row.estimate, 52),
   } as React.CSSProperties;
@@ -1193,7 +1262,7 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
               <Face workspace={workspaceOf(workspaces, row.workspace ?? null) ?? null} size={16} />
               <span>{row.project ?? workspaceOf(workspaces, row.workspace ?? null)?.name ?? ""}</span>
             </span>
-          ) : row.project && view !== "inbox" && view !== "list" && view !== "anytime" && (
+          ) : row.project && namesProject && (
             <>
               <i aria-hidden="true" style={row.projectColor?.startsWith("#") ? { background: row.projectColor } : undefined} />
               <span>{row.project}</span>
@@ -1236,7 +1305,9 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
     );
   };
 
-  const empty = view === "list"
+  const empty = list?.kind === "view"
+    ? { title: "Nothing here now", text: "No task matches this view." }
+    : view === "list"
     ? { title: "Nothing open", text: `Press q to add a task ${list?.kind === "label" ? "with this label" : "to this project"}.` }
     : view === "anytime"
     ? { title: "Nothing waiting", text: "Tasks without a date appear here." }
@@ -1301,7 +1372,7 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
   );
 
   return (
-    <div className="planner" data-sidebar={sidebar.hidden && !finding ? "hidden" : undefined}>
+    <div className="planner" data-chord={chord.pending || undefined} data-sidebar={sidebar.hidden && !finding ? "hidden" : undefined}>
       {sidebar.hidden && !finding ? (
         <nav className="planner-rail" aria-label="Planner views" data-tauri-drag-region>
           <button type="button" aria-label="Show the sidebar" title="Show the sidebar ([)" onClick={() => chooseSidebar({ ...sidebar, hidden: false })}>
@@ -1316,6 +1387,7 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
         <Sidebar
           suggestions={everywhere ? null : data?.suggestions ?? null}
           counts={everywhere ? null : data?.counts ?? null}
+          views={everywhere ? [] : data?.views ?? []}
           current={list}
           choices={sidebar}
           finding={finding}
@@ -1403,6 +1475,20 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
           dayMinutes={dayMinutes}
           onAdd={onQuickAdd}
           onMessage={(text) => setToast({ text })}
+          onObjectives={() => stripRef.current?.focus() ?? false}
+          objectives={(planStart) => (
+            <ObjectivesStrip ref={stripRef} today={data?.today ?? isoDate(new Date())} planStart={planStart} firstDay={firstDay} stamp={data} onMessage={tellObjective} />
+          )}
+        />
+      ) : view === "objectives" ? (
+        <Objectives
+          ref={objectivesRef}
+          today={data?.today ?? isoDate(new Date())}
+          firstDay={firstDay}
+          stamp={data}
+          actions={actions}
+          alert={failure}
+          onMessage={tellObjective}
         />
       ) : view === "notes" ? (
         <Notes
@@ -1473,7 +1559,7 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
                     {isFavourite(sidebar, list) ? "★" : "☆"}
                   </button>
                 )}
-                {view === "list" && list && listEntry && (
+                {view === "list" && list && list.kind !== "view" && listEntry && (
                   <button type="button" className="planner-favourite" aria-label="Edit" title="Edit (e)" onClick={editOpenList}>✎</button>
                 )}
                 {view === "list" && list?.kind === "project" && listEntry && (
@@ -1491,6 +1577,8 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
           </header>
 
           {failure}
+
+          {shown && shown.warnings.length > 0 && <p className="planner-note">{shown.warnings.join(" · ")}</p>}
 
           {children.length > 0 && (
             <div className="plan-children" aria-label="Sub-projects">
@@ -1515,15 +1603,15 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
           )}
 
           {!data || ((view === "list" || view === "anytime") && !shown) ? (!error && <p className="planner-loading">Loading your tasks…</p>)
-            : groups.every((group) => group.rows.length === 0 && !group.section) ? (
+            : !groups.some(isListed) ? (
               <div className="tray-empty planner-empty">
                 <span className="tray-empty-mark"><Icon path={CHECK} /></span>
                 <strong>{empty.title}</strong>
                 <p>{empty.text}</p>
               </div>
-            ) : groups.filter((group) => group.rows.length > 0 || group.section).map((group) => (
-              <section className="plan-group" key={group.key} data-section={group.section || group.key === "none" ? group.key : undefined} data-drop={sectionDrag.drag?.over === group.key || undefined}>
-                {group.key !== "inbox" && (
+            ) : groups.filter(isListed).map((group) => (
+              <section className="plan-group" key={group.key} data-archived={group.archived || undefined} data-section={group.section || group.key === "none" ? group.key : undefined} data-drop={sectionDrag.drag?.over === group.key || undefined}>
+                {group.key !== "inbox" && group.name && (
                   <div
                     className="plan-group-header"
                     data-tone={group.tone}
@@ -1564,10 +1652,13 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
                       <Icon path="M7.500 5.500 12 10l-4.500 4.500" />
                       {group.color && <i className="side-dot" style={group.color.startsWith("#") ? { "--hue": group.color } as React.CSSProperties : undefined} aria-hidden="true" />}
                       <span>{group.name}</span>
-                      <b>{group.rows.length}</b>
+                      <b>{group.holds ?? group.rows.length}</b>
                     </button>
                     {group.section && (
-                      <button type="button" className="plan-group-action" onClick={() => setForm(renameSection(group.key, group.name))}>Rename</button>
+                      <button type="button" className="plan-group-action" onClick={() => setForm(renameSection(group.key, group.name, view === "list"))}>Rename</button>
+                    )}
+                    {group.archived && (
+                      <button type="button" className="plan-group-action" disabled={busy.has(`section:${group.key}`)} onClick={() => shelveSection(group.key, group.name, false)}>Unarchive</button>
                     )}
                     {group.movable && group.movable.length > 0 && (confirmMove ? (
                       <span className="plan-confirm">
@@ -1580,7 +1671,7 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
                     ))}
                   </div>
                 )}
-                {isOpen(group) && <ul>{part(group).shown.map(renderRow)}</ul>}
+                {isOpen(group) && !group.holds && <ul>{part(group).shown.map(renderRow)}</ul>}
                 {isOpen(group) && view === "anytime" && group.rows.length > SHORT_LIST && (
                   <button type="button" className="plan-more" title="Show all or fewer (+)" onClick={() => toggleWhole(group.key)}>
                     {part(group).more > 0 ? `Show ${part(group).more} more` : "Show fewer"}
@@ -1696,7 +1787,7 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
         </div>
       )}
 
-      {form && <ListForm form={form} onDeleted={deletedList} onSaved={(id, archived) => savedList(form, id, archived)} onClose={() => setForm(null)} />}
+      {form && <ListForm form={form} onArchiveSection={(made) => shelveSection(made.id!, made.name, true)} onDeleted={deletedList} onSaved={(id, archived) => savedList(form, id, archived)} onClose={() => setForm(null)} />}
 
       {filing && (
         <SectionPicker title={filing.title} choices={sectionChoices} current={filing.section ?? null} onChoose={(section) => fileUnder(filing, section)} onClose={() => setFiling(null)} />
@@ -1724,7 +1815,7 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
       {toast && (
         <div className="tray-toast planner-toast" role="status" data-failed={toast.failed || undefined}>
           <span>{toast.text}</span>
-          {(toast.undo || toast.back || toast.reopen || toast.unplan || toast.filed || toast.trashed || toast.placed || toast.bulkBack) && <button type="button" onClick={undo}>Undo <kbd>{MOD_KEY}Z</kbd></button>}
+          {(toast.undo || toast.back || toast.reopen || toast.unplan || toast.filed || toast.trashed || toast.placed || toast.bulkBack || toast.shelved || toast.objective) && <button type="button" onClick={undo}>Undo <kbd>{MOD_KEY}Z</kbd></button>}
         </div>
       )}
     </div>

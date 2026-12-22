@@ -766,11 +766,12 @@ fn current_page(state: &DesktopState) -> Page {
     state.page.lock().map_or(Page::Capture, |page| *page)
 }
 
-/// Marks the Settings just shown as opened from the Planner's window.
-pub(crate) fn settings_came_from_planner(app: &AppHandle) {
+/// Opens Settings from the Planner's window, which leaving them brings back.
+pub(crate) fn show_settings_from_planner(app: &AppHandle) {
     app.state::<DesktopState>()
         .settings_from_planner
         .store(true, Ordering::Release);
+    request_page(app, Page::Settings);
 }
 
 /// Leaving Settings that were opened from the Planner's window brings that
@@ -807,6 +808,10 @@ pub(crate) fn show_page(app: &AppHandle, page: Page) {
         });
         return;
     }
+    request_page(app, page);
+}
+
+fn request_page(app: &AppHandle, page: Page) {
     if let Ok(mut requested) = app.state::<DesktopState>().requested_page.lock() {
         *requested = Some(page);
     }
@@ -955,17 +960,28 @@ pub fn fit_capture_height(
         .map_err(|_| "Could not size Quick Add".to_owned())
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RequestedPage {
+    page: Page,
+    from_planner_window: bool,
+}
+
 #[tauri::command]
 pub fn take_requested_page(
     window: WebviewWindow,
     state: State<'_, DesktopState>,
-) -> Result<Option<Page>, String> {
+) -> Result<Option<RequestedPage>, String> {
     require_capture_window(&window)?;
     Ok(state
         .requested_page
         .lock()
         .map_err(|_| "Could not read the requested page")?
-        .take())
+        .take()
+        .map(|page| RequestedPage {
+            page,
+            from_planner_window: state.settings_from_planner.load(Ordering::Acquire),
+        }))
 }
 
 const MODE_NONE: u8 = 0;

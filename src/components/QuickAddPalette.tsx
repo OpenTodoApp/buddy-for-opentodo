@@ -32,6 +32,7 @@ import { QuickToolbar, type DueChange, type ToolbarMenu } from "./QuickToolbar";
 import { AppendPanel } from "./AppendPanel";
 import { SearchPanel } from "./SearchPanel";
 import { SettingsPage } from "./SettingsPage";
+import { backName, originOnMove, originOnRequest, type Page, type SettingsOrigin } from "./settingsOrigin";
 import { TaskView } from "./TaskView";
 import { SuggestionList } from "./SuggestionList";
 import { useAttachments } from "./useAttachments";
@@ -208,8 +209,6 @@ declare global {
   }
 }
 
-type Page = "planner" | "settings" | "account";
-
 export function QuickAddPalette() {
   useTimeFormat();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -252,11 +251,8 @@ export function QuickAddPalette() {
   const [page, setPage] = useState<Page | null>(null);
   const pageRef = useRef(page);
   pageRef.current = page;
-  // The page shown before this one, so that Settings goes back to the Planner it was opened from.
-  const pageTrail = useRef<{ now: Page | null; before: Page | null }>({ now: null, before: null });
-  useEffect(() => {
-    if (pageTrail.current.now !== page) pageTrail.current = { now: page, before: pageTrail.current.now };
-  }, [page]);
+  // What leaving Settings or Account goes back to.
+  const [settingsOrigin, setSettingsOrigin] = useState<SettingsOrigin>("quickAdd");
   const unsavedTaskRef = useRef(false);
   const noteOpenRef = useRef(false);
   const noteEmptyRef = useRef(true);
@@ -444,6 +440,8 @@ export function QuickAddPalette() {
     if (moving.current) return;
     refocusAfterNote.current = true;
     setStatus("");
+    const from = pageRef.current;
+    setSettingsOrigin((origin) => originOnMove(origin, from, next));
     // The larger pages share one size.
     if ((pageRef.current === null) === (next === null)) {
       showPage(next);
@@ -895,7 +893,7 @@ export function QuickAddPalette() {
           handoffRef.current(handoff);
           return;
         }
-        const requested = await invoke<Page | "capture" | null>("take_requested_page");
+        const requested = await invoke<{ page: Page | "capture"; fromPlannerWindow: boolean } | null>("take_requested_page");
         const taskId = await invoke<string | null>("take_requested_task");
         if (dailyOpenRef.current && (mode === "task" || mode === "note")) {
           // Another shortcut: what is typed on the line goes with you.
@@ -926,7 +924,7 @@ export function QuickAddPalette() {
           if (!noteOpenRef.current) switchToNoteRef.current();
           return;
         }
-        const next = requested === "capture" ? null : requested;
+        const next = !requested || requested.page === "capture" ? null : requested.page;
         if (dailyOpenRef.current && (next || taskId)) {
           // The tray or Settings asked for something while the line of the day is open:
           // an empty line gives way, one with text stays and says why.
@@ -965,6 +963,9 @@ export function QuickAddPalette() {
         if (taskId || next) {
           refocusAfterNote.current = true;
           setSearchStart(null);
+        }
+        if (next === "settings" || next === "account") {
+          setSettingsOrigin(originOnRequest(requested?.fromPlannerWindow === true));
         }
         showPage(next);
       })().catch(() => undefined);
@@ -1199,7 +1200,7 @@ export function QuickAddPalette() {
           ) : (
             <SettingsPage
               account={page === "account"}
-              connected={accountConnected === true}
+              backTo={backName(settingsOrigin, page === "account", accountConnected === true)}
               pinned={pinned}
               onTogglePin={() => changePin(!pinned)}
               onChangeAccount={() => goPage("account")}
@@ -1214,17 +1215,11 @@ export function QuickAddPalette() {
                 setStatus("Account connected.");
               }}
               onBack={() => {
-                if (page !== "settings") {
-                  goPage(page === "account" && accountConnected === true ? "settings" : null);
-                  return;
-                }
-                // Opened from the Planner's own window: go back to that window.
-                void invoke<boolean>("return_to_planner_window")
-                  .then((returned) => {
-                    if (returned) void dismiss();
-                    else goPage(pageTrail.current.before === "planner" ? "planner" : null);
-                  })
-                  .catch(() => goPage(null));
+                if (page === "account" && accountConnected === true) goPage("settings");
+                else if (settingsOrigin === "direct") void dismiss();
+                else if (page === "account" || settingsOrigin === "quickAdd") goPage(null);
+                else if (settingsOrigin === "planner") goPage("planner");
+                else void invoke("return_to_planner_window").catch(() => undefined).then(dismiss);
               }}
               onClose={() => void dismiss()}
             />

@@ -130,7 +130,7 @@ const calendarData = (from, to) => ({
 
 // The project opened from the sidebar.
 const designList = () => window.__design ??= ({
-  kind: "project", id: "p3", open: 7, done: 3,
+  kind: "project", id: "p3", open: 7, done: 3, warnings: [],
   groups: [
     { key: "none", name: "No section", later: false, rows: [
       row("pd1", "Collect references", 0, { estimate: 30, priority: 1 }),
@@ -146,11 +146,26 @@ const designList = () => window.__design ??= ({
   ],
 });
 
+// Saved views, and the one opened from the sidebar.
+const views = [
+  { id: "v1", name: "This week, important", color: "#dc2626", groupBy: "due" },
+  { id: "v2", name: "Waiting for others", color: "#0891b2", groupBy: "project" },
+];
+const viewList = (id) => (id === "v2"
+  ? { kind: "view", id, open: 0, done: 0, warnings: ["Unknown label: waiting"], groups: [] }
+  : { kind: "view", id, open: 6, done: 0, warnings: [], groups: [
+    { key: "day:earlier", name: "Earlier", later: false, rows: [planner.earlier[0]] },
+    { key: `day:${day(0)}`, name: day(0), later: false, rows: planner.dueToday.slice(0, 2) },
+    { key: `day:${day(1)}`, name: day(1), later: false, rows: [planner.upcoming[0]] },
+    { key: `day:${day(4)}`, name: day(4), later: false, rows: [planner.upcoming[3]] },
+    { key: "day:none", name: "No date", later: false, rows: [row("vw1", "Agree on the colour palette", null, { project: "Design", projectColor: "#8b5cf6", priority: 1 })] },
+  ] });
+
 // Undated tasks, by project.
 const anytimeList = () => {
   const free = (id, title, extra) => row(id, title, null, extra);
   const group = (key, name, rows) => ({ key, name, later: false, rows });
-  return { kind: "anytime", id: "", open: 14, done: 0, groups: [
+  return { kind: "anytime", id: "", open: 14, done: 0, warnings: [], groups: [
     group("none", "Inbox", planner.inbox),
     group("p1", "Work", [free("an1", "Tidy up the shared folder", { estimate: 30 }), free("an2", "Plan the autumn garden", { priority: 1, estimate: 60 })]),
     group("p2", "Home", ["Fix the shelf", "Sort the photos", "Compare internet plans", "Label the moving boxes", "Find a new recipe", "Repair the lamp", "Donate old books", "Clean the balcony", "Update the insurance"].map((title, index) => free(`an${index + 3}`, title))),
@@ -272,7 +287,7 @@ const keepCompleted = (data) => {
 window.__TAURI_INTERNALS__ = {
   invoke: async (command, args) => {
     switch (command) {
-      case "take_requested_page": if (asked) return null; asked = true; return page;
+      case "take_requested_page": if (asked) return null; asked = true; return page && { page, fromPlannerWindow: false };
       case "take_requested_task": return null;
       // Pictures keep a 24-hour clock whatever the capturing machine's locale.
       case "time_format": return "24h";
@@ -281,6 +296,27 @@ window.__TAURI_INTERNALS__ = {
     case "habit_rule": return "every day";
     case "save_habit": return "h-new";
     case "graduate_habit": case "stop_habit": case "delete_habit": return null;
+    case "list_objectives": {
+      // Named as the app names them: ISO weeks and quarters, asked for in the page's order.
+      const [quarter, second, week, lastWeek] = args.periods;
+      const page = args.periods.length > 3;
+      const now = page ? week : second;
+      const made = (id, period, title, position, doneAt = 0) => ({ id, title, period, position, doneAt, createdAt: position });
+      window.__objectives ??= [
+        made("ob1", quarter, "Move everyone to the new release", 1024), made("ob2", quarter, "Write the guide people ask for", 2048, 1), made("ob3", quarter, "Run three times a week", 3072),
+        made("ob4", now, "Send the proposal", 1024), made("ob5", now, "Agree on the colour palette with everyone in the design group before the holidays begin", 2048), made("ob6", now, "Book the venue", 3072, 1),
+        ...(page ? [made("ob7", lastWeek, "Clear the review queue", 1024)] : []),
+      ];
+      return { supported: scene !== "objectives-old", items: window.__objectives.filter((item) => args.periods.includes(item.period)).map((item) => ({ ...item })) };
+    }
+    case "change_objective": {
+      const { action, id = `ob${Date.now()}`, ...fields } = args.change;
+      if (action === "add") window.__objectives.push({ id, position: 9999, doneAt: 0, createdAt: 9999, ...fields });
+      else if (action === "drop") (window.__dropped ??= []).push(...window.__objectives.splice(window.__objectives.findIndex((item) => item.id === id), 1));
+      else if (action === "restore") window.__objectives.push(window.__dropped.pop());
+      else Object.assign(window.__objectives.find((item) => item.id === id), fields);
+      return id;
+    }
       case "trash_list": return window.__trash ??= { items: [
         { kind: "task", id: "t1", title: "Book the venue", deletedAt: Date.now() - 3 * 3600_000 },
         { kind: "note", id: "n1", title: "Meeting notes", deletedAt: Date.now() - 26 * 3600_000 },
@@ -435,7 +471,7 @@ window.__TAURI_INTERNALS__ = {
       case "get_planner_window": return false;
       case "whats_new_due": return scene === "whatsnew";
       case "set_planner_window": return args.enabled;
-      case "planner_load": return keepCompleted(structuredClone(inSpaces({ ...planner, counts, schedule: calendarData(day(0), day(0)), list: args?.list ? (args.list.kind === "anytime" ? anytimeList() : designList()) : null, calendar: args?.from ? calendarData(args.from, args.to) : null }, args?.workspace)));
+      case "planner_load": return keepCompleted(structuredClone(inSpaces({ ...planner, counts, views, schedule: calendarData(day(0), day(0)), list: args?.list ? (args.list.kind === "anytime" ? anytimeList() : args.list.kind === "view" ? viewList(args.list.id) : designList()) : null, calendar: args?.from ? calendarData(args.from, args.to) : null }, args?.workspace)));
       case "move_task": return { applied: true, task: { ...taskFor(args.taskId), due: args.date ?? args.expectedDue } };
       case "split_series": return { applied: true, seriesDue: `${args.from} ${args.time ?? "09:00"}` };
       case "change_date": return { applied: true, record: { id: "record", due: args.date }, seriesDue: null };
