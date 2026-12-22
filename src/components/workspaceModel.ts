@@ -20,7 +20,7 @@ const CHOICE_KEY = "buddy.workspace";
 const NAMES_KEY = "buddy.workspaces";
 
 /** Views that look across workspaces, as in the web. */
-const IN_ALL = new Set(["today", "upcoming", "agenda", "day", "week", "month", "quarter", "plan"]);
+const IN_ALL = new Set(["today", "upcoming", "agenda", "day", "week", "month", "quarter", "plan", "objectives"]);
 
 export const allowedInAll = (view: string): boolean => IN_ALL.has(view);
 

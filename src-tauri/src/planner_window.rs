@@ -12,10 +12,7 @@ use tauri::{
     WebviewWindowBuilder, Window, WindowEvent,
 };
 
-use crate::{
-    desktop::{self, Page},
-    planner,
-};
+use crate::{desktop, planner};
 
 pub const LABEL: &str = "planner";
 const SETTING: &str = "planner-opens-in.txt";
@@ -269,7 +266,7 @@ pub fn hold_for_unsaved(app: &AppHandle) -> bool {
 pub fn handle_run_event(app: &AppHandle, event: RunEvent) {
     #[cfg(target_os = "macos")]
     if matches!(event, RunEvent::Reopen { .. }) && preferred(app) {
-        desktop::show_page(app, Page::Planner);
+        desktop::show_page(app, desktop::Page::Planner);
     }
     #[cfg(not(target_os = "macos"))]
     let _ = (app, event);
@@ -365,8 +362,7 @@ pub async fn planner_handoff(
 ) -> Result<(), String> {
     require_planner(&window)?;
     if to == Destination::Settings {
-        desktop::show_page(&app, Page::Settings);
-        desktop::settings_came_from_planner(&app);
+        desktop::show_settings_from_planner(&app);
         return Ok(());
     }
     let context = context.filter(|text| text.chars().count() <= 200);

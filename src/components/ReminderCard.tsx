@@ -32,7 +32,7 @@ function dueText(due: string): string {
 
 export function ReminderCard() {
   useTimeFormat();
-  const cardRef = useRef<HTMLDivElement>(null);
+  const shellRef = useRef<HTMLDivElement>(null);
   const [data, setData] = useState<Data>({ card: null, waiting: 0 });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -57,10 +57,15 @@ export function ReminderCard() {
     return () => window.removeEventListener("buddy-for-opentodo-reminders", load);
   }, [load]);
 
-  // The window appears once the card has been drawn and measured.
+  // The window appears once the card has been drawn and measured, and follows its height.
   useLayoutEffect(() => {
-    if (!data.card || !cardRef.current) return;
-    void invoke("reminder_resize", { height: cardRef.current.offsetHeight + 24 }).catch(() => undefined);
+    if (!data.card || !shellRef.current) return;
+    const shell = shellRef.current;
+    const report = () => void invoke("reminder_resize", { height: shell.offsetHeight }).catch(() => undefined);
+    report();
+    const observer = new ResizeObserver(report);
+    observer.observe(shell);
+    return () => observer.disconnect();
   }, [data, error]);
 
   const answer = useCallback(async (action: Action) => {
@@ -92,8 +97,8 @@ export function ReminderCard() {
   const id = card.id;
 
   return (
-    <div className="reminder-shell">
-      <div className="reminder-card" ref={cardRef} role="alertdialog" aria-label={`Reminder: ${card.title}`} key={`${card.id}:${card.fireAt}`}>
+    <div className="reminder-shell" ref={shellRef}>
+      <div className="reminder-card" role="alertdialog" aria-label={`Reminder: ${card.title}`} key={`${card.id}:${card.fireAt}`}>
         <header>
           <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3a5 5 0 0 0-5 5v3.500L3.500 14h13L15 11.500V8a5 5 0 0 0-5-5ZM8.200 16.500a2 2 0 0 0 3.600 0" /></svg>
           <span>Reminder · {instantText(card.fireAt)}</span>

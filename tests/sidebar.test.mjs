@@ -8,6 +8,7 @@ const suggestions = {
   projects: [project("w", "Work"), project("d", "Design", "w"), project("h", "Home"), project("r", "Release 2.0", "w"), project("o", "Orphan", "gone"), project("d2", "Design", "h")],
   labels: [{ id: "c", name: "call", color: null }, { id: "dw", name: "deep work", color: null }],
 };
+const views = [{ id: "v", name: "Deep work today", color: "#dc2626", groupBy: "due" }, { id: "v2", name: "Waiting", color: null, groupBy: "project" }];
 const shape = (rows) => rows.map((row) => [row.project.id, row.depth, row.count]);
 
 test("draws projects as a tree in the server's order", () => {
@@ -20,11 +21,12 @@ test("a folded project counts its sub-projects", () => {
     [["w", 0, 6], ["h", 0, 0], ["d2", 1, 0], ["o", 0, 0]]);
 });
 
-test("finds projects by their path and labels by name", () => {
+test("finds projects by their path, labels and views by name", () => {
   assert.equal(pathText(suggestions.projects, "r"), "Work › Release 2.0");
-  assert.deepEqual(findLists(suggestions, "find", "de").map((found) => found.id), ["d", "d2", "dw"]);
-  assert.deepEqual(findLists(suggestions, "projects", "work").map((found) => found.id), ["w", "d", "r"]);
-  assert.deepEqual(findLists(suggestions, "labels", "").map((found) => found.id), ["c", "dw"]);
+  assert.deepEqual(findLists(suggestions, views, "find", "de").map((found) => found.id), ["d", "d2", "dw", "v"]);
+  assert.deepEqual(findLists(suggestions, views, "projects", "work").map((found) => found.id), ["w", "d", "r"]);
+  assert.deepEqual(findLists(suggestions, views, "labels", "").map((found) => found.id), ["c", "dw"]);
+  assert.deepEqual(findLists(suggestions, views, "views", "").map((found) => found.id), ["v", "v2"]);
 });
 
 test("files a new line into the open list", () => {
@@ -32,12 +34,15 @@ test("files a new line into the open list", () => {
   assert.equal(listToken(suggestions, { kind: "project", id: "d2" }), "#Home/Design");
   assert.equal(listToken(suggestions, { kind: "label", id: "dw" }), "@deep-work");
   assert.equal(listToken(suggestions, { kind: "label", id: "gone" }), undefined);
+  // The filter of a view is not a place to file into.
+  assert.equal(listToken(suggestions, { kind: "view", id: "v" }), undefined);
 });
 
 test("g reaches the lists", () => {
   assert.equal(chordStep(true, { key: "/" }).to, "find");
   assert.equal(chordStep(true, { key: "P" }).to, "projects");
   assert.equal(chordStep(true, { key: "l" }).to, "labels");
+  assert.equal(chordStep(true, { key: "V" }).to, "views");
   assert.equal(chordStep(true, { key: "p" }).to, undefined);
 });
 
@@ -46,8 +51,8 @@ test("keeps favourites in the order added and skips those that are not here", ()
   const added = toggleFavourite(toggleFavourite(none, { kind: "label", id: "c" }), { kind: "project", id: "h" });
   assert.deepEqual(added.favourites, ["label:c", "project:h"]);
   assert.equal(isFavourite(added, { kind: "project", id: "h" }), true);
-  const stored = { favourites: [...added.favourites, "project:elsewhere", "view:v", "nonsense"] };
-  assert.deepEqual(favouriteLists(suggestions, stored).map((item) => item.name), ["call", "Home"]);
+  const stored = { favourites: [...added.favourites, "project:elsewhere", "view:v", "view:gone", "nonsense"] };
+  assert.deepEqual(favouriteLists(suggestions, views, stored).map((item) => item.name), ["call", "Home", "Deep work today"]);
   assert.deepEqual(toggleFavourite(added, { kind: "label", id: "c" }).favourites, ["project:h"]);
 });
 

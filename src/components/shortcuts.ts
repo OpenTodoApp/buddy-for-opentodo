@@ -2,7 +2,7 @@
 
 import type { Finding } from "./sidebarModel";
 
-export type PlannerView = "today" | "upcoming" | "anytime" | "habits" | "notes" | "trash" | "inbox" | "agenda" | "day" | "week" | "month" | "quarter" | "plan";
+export type PlannerView = "today" | "upcoming" | "anytime" | "habits" | "objectives" | "notes" | "trash" | "inbox" | "agenda" | "day" | "week" | "month" | "quarter" | "plan";
 
 /** A place the Planner can be opened on: a view, or its sidebar looking for a list. */
 export type PlannerEntry = PlannerView | Finding | "workspaces";
@@ -17,6 +17,7 @@ export const GO_TO: readonly { key: string; label?: string; to: Destination; nam
   { key: "n", to: "anytime", name: "Anytime" },
   { key: "h", to: "habits", name: "Habits" },
   { key: "e", to: "notes", name: "Notes" },
+  { key: "o", to: "objectives", name: "Objectives" },
   { key: "x", to: "trash", name: "Trash" },
   { key: "A", label: "⇧A", to: "agenda", name: "Agenda" },
   { key: "d", to: "day", name: "Day" },
@@ -28,6 +29,7 @@ export const GO_TO: readonly { key: string; label?: string; to: Destination; nam
   { key: "/", to: "find", name: "Find a list" },
   { key: "P", label: "⇧P", to: "projects", name: "Projects" },
   { key: "l", to: "labels", name: "Labels" },
+  { key: "V", label: "⇧V", to: "views", name: "Views" },
   { key: "W", label: "⇧W", to: "workspaces", name: "Switch workspace" },
   { key: "s", to: "settings", name: "Settings" },
 ];
@@ -125,13 +127,17 @@ export function plannerShortcuts(mod: string): ShortcutSection[] {
       keys: [["j / k", "Move down and up"], ["c", "Check in, or add the step of an amount"], ["Enter or a", "Another amount, and correct the last days"], ["Esc", "Close the habit"]],
     },
     {
+      name: "Objectives",
+      keys: [["j / k", "Move down and up"], ["a", "Add one for the chosen period, or this week"], ["Enter", "Change the text"], ["Space or c", "Done, or open again"], ["m", "Carry it over"], ["Alt ↑ ↓", "Move it up or down (Option on a Mac)"], ["⌫", "Drop it, after a question"]],
+    },
+    {
       name: "Notes",
       keys: [["j / k", "Move down and up"], ["Space / ⇧ Space", "Scroll the note"], ["e / s / p", "Edit, Split, or Preview"], [`${mod} S / Esc`, "Save the text being written"], ["n", "New note"], ["t", "Today's daily note"], ["c", "Show or hide the calendar"], ["v", "Show the notes as a list or as the Journal"], ["← → ↑ ↓", "In the Journal: the day before or after, the week before or after"], ["Enter", "In the Journal: write in the chosen day, or create its note"], [`${mod} O`, "Open the note in OpenTodo"]],
     },
     GO_SECTION,
     {
       name: "Sidebar",
-      keys: [["h", "Move to it, on the open view"], ["[", "Hide or show it"], ["← / →", "Fold sub-projects"], ["f", "Add the open project or label to Favourites, or remove it"], ["e", "Edit the open project or label"], ["i", "See the activity of the open project"], ["⇧ S", "Add a section to the open project"]],
+      keys: [["h", "Move to it, on the open view"], ["[", "Hide or show it"], ["← / →", "Fold sub-projects"], ["f", "Add the open project, label, or view to Favourites, or remove it"], ["e", "Edit the open project or label"], ["i", "See the activity of the open project"], ["⇧ S", "Add a section to the open project"]],
     },
     {
       name: "Everywhere",
@@ -144,7 +150,7 @@ export function calendarShortcuts(mod: string): ShortcutSection[] {
   return [
     {
       name: "On the calendar",
-      keys: [["Arrows", "Select: a day left or right, the next item up or down; in Month and Plan, a week up or down"], ["j / k", "Select the previous or next item"], ["Enter", "Open"], ["p", "Pick up the selected task; then the arrows move it: 15 minutes or a day; in Month and Plan, a day or a week"], ["⇧ ↑ ↓", "Length: 15 minutes"], ["⇧ ← →", "Last day of a task over several days"], [mod === "⌘" ? "⌥ ⇧ ← →" : "Alt ⇧ ← →", "Its first day"], ["Enter / Esc", "Save or cancel a move"], ["u", "Remove the time"], ["⇧ K", "Skip a repeating date"], ["[ / ]", "Previous or next"], ["t", "Today"], ["q", "Add a task on this day"], ["l", "Plan from the Inbox, in Plan; show the Inbox to drag from, in Day and Week"], ["PgUp / PgDn", "A month, in Quarter"], ["Home / End", "Ends of the month, in Quarter"], ["v", "View menu"], ["a", "Choose calendars"]],
+      keys: [["Arrows", "Select: a day left or right, the next item up or down; in Month and Plan, a week up or down"], ["j / k", "Select the previous or next item"], ["Enter", "Open"], ["p", "Pick up the selected task; then the arrows move it: 15 minutes or a day; in Month and Plan, a day or a week"], ["⇧ ↑ ↓", "Length: 15 minutes"], ["⇧ ← →", "Last day of a task over several days"], [mod === "⌘" ? "⌥ ⇧ ← →" : "Alt ⇧ ← →", "Its first day"], ["Enter / Esc", "Save or cancel a move"], ["u", "Remove the time"], ["⇧ K", "Skip a repeating date"], ["[ / ]", "Previous or next"], ["t", "Today"], ["q", "Add a task on this day"], ["l", "Plan from the Inbox, in Plan; show the Inbox to drag from, in Day and Week"], ["o", "The objectives above the Plan; Esc goes back"], ["PgUp / PgDn", "A month, in Quarter"], ["Home / End", "Ends of the month, in Quarter"], ["v", "View menu"], ["a", "Choose calendars"]],
     },
     { name: "This task", keys: [...TASK_KEYS, ["F2", "Edit the title"]] },
     GO_SECTION,
