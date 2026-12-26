@@ -10,8 +10,8 @@ use std::{
 };
 
 use crate::{
-    help, installed_app, planner, planner_window, reminders, search, timer, tray_panel, tray_tasks,
-    updates,
+    browser, help, installed_app, planner, planner_window, reminders, search, timer, tray_panel,
+    tray_tasks, updates,
 };
 use opentodo_core::ServerOrigin;
 use reqwest::Url;
@@ -1255,8 +1255,7 @@ pub(crate) fn show_without_focus(app: &AppHandle, window: &WebviewWindow) -> Res
 
 fn open_external_url(url: &Url) -> Result<(), String> {
     require_web_address(url)?;
-    tauri_plugin_opener::open_url(url.as_str(), None::<&str>)
-        .map_err(|_| "Could not open the OpenTodo web page.".to_owned())
+    browser::open(url.as_str()).map_err(|_| "Could not open the OpenTodo web page.".to_owned())
 }
 
 fn require_web_address(url: &Url) -> Result<(), String> {
