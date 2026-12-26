@@ -513,6 +513,7 @@ case "shortcut_availability": return { wayland: location.search.includes("waylan
       }
       case "get_tray_refresh": return 5;
       case "get_search_completed": return false;
+      case "get_tray_click_planner": return false;
       case "get_link_target": return { prefersApp: true, appFound: true };
       case "get_update_status": return { current: "0.4.1-alpha.1", available: scene === "trayupdate" ? "0.7.0-alpha.1" : null, enabled: true, canInstall: true };
       case "get_timer_in_tray": case "get_reminders_enabled": return true;
