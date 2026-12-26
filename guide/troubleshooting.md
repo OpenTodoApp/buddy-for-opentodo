@@ -37,7 +37,7 @@ The Planner reads your tasks, projects, labels, and calendar from your server, a
 
 ## The tray icon is missing
 
-On GNOME you may need an extension for status icons. On Windows look behind the **^** arrow.
+On Linux, the panel must support StatusNotifierItem icons: KDE Plasma does, GNOME needs an extension such as AppIndicator, and a panel with only the older system tray needs a bridge such as snixembed. On Windows look behind the **^** arrow.
 
 ## Questions
 

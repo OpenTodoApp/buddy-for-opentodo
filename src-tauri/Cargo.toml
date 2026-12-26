@@ -38,3 +38,7 @@ tauri-nspanel = "2.1.1"
 
 [target.'cfg(any(windows, target_os = "linux"))'.dependencies]
 tauri-plugin-single-instance = "2"
+
+# StatusNotifierItem over D-Bus: unlike libappindicator, it reports clicks on the tray icon.
+[target.'cfg(target_os = "linux")'.dependencies]
+tauri = { version = "2.13", features = ["linux-ksni"] }

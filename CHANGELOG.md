@@ -12,6 +12,7 @@ This changelog records user-visible changes. Releases follow [Semantic Versionin
 
 ### Fixed
 
+- On Linux, a left click on the tray icon opens and closes the task panel, as on macOS and Windows; the menu is on the right click. Before, both opened the menu. A panel that has only the older system tray no longer shows the icon, and the running timer is in the icon's tooltip instead of beside it.
 - On Linux, Quick Add, Settings, Account and the Planner page no longer leave a transparent margin around the card. A compositor that draws a focus frame behind the window, such as niri, showed it as a coloured border (#80).
 - On Linux, a reminder and the tray's task panel have no transparent margin either, and a reminder no longer leaves an empty space below its card (#80).
 - Settings opened from the tray now closes with one press of Escape instead of going to Quick Add first. Opened from Quick Add or the Planner, it still goes back there, and its back button says which (#80).
