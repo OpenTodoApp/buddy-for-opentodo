@@ -9,6 +9,7 @@ use std::{
     },
 };
 
+use crate::capture_position::{self, CapturePosition, CapturePositionSetting};
 use crate::{
     browser, help, installed_app, planner, planner_window, reminders, search, timer, tray_panel,
     tray_tasks, updates,
@@ -19,8 +20,7 @@ use serde::{Deserialize, Serialize};
 use tauri::{
     menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    AppHandle, LogicalSize, Manager, PhysicalPosition, State, WebviewUrl, WebviewWindow,
-    WebviewWindowBuilder,
+    AppHandle, LogicalSize, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
 };
 #[cfg(target_os = "macos")]
 use tauri_nspanel::{
@@ -64,6 +64,7 @@ const PLANNER_SHORTCUT_FILE: &str = "open-planner-shortcut.txt";
 const REMOVED_SHORTCUT: &str = "none";
 const SEARCH_COMPLETED_FILE: &str = "search-completed.txt";
 const LINK_TARGET_FILE: &str = "open-links-in.txt";
+const CAPTURE_POSITION_FILE: &str = "quick-add-position.txt";
 const CAPTURE_ACTIVATION_SCRIPT: &str =
     "window.dispatchEvent(new Event('buddy-for-opentodo-activate-capture'));";
 
@@ -655,7 +656,7 @@ pub fn initialize(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>
         .tooltip("Buddy for OpenTodo (Unofficial)")
         .menu(&menu);
 
-    // A left click opens the task panel; the menu stays on the right button.
+    // A left click opens the task panel or the Planner; the menu stays on the right button.
     let tray = tray
         .show_menu_on_left_click(false)
         .on_tray_icon_event(|tray, event| {
@@ -667,7 +668,7 @@ pub fn initialize(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>
                 ..
             } = event
             {
-                tray_panel::toggle(tray.app_handle(), position, rect);
+                tray_panel::clicked(tray.app_handle(), position, rect);
             }
         });
 
@@ -836,7 +837,7 @@ fn request_page(app: &AppHandle, page: Page) {
 
 /// Where the floating window sits: the spot the user chose by dragging it, and
 /// the one it was last given, to tell the two apart. Both are the horizontal
-/// center and the top edge, in physical pixels.
+/// center and the top edge, in desktop units (see `capture_position`).
 #[derive(Clone, Copy, Debug, Default)]
 struct Anchor {
     chosen: Option<(i32, i32)>,
@@ -872,7 +873,8 @@ fn place(
 }
 
 /// Sizes the floating window for a page, within the screen it is on, and places it.
-fn fit_page(window: &WebviewWindow, page: Page) -> Shift {
+/// `opening` is the user's choice of where it appears, given only while it is hidden.
+fn fit_page(window: &WebviewWindow, page: Page, opening: Option<CapturePosition>) -> Shift {
     let state = window.state::<DesktopState>();
     if let Ok(mut current) = state.page.lock() {
         *current = page;
@@ -885,10 +887,21 @@ fn fit_page(window: &WebviewWindow, page: Page) -> Shift {
             height = *fitted;
         }
     }
-    let monitor = window
-        .current_monitor()
-        .ok()
-        .flatten()
+    let app = window.app_handle();
+    let pointer = match opening {
+        Some(CapturePosition::Pointer | CapturePosition::PointerCenter) => {
+            capture_position::pointer(app)
+        }
+        _ => None,
+    };
+    let (pointer, monitor) =
+        pointer.map_or((None, None), |(at, monitor)| (Some(at), Some(monitor)));
+    let monitor = monitor
+        .or_else(|| match opening {
+            Some(CapturePosition::MainCenter) => window.primary_monitor().ok().flatten(),
+            _ => None,
+        })
+        .or_else(|| window.current_monitor().ok().flatten())
         .or_else(|| window.primary_monitor().ok().flatten());
     let Some(monitor) = monitor else {
         let _ = window.set_size(LogicalSize::new(width, height));
@@ -899,12 +912,9 @@ fn fit_page(window: &WebviewWindow, page: Page) -> Shift {
     let logical = area.size.to_logical::<f64>(scale);
     width = width.min(logical.width - 24.0);
     height = height.min(logical.height - 24.0);
-    let physical = |value: f64| (value * scale).round() as i32;
-    let before = window
-        .outer_position()
-        .ok()
-        .zip(window.outer_size().ok())
-        .map(|(position, size)| (position.x + size.width as i32 / 2, position.y));
+    let unit = capture_position::units_per_logical(scale);
+    let units = |value: f64| (value * unit).round() as i32;
+    let before = capture_position::top_center(window);
     let Ok(mut anchor) = state.anchor.lock() else {
         return Shift::default();
     };
@@ -914,26 +924,32 @@ fn fit_page(window: &WebviewWindow, page: Page) -> Shift {
             anchor.chosen = Some(now);
         }
     }
-    let size = (physical(width), physical(height));
+    if let Some(opening) = opening {
+        anchor.chosen = opening.anchor(anchor.chosen, pointer);
+    }
+    let size = (units(width), units(height));
     let (x, y) = place(
         anchor.chosen,
         size,
-        physical(PAGE_LIMIT.1.min(logical.height - 24.0)),
-        (
-            area.position.x,
-            area.position.y,
-            area.size.width as i32,
-            area.size.height as i32,
+        units(PAGE_LIMIT.1.min(logical.height - 24.0)),
+        capture_position::desktop_rect(
+            (area.position.x, area.position.y),
+            (area.size.width, area.size.height),
+            scale,
         ),
     );
     let after = (x + size.0 / 2, y);
     anchor.placed = Some(after);
     drop(anchor);
+    // Moved first as well, so that it is sized with the factor of the screen it goes to.
+    if opening.is_some_and(|opening| opening != CapturePosition::Last) {
+        capture_position::move_to(window, (x, y));
+    }
     let _ = window.set_size(LogicalSize::new(width, height));
-    let _ = window.set_position(PhysicalPosition::new(x, y));
+    capture_position::move_to(window, (x, y));
     before.map_or_else(Shift::default, |before| Shift {
-        dx: f64::from(before.0 - after.0) / scale,
-        dy: f64::from(before.1 - after.1) / scale,
+        dx: f64::from(before.0 - after.0) / unit,
+        dy: f64::from(before.1 - after.1) / unit,
     })
 }
 
@@ -946,13 +962,16 @@ fn fit_requested(window: &WebviewWindow) {
         .lock()
         .ok()
         .and_then(|page| *page);
-    fit_page(window, requested.unwrap_or(Page::Capture));
+    // A window already on screen stays where it is.
+    let opening = (!window.is_visible().unwrap_or(false))
+        .then(|| capture_position_choice(window.app_handle()));
+    fit_page(window, requested.unwrap_or(Page::Capture), opening);
 }
 
 #[tauri::command]
 pub fn set_capture_page(window: WebviewWindow, page: Page) -> Result<Shift, String> {
     require_capture_window(&window)?;
-    Ok(fit_page(&window, page))
+    Ok(fit_page(&window, page, None))
 }
 
 /// Linux only: sizes Quick Add to what it shows, so that a compositor's outline
@@ -1391,6 +1410,37 @@ fn save_shortcut(app: &AppHandle, file_name: &str, shortcut: Option<&str>) -> Re
         shortcut.unwrap_or(REMOVED_SHORTCUT),
         "Could not save the shortcut",
     )
+}
+
+fn capture_position_choice(app: &AppHandle) -> CapturePosition {
+    read_shortcut(app, CAPTURE_POSITION_FILE)
+        .and_then(|value| CapturePosition::parse(&value))
+        .unwrap_or_default()
+}
+
+#[tauri::command]
+pub fn get_capture_position(
+    app: AppHandle,
+    window: WebviewWindow,
+) -> Result<CapturePositionSetting, String> {
+    require_capture_window(&window)?;
+    Ok(capture_position::setting(capture_position_choice(&app)))
+}
+
+#[tauri::command]
+pub fn set_capture_position(
+    app: AppHandle,
+    window: WebviewWindow,
+    position: CapturePosition,
+) -> Result<CapturePositionSetting, String> {
+    require_capture_window(&window)?;
+    let path = settings_path(&app, CAPTURE_POSITION_FILE)?;
+    write_atomic(
+        &path,
+        position.name(),
+        "Could not save where Quick Add opens",
+    )?;
+    Ok(capture_position::setting(position))
 }
 
 /// Completed tasks stay out of search unless the user asks for them.

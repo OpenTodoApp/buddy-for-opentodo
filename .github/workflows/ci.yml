@@ -22,7 +22,10 @@ jobs:
       fail-fast: false
       matrix:
         os: [macos-latest, windows-latest, ubuntu-24.04]
-    runs-on: ${{ matrix.os }}
+    # The required check keeps its name. It runs on an Intel image while GitHub
+    # has no Apple silicon runners to give out.
+    name: checks (${{ matrix.os }})
+    runs-on: ${{ matrix.os == 'macos-latest' && 'macos-15-intel' || matrix.os }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7

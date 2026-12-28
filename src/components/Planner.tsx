@@ -26,6 +26,7 @@ import { SearchEverything } from "./SearchEverything";
 import { Sidebar } from "./Sidebar";
 import { BulkBar } from "./BulkBar";
 import { ListForm } from "./ListForm";
+import { ListMenu, type ListMenuAt } from "./ListMenu";
 import { Habits, type HabitsHandle } from "./Habits";
 import { Trash, type TrashHandle } from "./Trash";
 import { Notes, type NotesHandle } from "./Notes";
@@ -35,7 +36,7 @@ import type { ObjectiveChange } from "./objectivesModel";
 import { useSectionDrag } from "./useSectionDrag";
 import { manualOrder, slotForStep, slotNear, type Slot, type Step } from "./reorderModel";
 import { editList, newLabel, newProject, newSection, renameSection, type ListForm as Form } from "./manageModel";
-import { isFavourite, listToken, pathText, readSidebar, subProjects, toggleFavourite, writeSidebar, type Finding, type ListCounts, type ListRef, type SavedView, type SidebarChoices } from "./sidebarModel";
+import { goesWith, isFavourite, listToken, pathText, readSidebar, subProjects, toggleFavourite, writeSidebar, type Finding, type ListAction, type ListCounts, type ListRef, type SavedView, type SidebarChoices } from "./sidebarModel";
 import { formatDay, type TaskMenu } from "./TaskProperties";
 import { NotificationBell } from "./NotificationBell";
 import { TaskView } from "./TaskView";
@@ -315,6 +316,8 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
   const lastIndex = useRef(0);
   const [confirmMove, setConfirmMove] = useState(false);
   const [form, setForm] = useState<Form | null>(null);
+  /** The menu of a list in the sidebar. */
+  const [listMenu, setListMenu] = useState<ListMenuAt | null>(null);
   /** The task whose section is being chosen. */
   const [filing, setFiling] = useState<PlanRow | null>(null);
   const popoverRef = useRef<HTMLDivElement>(null);
@@ -841,6 +844,7 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
     setSelected(null);
     setDating(null);
     setConfirmMove(false);
+    setListMenu(null);
   };
 
   // A workspace that turned the calendar off, and All workspaces, offer fewer views.
@@ -896,11 +900,26 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
   const editOpenList = () => {
     if (data && list && list.kind !== "view") setForm(editList(data.suggestions, list.kind, list.id));
   };
+  const chooseFromMenu = (target: ListRef, action: ListAction) => {
+    setListMenu(null);
+    if (action === "favourite") chooseSidebar(toggleFavourite(sidebar, target));
+    else if (data && target.kind !== "view") {
+      const made = editList(data.suggestions, target.kind, target.id);
+      setForm(made && { ...made, from: action });
+    }
+  };
+  // Another list may have been opened while the change was on its way.
+  const openNow = useRef(list);
+  openNow.current = list;
+  /** A list that is gone closes when it, or one of its sub-projects, is open; any other view stays. */
+  const leaveGone = (gone: ListRef) => {
+    if (goesWith(data?.suggestions.projects ?? [], openNow.current, gone)) changeView("today");
+  };
   // The first workspace is the default one.
   const otherWorkspace = data && workspaces.length > 1 && data.workspace !== workspaces[0]?.id ? data.workspace : undefined;
   const savedList = (made: Form, id: string, archived: boolean) => {
-    setForm(null);
-    if (archived) changeView("today");
+    setForm((open) => (open === made ? null : open));
+    if (archived) leaveGone({ kind: "project", id });
     else if (!made.id && made.title === "New project" && !otherWorkspace) openList({ kind: "project", id });
     else if (!made.id && made.title === "New label") openList({ kind: "label", id });
     void load();
@@ -916,9 +935,10 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
   };
 
   const deletedList = (made: Form) => {
-    setForm(null);
-    // A project or label that was open is gone; a section's list stays.
-    if (made.removable?.kind !== "section") changeView("today");
+    setForm((open) => (open === made ? null : open));
+    // A section's list stays.
+    const kind = made.removable?.kind;
+    if (made.id && (kind === "project" || kind === "label")) leaveGone({ kind, id: made.id });
     setToast({ text: made.removable?.kind === "project" ? "Moved to the Trash." : "Deleted." });
     void load();
   };
@@ -1066,7 +1086,7 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
     // An open task handles its own keys.
     if (opened || searching) return;
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.isComposing || switching || notesRef.current?.drawing()) return;
+      if (event.defaultPrevented || event.isComposing || switching || listMenu || notesRef.current?.drawing()) return;
       const modifier = event.metaKey || event.ctrlKey;
       const key = event.key.toLowerCase();
       const index = visible.findIndex((row) => row.id === selected);
@@ -1201,6 +1221,12 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
     : undefined);
   const title = view === "list" ? listEntry?.name ?? "" : VIEWS.find((item) => item.id === view)?.name ?? "";
   const children = list?.kind === "project" && data ? subProjects(data.suggestions.projects, list.id) : [];
+  const menuEntry = listMenu && data
+    ? (listMenu.list.kind === "project" ? data.suggestions.projects : listMenu.list.kind === "label" ? data.suggestions.labels : data.views).find((entry) => entry.id === listMenu.list.id)
+    : undefined;
+  // Its list may have gone in a refresh.
+  const menuLost = listMenu !== null && !menuEntry;
+  useEffect(() => { if (menuLost) setListMenu(null); }, [menuLost]);
   const datingRow = dating ? everyRow.find((row) => row.id === dating.id) : undefined;
 
   // A column nothing in this view fills gives its room to the titles.
@@ -1399,6 +1425,10 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
           onOpen={openList}
           onFinding={setFinding}
           onNew={(kind) => data && setForm(kind === "project" ? newProject(otherWorkspace !== undefined) : newLabel(data.suggestions, otherWorkspace))}
+          onMenu={(at) => {
+            // A dialog leaves the sidebar behind it alone.
+            if (!help && !document.querySelector("[aria-modal=true]")) setListMenu(at);
+          }}
           onPlaceLabel={(id, slot) => placeItem("label", id, slot)}
           onPlaceProject={(id, slot) => placeItem("project", id, slot)}
         >
@@ -1729,6 +1759,17 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
         </>
       )}
 
+      {listMenu && menuEntry && (
+        <ListMenu
+          key={`${listMenu.list.kind}:${listMenu.list.id}`}
+          at={listMenu}
+          name={menuEntry.name}
+          favourite={isFavourite(sidebar, listMenu.list)}
+          onChoose={(action) => chooseFromMenu(listMenu.list, action)}
+          onClose={() => setListMenu(null)}
+        />
+      )}
+
       {activityOf && !opened && (
         <div className="planner-modal" role="dialog" aria-modal="true" aria-label="Activity" onMouseDown={(event) => { if (event.target === event.currentTarget) setActivityOf(null); }}>
           <section className="capture-card search-everything" onKeyDown={(event) => { if (event.key === "Escape") { event.stopPropagation(); setActivityOf(null); } }}>
@@ -1791,7 +1832,7 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
         </div>
       )}
 
-      {form && <ListForm form={form} onArchiveSection={(made) => shelveSection(made.id!, made.name, true)} onDeleted={deletedList} onSaved={(id, archived) => savedList(form, id, archived)} onClose={() => setForm(null)} />}
+      {form && <ListForm key={`${form.from} ${form.title} ${form.id}`} form={form} onArchiveSection={(made) => shelveSection(made.id!, made.name, true)} onDeleted={deletedList} onSaved={(id, archived) => savedList(form, id, archived)} onClose={() => setForm(null)} />}
 
       {filing && (
         <SectionPicker title={filing.title} choices={sectionChoices} current={filing.section ?? null} onChoose={(section) => fileUnder(filing, section)} onClose={() => setFiling(null)} />

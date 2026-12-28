@@ -7,6 +7,7 @@
 - **⌘⇧Space** on macOS, **Ctrl+Shift+Space** on Windows and Linux (you can change it).
 - Or **Quick Add** in the tray menu.
 - On a Linux desktop that grants no global shortcuts (Wayland), a command: `buddy --quick-add`. See [Linux](getting-started.md#linux).
+- **Quick Add opens**, in Settings, chooses where it appears: where you left it (the default), the center of the screen with the pointer, at the pointer, or the center of the main screen. The floating Planner and Settings open there too. On Wayland the desktop places windows, so there is no choice.
 - **Esc** closes it. Clicking elsewhere closes it too, unless it is pinned.
 
 ## Write a task

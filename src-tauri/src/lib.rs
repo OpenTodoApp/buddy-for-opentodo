@@ -5,6 +5,7 @@ mod app_menu;
 mod browser;
 mod calendar;
 mod calendar_subscriptions;
+mod capture_position;
 mod channels;
 mod connected_apps;
 mod daily;
@@ -794,6 +795,8 @@ pub fn run() {
             planner_window::take_handoff,
             planner_window::get_planner_window,
             planner_window::set_planner_window,
+            tray_panel::get_tray_click_planner,
+            tray_panel::set_tray_click_planner,
             dock_icon::get_hide_dock_icon,
             dock_icon::set_hide_dock_icon,
             notes::open_note_link,
@@ -840,6 +843,8 @@ pub fn run() {
             desktop::shortcut_availability,
             desktop::get_daily_shortcut,
             desktop::return_to_planner_window,
+            desktop::get_capture_position,
+            desktop::set_capture_position,
             desktop::set_daily_shortcut,
             desktop::get_planner_shortcut,
             desktop::set_planner_shortcut,

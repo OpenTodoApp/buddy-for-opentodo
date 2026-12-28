@@ -125,7 +125,7 @@ The sidebar lists your projects, as a tree, and your labels, in the order OpenTo
 
 <img src="images/project.png" alt="A project opened from the sidebar, its tasks grouped by section" width="860">
 
-To keep a project or a label at the top of the sidebar, open it and press `f`, or choose the star beside its name; the same again removes it. These **Favourites** belong to Buddy on this computer: they are not the favourites of the OpenTodo web app, and neither changes the other.
+To keep a project or a label at the top of the sidebar, open it and press `f`, or choose the star beside its name; the same again removes it, and so does its menu in the sidebar. These **Favourites** belong to Buddy on this computer: they are not the favourites of the OpenTodo web app, and neither changes the other.
 
 | Key | Does |
 | --- | --- |
@@ -178,6 +178,8 @@ These two lists start ordered by date and priority, as the button at the top rig
 The **+** beside **Projects** or **Labels** creates one, with a name and a colour. On an open project or label, `e` or the pencil renames it or changes its colour; a project, label, or section can also be deleted there, after Buddy asks (a project goes to the OpenTodo Trash and comes back from Buddy's Trash; a section leaves its open tasks under No section; a label cannot be undone here), and a project can be archived there, together with its sub-projects, and is brought back in OpenTodo. In a project, **Add section** (or **⇧ S**) adds a section and **Rename** on its heading renames it.
 
 **Archive** in that same window (OpenTodo 1.24 or later) puts a finished section away: it leaves the project's list with its tasks and waits in the folded **Archived sections** at the end. Open that heading to see it, and press **Unarchive** to bring it back; **⌘ Z** undoes either. The tasks themselves do not change, so one with a date still shows in Today and Upcoming.
+
+A right click on a project or a label in the sidebar offers the same without opening it: **Rename**, **Add to Favourites**, **Archive** for a project, and **Delete**. A saved view offers Favourites only. From the keyboard, press `h` to move to the sidebar, then **⇧ F10** or the menu key on a list; the arrows choose and Escape closes. The list you are working in stays open, unless it is the one you archived or deleted, or a sub-project of it.
 
 Drag a project, or press **Alt ↑ ↓** on it, to move it among the projects of the same parent; to give it another parent, use OpenTodo. Sub-projects and Inbox sections are made in OpenTodo. With a shared project, OpenTodo lets only its owner or an admin change or archive it, and says so if you cannot. A new project always goes to your default workspace.
 

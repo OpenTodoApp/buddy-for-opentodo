@@ -477,6 +477,8 @@ window.__TAURI_INTERNALS__ = {
       case "server_status": return { status: "ok", version: "v1.17.2", milliseconds: 84 };
       case "unplan_task": return { applied: true, task: { ...taskFor(args.taskId), due: null } };
       case "get_planner_window": return false;
+      case "get_capture_position": return { position: "last", available: true };
+      case "set_capture_position": return { position: args.position, available: true };
       case "whats_new_due": return scene === "whatsnew";
       case "set_planner_window": return args.enabled;
       case "planner_load": return keepCompleted(structuredClone(inSpaces({ ...planner, focus: focus(), counts, views, schedule: calendarData(day(0), day(0)), list: args?.list ? (args.list.kind === "anytime" ? anytimeList() : args.list.kind === "view" ? viewList(args.list.id) : designList()) : null, calendar: args?.from ? calendarData(args.from, args.to) : null }, args?.workspace)));
@@ -521,6 +523,7 @@ case "shortcut_availability": return { wayland: location.search.includes("waylan
       }
       case "get_tray_refresh": return 5;
       case "get_search_completed": return false;
+      case "get_tray_click_planner": return false;
       case "get_link_target": return { prefersApp: true, appFound: true };
       case "get_update_status": return { current: "0.4.1-alpha.1", available: scene === "trayupdate" ? "0.7.0-alpha.1" : null, enabled: true, canInstall: true };
       case "get_timer_in_tray": case "get_reminders_enabled": return true;
