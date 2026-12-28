@@ -151,7 +151,7 @@ jobs:
 
       - name: Keep the Windows program for the portable build
         if: runner.os == 'Windows'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: windows-program
           path: target/release/buddy-for-opentodo.exe
