@@ -8,7 +8,7 @@
 
 Start one with `y` on a task, with **⌘ T** on a search result, or with `>t` in Quick Add. Stop it with the same key, with `>s`, or from the tray panel. Timers are OpenTodo's own, so they also show in the web app.
 
-The running timer appears beside the tray icon on macOS and in the icon's tooltip on Windows. You can turn that off in Settings.
+The running timer appears beside the tray icon on macOS and in the icon's tooltip on Windows and Linux. You can turn that off in Settings.
 
 ## Reminders
 
@@ -38,9 +38,9 @@ Know the limits:
 
 A left click on the tray icon opens overdue and today's tasks with the running timer. Complete or time a task with one click, open it, or undo a completion.
 
-On Linux, desktop environments do not report the click: choose **Show Tasks** in the tray menu.
+On Linux, a desktop that does not pass on the click opens the menu instead: choose **Show Tasks** there.
 
-The menu (right click on macOS and Windows) offers Quick Add, Show Tasks, Open Planner, Open OpenTodo, Settings, and Quit.
+The menu (right click) offers Quick Add, Show Tasks, Open Planner, Open OpenTodo, Settings, and Quit.
 
 Closing a window only hides it. **Quit** in the menu ends the app.
 

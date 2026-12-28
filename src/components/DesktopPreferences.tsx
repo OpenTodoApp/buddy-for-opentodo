@@ -571,7 +571,7 @@ export function DesktopPreferences({ onChangeAccount, onSignedOut }: { onChangeA
         <section className="shortcut-setting" aria-labelledby="timer-setting-title">
           <div>
             <h2 id="timer-setting-title">Running timer</h2>
-            <p>Shows the timed task beside the tray icon. Windows shows it in the icon's tooltip.</p>
+            <p>Shows the timed task beside the tray icon. Windows and Linux show it in the icon's tooltip.</p>
           </div>
           <label className="settings-check">
             <input

@@ -17,11 +17,9 @@ use crate::{
 use opentodo_core::ServerOrigin;
 use reqwest::Url;
 use serde::{Deserialize, Serialize};
-#[cfg(not(target_os = "linux"))]
-use tauri::tray::{MouseButton, MouseButtonState, TrayIconEvent};
 use tauri::{
     menu::{Menu, MenuItem, PredefinedMenuItem},
-    tray::TrayIconBuilder,
+    tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     AppHandle, LogicalSize, Manager, State, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
 };
 #[cfg(target_os = "macos")]
@@ -550,6 +548,15 @@ pub fn clear_server_origin(app: &AppHandle, state: &DesktopState) -> Result<(), 
     }
 }
 
+/// Without a session bus Linux has no tray icon, but the windows still work.
+fn without_tray(error: tauri::Error) -> tauri::Result<()> {
+    if cfg!(target_os = "linux") {
+        eprintln!("Could not create the tray icon: {error}");
+        return Ok(());
+    }
+    Err(error)
+}
+
 pub fn initialize(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let state = app.state::<DesktopState>();
     let [stored_shortcut, show_main_shortcut, note_shortcut, daily_shortcut, planner_shortcut] =
@@ -650,19 +657,18 @@ pub fn initialize(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>
         .menu(&menu);
 
     // A left click opens the task panel; the menu stays on the right button.
-    // Linux reports no clicks, so the menu opens the panel there.
-    #[cfg(not(target_os = "linux"))]
     let tray = tray
         .show_menu_on_left_click(false)
         .on_tray_icon_event(|tray, event| {
             if let TrayIconEvent::Click {
                 button: MouseButton::Left,
                 button_state: MouseButtonState::Up,
+                position,
                 rect,
                 ..
             } = event
             {
-                tray_panel::toggle(tray.app_handle(), rect);
+                tray_panel::toggle(tray.app_handle(), position, rect);
             }
         });
 
@@ -697,7 +703,9 @@ pub fn initialize(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>
         }
         _ => {}
     })
-    .build(app)?;
+    .build(app)
+    .map(drop)
+    .or_else(without_tray)?;
     if let Err(error) = tray_panel::create(app.handle()) {
         eprintln!("{error}");
     }
