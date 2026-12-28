@@ -469,6 +469,8 @@ window.__TAURI_INTERNALS__ = {
       case "server_status": return { status: "ok", version: "v1.17.2", milliseconds: 84 };
       case "unplan_task": return { applied: true, task: { ...taskFor(args.taskId), due: null } };
       case "get_planner_window": return false;
+      case "get_capture_position": return { position: "last", available: true };
+      case "set_capture_position": return { position: args.position, available: true };
       case "whats_new_due": return scene === "whatsnew";
       case "set_planner_window": return args.enabled;
       case "planner_load": return keepCompleted(structuredClone(inSpaces({ ...planner, counts, views, schedule: calendarData(day(0), day(0)), list: args?.list ? (args.list.kind === "anytime" ? anytimeList() : args.list.kind === "view" ? viewList(args.list.id) : designList()) : null, calendar: args?.from ? calendarData(args.from, args.to) : null }, args?.workspace)));

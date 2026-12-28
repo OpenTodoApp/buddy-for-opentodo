@@ -4,6 +4,7 @@ mod api_tokens;
 mod app_menu;
 mod calendar;
 mod calendar_subscriptions;
+mod capture_position;
 mod channels;
 mod connected_apps;
 mod daily;
@@ -791,6 +792,8 @@ pub fn run() {
             desktop::shortcut_availability,
             desktop::get_daily_shortcut,
             desktop::return_to_planner_window,
+            desktop::get_capture_position,
+            desktop::set_capture_position,
             desktop::set_daily_shortcut,
             desktop::get_planner_shortcut,
             desktop::set_planner_shortcut,

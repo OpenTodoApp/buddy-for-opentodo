@@ -45,6 +45,9 @@ const shortcutCommands: Record<ShortcutTarget, string> = {
   "open-planner": "set_planner_shortcut",
 };
 
+type CapturePosition = "last" | "pointer-center" | "pointer" | "main-center";
+type CapturePositionSetting = { position: CapturePosition; available: boolean };
+
 export function DesktopPreferences({ onChangeAccount, onSignedOut }: { onChangeAccount: () => void; onSignedOut: () => void }) {
   const modifierHint = IS_MAC ? "Command, Control, or Option" : IS_LINUX ? "Ctrl or Alt" : "Ctrl, Alt, or the Windows key";
   const [shortcuts, setShortcuts] = useState<ShortcutMap>({ "quick-add": "Loading…", "new-note": "Loading…", "daily-note": "Loading…", "show-main": "Loading…", "open-planner": "Loading…" });
@@ -202,6 +205,23 @@ export function DesktopPreferences({ onChangeAccount, onSignedOut }: { onChangeA
         setMessage("Planner setting saved.");
       })
       .catch((error: unknown) => setMessage(typeof error === "string" ? error : "Could not save the Planner setting."));
+  }
+
+  const [capturePosition, setCapturePosition] = useState<CapturePositionSetting | null>(null);
+
+  useEffect(() => {
+    void invoke<CapturePositionSetting>("get_capture_position")
+      .then(setCapturePosition)
+      .catch(() => setMessage("Could not load where Quick Add opens."));
+  }, []);
+
+  function changeCapturePosition(position: CapturePosition) {
+    void invoke<CapturePositionSetting>("set_capture_position", { position })
+      .then((saved) => {
+        setCapturePosition(saved);
+        setMessage("Quick Add position saved.");
+      })
+      .catch((error: unknown) => setMessage(typeof error === "string" ? error : "Could not save where Quick Add opens."));
   }
 
   const isMac = navigator.platform.includes("Mac");
@@ -435,6 +455,20 @@ export function DesktopPreferences({ onChangeAccount, onSignedOut }: { onChangeA
         {renderShortcut("daily-note", "Daily note shortcut", "Add a line to today's note from any app. Each press adds an entry with its time to a note named Daily · date, so the day ends in one place.")}
         {renderShortcut("show-main", "Open OpenTodo shortcut", "Open your OpenTodo from any app.")}
         {renderShortcut("open-planner", "Open Planner shortcut", "Open the Planner from any app, as the tray's Open Planner does.")}
+
+        <section className="shortcut-setting" aria-labelledby="position-setting-title">
+          <div>
+            <h2 id="position-setting-title">Quick Add opens</h2>
+            <p>{capturePosition?.available === false ? "On Wayland the desktop places windows, so apps cannot choose." : "Also where the floating Planner and Settings appear."}</p>
+          </div>
+          <Choice
+            labelledBy="position-setting-title"
+            value={capturePosition?.position ?? "last"}
+            options={[["last", "Where you left it"], ["pointer-center", "Center of the pointer's screen"], ["pointer", "At the pointer"], ["main-center", "Center of the main screen"]]}
+            disabled={!capturePosition?.available}
+            onChange={changeCapturePosition}
+          />
+        </section>
 
         <section className="shortcut-setting" aria-labelledby="link-setting-title">
           <div>
