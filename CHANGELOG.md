@@ -12,6 +12,7 @@ This changelog records user-visible changes. Releases follow [Semantic Versionin
 - **Objectives.** A new page of the Planner (`g o`) keeps up to five short objectives for this quarter, this week, and next week, and the calendar's **Plan** shows them above the days. Write one after another with **Enter**, check them off, reorder them, and carry over what last week or last quarter left open; every change offers **Undo**. They are the objectives of your OpenTodo account, so the web app shows the same ones. Needs OpenTodo 0.21 or later ([#111](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/111)).
 - **Archive a section.** **Rename** on a project's section now also offers **Archive**, and an archived one offers **Unarchive**, both with Undo. The tasks in it do not change. Needs OpenTodo 1.24 or later.
 - **n** on the Notes page starts a new note, the same as **New note**, in the list and in the Journal ([#285](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/285)).
+- **Today's focus.** The tasks you pick for Today's focus in the OpenTodo web app now come first in the Planner's Today, in the same order and also without a date. You still pick them in the web app ([#315](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/315)).
 
 ### Fixed
 

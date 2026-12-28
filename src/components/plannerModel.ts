@@ -62,6 +62,12 @@ export function byDay(rows: readonly PlanRow[]): DayGroup[] {
   return groups;
 }
 
+/** The rows that are not in Today's focus, which lists its tasks itself. */
+export function unfocused(rows: readonly PlanRow[], focus: readonly PlanRow[]): PlanRow[] {
+  const ids = new Set(focus.map((row) => row.id));
+  return rows.filter((row) => !ids.has(row.id));
+}
+
 /** Overdue tasks whose do date can be moved to today from here. */
 export function movable(rows: readonly PlanRow[], today: string): PlanRow[] {
   return rows.filter((row) => !row.recurring && row.due !== null && row.due.slice(0, 10) < today);

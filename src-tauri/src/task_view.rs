@@ -1308,6 +1308,9 @@ pub async fn set_task_completed(
     }
     let (origin, token) = (&fetched.account.server_origin, &fetched.token);
     let (response, progress, subtasks) = if completed {
+        // Undo reopens it, also when no list of the Planner shows it any more, such
+        // as a task of someone else that was in Today's focus.
+        state.remember_created(&fetched.account, Owner::Task, &task_id)?;
         let done = habits::complete(origin, token, &task_id, &fetched.raw).await?;
         (done.task, done.progress, done.subtasks)
     } else {
