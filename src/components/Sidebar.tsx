@@ -1,7 +1,8 @@
 import { slotForStep, slotNear, type Slot } from "./reorderModel";
 import { useSectionDrag } from "./useSectionDrag";
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from "react";
 import type { CaptureSuggestions } from "./captureSuggestions";
+import type { ListMenuAt } from "./ListMenu";
 import { favouriteLists, findLists, projectTree, siblingIds, type Finding, type ListCounts, type ListRef, type SavedView, type SidebarChoices } from "./sidebarModel";
 
 const hue = (color: string | null) => (color?.startsWith("#") ? { "--hue": color } as CSSProperties : undefined);
@@ -88,7 +89,7 @@ function Finder({ suggestions, views, finding, onOpen, onClose }: {
   );
 }
 
-export function Sidebar({ suggestions, views, counts, current, choices, finding, onChoose, onOpen, onFinding, onNew, onPlaceLabel, onPlaceProject, children }: {
+export function Sidebar({ suggestions, views, counts, current, choices, finding, onChoose, onOpen, onFinding, onNew, onMenu, onPlaceLabel, onPlaceProject, children }: {
   suggestions: CaptureSuggestions | null;
   views: readonly SavedView[];
   counts: ListCounts | null;
@@ -99,6 +100,8 @@ export function Sidebar({ suggestions, views, counts, current, choices, finding,
   onOpen: (list: ListRef) => void;
   onFinding: (finding: Finding | null) => void;
   onNew: (kind: "project" | "label") => void;
+  /** The menu of a list, asked for with a right click or from the keyboard. */
+  onMenu: (at: ListMenuAt) => void;
   /** A label put between two others, or at an end. */
   onPlaceLabel: (id: string, slot: Slot) => void;
   /** A project put between two others of the same parent, or at an end. */
@@ -123,6 +126,26 @@ export function Sidebar({ suggestions, views, counts, current, choices, finding,
   };
   const isCurrent = (kind: ListRef["kind"], id: string) => (current?.kind === kind && current.id === id ? "page" as const : undefined);
 
+  const menuOf = (list: ListRef) => {
+    const under = (row: HTMLElement) => {
+      const box = row.getBoundingClientRect();
+      onMenu({ list, left: box.left + 16, top: box.bottom + 2 });
+    };
+    return {
+      onContextMenu: (event: ReactMouseEvent<HTMLElement>) => {
+        event.preventDefault();
+        // Asked for from the keyboard, it may come without a place.
+        if (event.clientX === 0 && event.clientY === 0) under(event.currentTarget);
+        else onMenu({ list, left: event.clientX, top: event.clientY });
+      },
+      onKeyDown: (event: ReactKeyboardEvent<HTMLElement>) => {
+        if (event.key !== "ContextMenu" && !(event.key === "F10" && event.shiftKey)) return;
+        event.preventDefault();
+        under(event.currentTarget);
+      },
+    };
+  };
+
   const favourites = suggestions ? favouriteLists(suggestions, views, choices) : [];
 
   return (
@@ -142,7 +165,7 @@ export function Sidebar({ suggestions, views, counts, current, choices, finding,
                     {favourites.map((item) => {
                       const count = (item.kind === "project" ? counts?.projects[item.id] : isCurrent("label", item.id) && counts?.labels[item.id]) || 0;
                       return (
-                        <li key={`${item.kind}-${item.id}`}>
+                        <li key={`${item.kind}-${item.id}`} {...menuOf({ kind: item.kind, id: item.id })}>
                           <button type="button" className="side-row" aria-current={isCurrent(item.kind, item.id)} onClick={() => onOpen({ kind: item.kind, id: item.id })}>
                             <Mark kind={item.kind} color={item.color} />
                             <span>{item.name}</span>
@@ -162,6 +185,7 @@ export function Sidebar({ suggestions, views, counts, current, choices, finding,
                   <li
                     key={row.project.id}
                     style={{ "--depth": row.depth } as CSSProperties}
+                    {...menuOf({ kind: "project", id: row.project.id })}
                     data-project={row.project.id}
                     data-dragged={projectDrag.drag?.id === row.project.id || undefined}
                     data-drop-before={(projectDrag.drag?.near?.id === row.project.id && projectDrag.drag.id !== row.project.id && !projectDrag.drag.near.after) || undefined}
@@ -206,6 +230,7 @@ export function Sidebar({ suggestions, views, counts, current, choices, finding,
                 {suggestions.labels.map((label) => (
                   <li
                     key={label.id}
+                    {...menuOf({ kind: "label", id: label.id })}
                     data-label={label.id}
                     data-dragged={labelDrag.drag?.id === label.id || undefined}
                     data-drop-before={(labelDrag.drag?.near?.id === label.id && labelDrag.drag.id !== label.id && !labelDrag.drag.near.after) || undefined}
@@ -241,7 +266,7 @@ export function Sidebar({ suggestions, views, counts, current, choices, finding,
             {views.length > 0 && choices.viewsOpen && (
               <ul>
                 {views.map((view) => (
-                  <li key={view.id}>
+                  <li key={view.id} {...menuOf({ kind: "view", id: view.id })}>
                     <button type="button" className="side-row" aria-current={isCurrent("view", view.id)} onClick={() => onOpen({ kind: "view", id: view.id })}>
                       <Mark kind="view" color={view.color} />
                       <span>{view.name}</span>

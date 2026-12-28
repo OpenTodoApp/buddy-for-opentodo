@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { favouriteLists, findLists, isFavourite, listToken, pathText, projectTree, siblingIds, toggleFavourite } from "../src/components/sidebarModel.ts";
+import { favouriteLists, findLists, goesWith, isFavourite, listActions, listToken, pathText, projectTree, siblingIds, toggleFavourite } from "../src/components/sidebarModel.ts";
 import { chordStep } from "../src/components/shortcuts.ts";
 
 const project = (id, name, parentId = null) => ({ id, name, parentId, color: null });
@@ -60,4 +60,23 @@ test("lists a project with the others under its parent, in order", () => {
   assert.deepEqual(siblingIds(suggestions.projects, "d"), [{ id: "d" }, { id: "r" }]);
   assert.deepEqual(siblingIds(suggestions.projects, "h"), [{ id: "w" }, { id: "h" }, { id: "o" }]);
   assert.deepEqual(siblingIds(suggestions.projects, "nobody"), []);
+});
+
+test("an open list goes away with itself or a project above it, and with nothing else", () => {
+  const projects = [...suggestions.projects, project("deep", "Icons", "d")];
+  const open = (id) => ({ kind: "project", id });
+  assert.equal(goesWith(projects, open("w"), open("w")), true);
+  assert.equal(goesWith(projects, open("d"), open("w")), true);
+  assert.equal(goesWith(projects, open("deep"), open("w")), true);
+  assert.equal(goesWith(projects, open("w"), open("d")), false);
+  assert.equal(goesWith(projects, open("d2"), open("w")), false);
+  assert.equal(goesWith(projects, null, open("w")), false);
+  assert.equal(goesWith(projects, { kind: "label", id: "c" }, { kind: "label", id: "c" }), true);
+  assert.equal(goesWith(projects, { kind: "view", id: "c" }, { kind: "label", id: "c" }), false);
+});
+
+test("the menu of a list offers what Buddy can change on it", () => {
+  assert.deepEqual(listActions("project"), ["rename", "favourite", "archive", "delete"]);
+  assert.deepEqual(listActions("label"), ["rename", "favourite", "delete"]);
+  assert.deepEqual(listActions("view"), ["favourite"]);
 });

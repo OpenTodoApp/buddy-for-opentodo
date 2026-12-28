@@ -43,6 +43,7 @@ All five can be changed or removed in Settings.
 | `←` `→` | Fold or unfold sub-projects in the sidebar |
 | `Tab`, then `↑` `↓` `←` `→` | Move among the sidebar's buttons once you have tabbed into it; **Enter** opens one and the arrows go back to the list |
 | `f` | On an open project or label, add it to Favourites or remove it |
+| **⇧ F10** or the menu key | On a project, label, or view in the sidebar, open its menu |
 | `e` | On an open project or label, edit it |
 | **⇧ S** | In an open project, add a section |
 | `g` `s` | Settings |
