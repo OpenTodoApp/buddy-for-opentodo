@@ -1,5 +1,5 @@
-//! Overdue and today's tasks for the tray panel. The list is bounded, held only
-//! in memory, and sent to that panel alone.
+//! Today's focus, overdue, and today's tasks for the tray panel. The list is
+//! bounded, held only in memory, and sent to that panel alone.
 
 use std::{
     collections::HashSet,
@@ -14,7 +14,7 @@ use tauri::{AppHandle, Manager, State, WebviewWindow};
 use tokio::sync::Notify;
 
 use crate::{
-    account, desktop, habits, opentodo_api, opentodo_api::Owner, planner, search, task_view,
+    account, desktop, habits, lists, opentodo_api, opentodo_api::Owner, planner, search, task_view,
     time_format, timer, tray_panel, ActiveAccount, AppState,
 };
 
@@ -37,6 +37,8 @@ pub struct TrayTasks {
 
 struct Snapshot {
     account_key: String,
+    /// The day the groups were made for.
+    day: NaiveDate,
     groups: Groups,
     projects: Vec<opentodo_api::CaptureProjectSuggestion>,
     /// The last successful fetch, and its time of day for the menu.
@@ -46,15 +48,39 @@ struct Snapshot {
 
 #[derive(Debug, Default, PartialEq)]
 struct Groups {
+    /// Today's focus. Its tasks stay in the groups below too, which the counts go by.
+    focus: Vec<TrayTask>,
     overdue: Vec<TrayTask>,
     today: Vec<TrayTask>,
+}
+
+impl Groups {
+    /// A focus lasts for its day, even while no newer list can be read.
+    fn end_focus(&mut self, day: NaiveDate, today: NaiveDate) {
+        if day != today {
+            self.focus.clear();
+        }
+    }
+
+    /// The tasks of a group that the focus does not list already.
+    fn unfocused<'a>(&self, tasks: &'a [TrayTask]) -> Vec<&'a TrayTask> {
+        tasks
+            .iter()
+            .filter(|task| self.focus.iter().all(|focused| focused.id != task.id))
+            .collect()
+    }
+
+    fn all(&self) -> impl Iterator<Item = &TrayTask> {
+        self.focus.iter().chain(&self.overdue).chain(&self.today)
+    }
 }
 
 #[derive(Debug, PartialEq)]
 struct TrayTask {
     id: String,
     title: String,
-    date: NaiveDate,
+    /// None only in the focus, which needs no date.
+    date: Option<NaiveDate>,
     time: Option<String>,
     priority: u64,
     /// The do date as shown, to notice a change made elsewhere before completing.
@@ -68,10 +94,14 @@ struct TrayTask {
 pub struct PanelData {
     enabled: bool,
     connected: bool,
+    focus: Vec<Row>,
     overdue: Vec<Row>,
     today: Vec<Row>,
+    focus_total: usize,
     overdue_total: usize,
     today_total: usize,
+    /// Everything overdue or due today, the focused ones included.
+    due_total: usize,
     updated: Option<String>,
     failed: bool,
     shortcut: String,
@@ -84,7 +114,9 @@ struct Row {
     id: String,
     title: String,
     priority: u64,
-    date: String,
+    /// The day it is for, unless that is today.
+    date: Option<String>,
+    late: bool,
     time: Option<String>,
     recurring: bool,
     project: Option<String>,
@@ -115,64 +147,57 @@ pub struct ActionResult {
     undo: Option<String>,
 }
 
-/// Open tasks of this user that are due, or have a deadline, today or earlier.
-fn group(response: &Value, user_id: &str, today: NaiveDate) -> Result<Groups, String> {
-    let tasks = response
-        .get("tasks")
-        .and_then(Value::as_array)
-        .ok_or("The OpenTodo server returned an invalid task list.")?;
+/// A task as the panel lists it, with the first of its do date and deadline.
+fn entry(task: &Value) -> Option<TrayTask> {
+    let text = |key: &str| task.get(key).and_then(Value::as_str);
     let day = |value: Option<&Value>| {
         value
             .and_then(Value::as_str)
             .and_then(|date| NaiveDate::parse_from_str(date, "%Y-%m-%d").ok())
     };
+    let due = task.get("due").filter(|due| due.is_object());
+    let due_date = day(due.and_then(|due| due.get("date")));
+    let date = [due_date, day(task.get("deadline"))]
+        .into_iter()
+        .flatten()
+        .min();
+    Some(TrayTask {
+        id: text("id")
+            .filter(|id| opentodo_api::valid_path_id(id))?
+            .to_owned(),
+        title: text("title")?.chars().take(300).collect(),
+        date,
+        time: due
+            .filter(|_| due_date == date)
+            .and_then(|due| due.get("time"))
+            .and_then(Value::as_str)
+            .map(|time| time.chars().take(5).collect()),
+        priority: task
+            .get("priority")
+            .and_then(Value::as_u64)
+            .filter(|priority| (1..=4).contains(priority))
+            .unwrap_or(4),
+        due: opentodo_api::due_text(task),
+        recurring: text("recurrence").is_some_and(|rule| !rule.is_empty()),
+        project_id: text("project_id").map(str::to_owned),
+    })
+}
+
+/// Open tasks of this user that are due, or have a deadline, today or earlier.
+fn group(response: &Value, user_id: &str, today: NaiveDate) -> Result<Groups, String> {
     let mut groups = Groups::default();
-    for task in tasks {
-        let text = |key: &str| task.get(key).and_then(Value::as_str);
+    for task in lists::tasks(response)? {
         let present = |key: &str| task.get(key).is_some_and(|value| !value.is_null());
         if present("completed_at") || present("deleted_at") || !planner::is_mine(task, user_id) {
             continue;
         }
-        let due = task.get("due").filter(|due| due.is_object());
-        let due_date = day(due.and_then(|due| due.get("date")));
-        let Some(date) = [due_date, day(task.get("deadline"))]
-            .into_iter()
-            .flatten()
-            .min()
-        else {
+        let Some(entry) = entry(task) else {
             continue;
         };
-        let (Some(id), Some(title)) = (
-            text("id").filter(|id| opentodo_api::valid_path_id(id)),
-            text("title"),
-        ) else {
-            continue;
-        };
-        if date > today {
-            continue;
-        }
-        let entry = TrayTask {
-            id: id.to_owned(),
-            title: title.chars().take(300).collect(),
-            date,
-            time: due
-                .filter(|_| due_date == Some(date))
-                .and_then(|due| due.get("time"))
-                .and_then(Value::as_str)
-                .map(|time| time.chars().take(5).collect()),
-            priority: task
-                .get("priority")
-                .and_then(Value::as_u64)
-                .filter(|priority| (1..=4).contains(priority))
-                .unwrap_or(4),
-            due: opentodo_api::due_text(task),
-            recurring: text("recurrence").is_some_and(|rule| !rule.is_empty()),
-            project_id: text("project_id").map(str::to_owned),
-        };
-        if date < today {
-            groups.overdue.push(entry);
-        } else {
-            groups.today.push(entry);
+        match entry.date {
+            Some(date) if date < today => groups.overdue.push(entry),
+            Some(date) if date == today => groups.today.push(entry),
+            _ => {}
         }
     }
     groups
@@ -190,9 +215,31 @@ fn group(response: &Value, user_id: &str, today: NaiveDate) -> Result<Groups, St
     Ok(groups)
 }
 
-fn rows(tasks: &[TrayTask], projects: &[opentodo_api::CaptureProjectSuggestion]) -> Vec<Row> {
-    tasks
+/// The tasks of Today's focus, which the Planner decides for both.
+fn focused(
+    closed_list: &Value,
+    tasks: &[Value],
+    today: NaiveDate,
+    suggestions: &opentodo_api::CaptureSuggestions,
+) -> Vec<TrayTask> {
+    planner::focus_rows(closed_list, tasks, today, suggestions, planner::local_day)
         .iter()
+        .filter_map(|row| {
+            tasks
+                .iter()
+                .find(|task| task.get("id").and_then(Value::as_str) == Some(&row.id))
+        })
+        .filter_map(entry)
+        .collect()
+}
+
+fn rows<'a>(
+    tasks: impl IntoIterator<Item = &'a TrayTask>,
+    projects: &[opentodo_api::CaptureProjectSuggestion],
+    today: NaiveDate,
+) -> Vec<Row> {
+    tasks
+        .into_iter()
         .take(MAX_PER_GROUP)
         .map(|task| {
             let project = task
@@ -203,7 +250,11 @@ fn rows(tasks: &[TrayTask], projects: &[opentodo_api::CaptureProjectSuggestion])
                 id: task.id.clone(),
                 title: task.title.clone(),
                 priority: task.priority,
-                date: task.date.format("%Y-%m-%d").to_string(),
+                date: task
+                    .date
+                    .filter(|date| *date != today)
+                    .map(|date| date.format("%Y-%m-%d").to_string()),
+                late: task.date.is_some_and(|date| date < today),
                 time: task.time.clone(),
                 recurring: task.recurring,
                 project: project.map(|project| project.name.clone()),
@@ -270,16 +321,24 @@ async fn refresh(app: &AppHandle, enabled: bool) {
         return;
     };
     let key = account.key();
+    let today = Local::now().date_naive();
     let result = async {
         let token = account::token_for_api(&account.server_origin, &account.user_id)?;
         let list = opentodo_api::list_tasks(&account.server_origin, &token).await?;
-        let groups = group(&list, &account.user_id, Local::now().date_naive())?;
-        // Project names are a courtesy; the list stands without them.
-        let projects = opentodo_api::list_capture_suggestions(&account.server_origin, &token)
-            .await
-            .map(|suggestions| suggestions.projects)
-            .unwrap_or_default();
-        Ok::<_, String>((groups, projects))
+        let mut groups = group(&list, &account.user_id, today)?;
+        // Project names and the focus are a courtesy; the list stands without them.
+        let (suggestions, closed_list) = tokio::join!(
+            opentodo_api::list_capture_suggestions(&account.server_origin, &token),
+            opentodo_api::closed_list(&account.server_origin, &token),
+        );
+        let suggestions = suggestions.unwrap_or_default();
+        groups.focus = focused(
+            &closed_list.unwrap_or_default(),
+            lists::tasks(&list)?,
+            today,
+            &suggestions,
+        );
+        Ok::<_, String>((groups, suggestions.projects))
     }
     .await;
     // The account may have changed while the request ran.
@@ -295,6 +354,7 @@ async fn refresh(app: &AppHandle, enabled: bool) {
         *slot = Some(match result {
             Ok((groups, projects)) => Snapshot {
                 account_key: key,
+                day: today,
                 groups,
                 projects,
                 fetched: Some((Instant::now(), Local::now().format("%H:%M").to_string())),
@@ -304,6 +364,7 @@ async fn refresh(app: &AppHandle, enabled: bool) {
                 failed: true,
                 ..previous.unwrap_or(Snapshot {
                     account_key: key,
+                    day: today,
                     groups: Groups::default(),
                     projects: Vec::new(),
                     fetched: None,
@@ -353,14 +414,7 @@ fn listed(
         .map_err(|_| "Could not read the tray tasks")?
         .as_ref()
         .filter(|snapshot| snapshot.account_key == account.key())
-        .and_then(|snapshot| {
-            let groups = &snapshot.groups;
-            groups
-                .overdue
-                .iter()
-                .chain(&groups.today)
-                .find(|task| task.id == task_id)
-        })
+        .and_then(|snapshot| snapshot.groups.all().find(|task| task.id == task_id))
         .map(|task| task.due.clone())
         .ok_or_else(|| "The task is no longer listed.".into())
 }
@@ -368,6 +422,7 @@ fn listed(
 fn forget(app: &AppHandle, task_id: &str) {
     if let Ok(mut slot) = app.state::<TrayTasks>().snapshot.lock() {
         if let Some(snapshot) = slot.as_mut() {
+            snapshot.groups.focus.retain(|task| task.id != task_id);
             snapshot.groups.overdue.retain(|task| task.id != task_id);
             snapshot.groups.today.retain(|task| task.id != task_id);
         }
@@ -478,22 +533,45 @@ pub fn tray_panel_data(app: AppHandle, window: WebviewWindow) -> Result<PanelDat
     require_panel(&window)?;
     let account = app.state::<AppState>().require_active_account().ok();
     let state = app.state::<TrayTasks>();
-    let slot = state
+    let mut slot = state
         .snapshot
         .lock()
         .map_err(|_| "Could not read the tray tasks")?;
+    let today_date = Local::now().date_naive();
+    if let Some(snapshot) = slot.as_mut() {
+        snapshot.groups.end_focus(snapshot.day, today_date);
+    }
     let snapshot = slot.as_ref().filter(|snapshot| {
         account
             .as_ref()
             .is_some_and(|account| account.key() == snapshot.account_key)
     });
+    let groups = snapshot.map(|snapshot| {
+        let groups = &snapshot.groups;
+        let shown = [
+            groups.focus.iter().collect(),
+            groups.unfocused(&groups.overdue),
+            groups.unfocused(&groups.today),
+        ];
+        let totals = shown.each_ref().map(Vec::len);
+        (
+            shown.map(|tasks| rows(tasks, &snapshot.projects, today_date)),
+            totals,
+            groups.overdue.len() + groups.today.len(),
+        )
+    });
+    let ([focus, overdue, today], [focus_total, overdue_total, today_total], due_total) =
+        groups.unwrap_or_default();
     Ok(PanelData {
         enabled: refresh_minutes(&app) > 0,
         connected: account.is_some(),
-        overdue: snapshot.map_or_else(Vec::new, |s| rows(&s.groups.overdue, &s.projects)),
-        today: snapshot.map_or_else(Vec::new, |s| rows(&s.groups.today, &s.projects)),
-        overdue_total: snapshot.map_or(0, |s| s.groups.overdue.len()),
-        today_total: snapshot.map_or(0, |s| s.groups.today.len()),
+        focus,
+        overdue,
+        today,
+        focus_total,
+        overdue_total,
+        today_total,
+        due_total,
         updated: snapshot.and_then(|s| s.fetched.as_ref().map(|(_, time)| time.clone())),
         failed: snapshot.is_some_and(|s| s.failed),
         shortcut: desktop::capture_shortcut_text(&app),
@@ -588,7 +666,7 @@ mod tests {
     use chrono::NaiveDate;
     use serde_json::json;
 
-    use super::{group, rows};
+    use super::{focused, group, rows};
 
     #[test]
     fn lists_my_open_tasks_due_by_today() {
@@ -611,10 +689,56 @@ mod tests {
         .unwrap();
         let ids: Vec<&str> = groups.today.iter().map(|task| task.id.as_str()).collect();
         assert_eq!(ids, ["timed", "untimed", "deadline", "shared"]);
-        let overdue = rows(&groups.overdue, &[]);
+        let overdue = rows(&groups.overdue, &[], today);
         assert_eq!(overdue[0].id, "late");
-        assert_eq!(overdue[0].date, "2026-12-01");
+        assert_eq!(overdue[0].date.as_deref(), Some("2026-12-01"));
+        assert!(overdue[0].late);
         assert!(overdue[0].project.is_none() && !overdue[0].recurring);
-        assert_eq!(rows(&groups.today, &[])[0].time.as_deref(), Some("09:00"));
+        let timed = &rows(&groups.today, &[], today)[0];
+        assert_eq!(timed.time.as_deref(), Some("09:00"));
+        assert!(timed.date.is_none() && !timed.late);
+    }
+
+    #[test]
+    fn lists_todays_focus_once() {
+        let today = NaiveDate::from_ymd_opt(2026, 12, 4).unwrap();
+        let list = json!({ "tasks": [
+            { "id": "now", "title": "A", "due": { "date": "2026-12-04" } },
+            { "id": "late", "title": "B", "due": { "date": "2026-12-01" } },
+            { "id": "later", "title": "C", "due": { "date": "2026-12-09", "time": "09:00" } },
+            { "id": "someday", "title": "D" },
+            { "id": "theirs", "title": "E", "assignee_id": "other" },
+            { "id": "done", "title": "F", "completed_at": 1 },
+        ] });
+        let mut groups = group(&list, "me", today).unwrap();
+        groups.focus = focused(
+            &json!({ "focus_date": "2026-12-04", "focus": "someday,late,theirs,later,done" }),
+            list["tasks"].as_array().unwrap(),
+            today,
+            &Default::default(),
+        );
+        let focus = rows(&groups.focus, &[], today);
+        let ids: Vec<&str> = focus.iter().map(|row| row.id.as_str()).collect();
+        assert_eq!(ids, ["someday", "late", "theirs", "later"]);
+        // Only a day other than today is named.
+        assert_eq!((focus[0].date.as_deref(), focus[0].late), (None, false));
+        assert_eq!(
+            (focus[1].date.as_deref(), focus[1].late),
+            (Some("2026-12-01"), true)
+        );
+        assert_eq!(
+            (focus[3].date.as_deref(), focus[3].late),
+            (Some("2026-12-09"), false)
+        );
+        // Below, a focused task is not listed again, but it still counts as due.
+        assert!(groups.unfocused(&groups.overdue).is_empty());
+        assert_eq!(groups.unfocused(&groups.today).len(), 1);
+        assert_eq!(groups.overdue.len() + groups.today.len(), 2);
+        // A list kept past midnight has no focus any more, and lists those tasks below again.
+        groups.end_focus(today, today);
+        assert_eq!(groups.focus.len(), 4);
+        groups.end_focus(today, today.succ_opt().unwrap());
+        assert!(groups.focus.is_empty());
+        assert_eq!(groups.unfocused(&groups.overdue).len(), 1);
     }
 }

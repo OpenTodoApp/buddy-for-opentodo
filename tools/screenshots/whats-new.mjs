@@ -582,6 +582,113 @@ const clips = {
       await wait(2200);
     },
   },
+  objectives: {
+    ready: async () => {
+      await key("g");
+      await key("o");
+      await find(".objective-row");
+    },
+    film: async () => {
+      await wait(1200);
+      await click('[aria-label*="Send the proposal"]:not(.objective-title)');
+      await wait(1000);
+      await click(".objective-add", "Add");
+      await wait(400);
+      await write("Invite the first testers", 60);
+      await key("Enter");
+      await wait(2200);
+    },
+  },
+  views: {
+    ready: async () => {
+      await find(".side-row");
+      await find(".plan-row");
+    },
+    film: async () => {
+      await wait(1000);
+      await click(".side-row", "This week, important");
+      await wait(1800);
+      await click(".plan-row .tray-check");
+      await wait(2400);
+    },
+  },
+  focus: {
+    ready: async () => {
+      await key("g");
+      await key("t");
+      await wait(900);
+      await find("[data-row]");
+    },
+    film: async () => {
+      await wait(1600);
+      await click(".plan-row .tray-check");
+      await wait(1600);
+      await click(".plan-row .tray-check:not([aria-pressed=true])");
+      await wait(2200);
+    },
+  },
+  menu: {
+    ready: async () => {
+      await find(".side-row");
+      await find(".plan-row");
+    },
+    film: async () => {
+      await wait(1000);
+      const [x, y] = await find(".side-row", "Design");
+      await move(x, y);
+      await mouse("mousePressed", { button: "right", buttons: 2, clickCount: 1 });
+      await mouse("mouseReleased", { button: "right", clickCount: 1 });
+      await wait(1600);
+      await click("button", "Add to Favourites");
+      await wait(2400);
+    },
+  },
+  signin: {
+    ready: async () => {
+      await find("#server-url");
+    },
+    film: async () => {
+      // Focused from the page too: a synthetic mouse press is sometimes lost here.
+      const enter = async (selector) => {
+        await click(selector);
+        await evaluate(`document.querySelector(${JSON.stringify(selector)}).focus()`);
+      };
+      await wait(900);
+      await enter("#server-url");
+      await write("https://todo.example.com", 35);
+      await enter("#email");
+      await write("alex@example.com", 45);
+      await enter("#password");
+      await write("correct horse", 45);
+      await wait(700);
+      await move(...(await find(".setup-form button[type=submit]")).slice(0, 2));
+      await evaluate(`document.querySelector(".setup-form button[type=submit]").click()`);
+      await wait(900);
+      await write("492817", 110);
+      await wait(2000);
+    },
+  },
+  opens: {
+    ready: async () => {
+      await find(".choice > button[aria-describedby='position-setting-title']:not(:disabled)");
+      // Sections above keep loading and push this one down for a moment.
+      await wait(1500);
+      await evaluate("document.getElementById('position-setting-title').scrollIntoView({ block: 'center' })");
+    },
+    film: async () => {
+      // Clicked from the page: a synthetic mouse press is sometimes lost here.
+      const choose = async (selector, text) => {
+        const [x, y] = await find(selector, text);
+        await move(x, y);
+        await evaluate(`[...document.querySelectorAll(${JSON.stringify(selector)})].find((item) => item.textContent.includes(${JSON.stringify(text)})).click()`);
+      };
+      await wait(1000);
+      await choose(".choice > button[aria-describedby='position-setting-title']", "");
+      await wait(1800);
+      await choose("[role=option]", "At the pointer");
+      await wait(2400);
+    },
+  },
   bulk: {
     ready: async () => {
       await key("g");
