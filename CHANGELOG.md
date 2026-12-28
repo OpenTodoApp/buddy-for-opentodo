@@ -4,35 +4,60 @@ This changelog records user-visible changes. Releases follow [Semantic Versionin
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-30
+
+Buddy 0.13.0 brings your objectives, saved views, and Today's focus to the Planner, lets you sign in with your e-mail and password, and gives you more say over how Buddy opens on your desktop.
+
+Thanks to @mcdax, who wrote the tray click setting, Today's focus, the sidebar menu, and two Linux fixes (#301, #302, #303, #316, #318); to @Robubble, who asked for the shortcut and Quick Add position settings (#306, #307); to @teranex, who reported that reminders stayed on screen (#294); and to @simzdk, who keeps testing Buddy on Linux and Wayland.
+
 ### Added
 
-- **Choose where Quick Add opens.** Settings offers where you left it (as before), the center of the screen with the pointer, at the pointer, or the center of the main screen. The floating Planner and Settings open there too. Not available on Wayland, where the desktop places windows ([#307](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/307)).
-- **Sign in with your e-mail and password.** Connect without copying a token: enter your server, e-mail, and password, and your two-factor code if you use one. Buddy creates an API token on your server, keeps only that, and signs out. With a passkey or single sign-on, or on a plain HTTP address, use a token as before ([#159](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/159)).
-- **Your saved views.** The list views you made in OpenTodo are in the Planner's sidebar, under **Views**. Open one with a click or with `g` **⇧V** and work on its tasks with the same keys as the other lists. The server chooses and sorts the tasks and Buddy shows them under the view's own grouping, so you see what OpenTodo shows. Press `f` to keep a view in Favourites. Needs OpenTodo 1.21.1 or newer on your server ([#84](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/84)).
-- **A shortcut to open the Planner.** **⌘⌥P** (macOS) or **Ctrl+Alt+P** opens the Planner from any app, as the tray's Open Planner does, and can be changed in Settings with the other shortcuts. `buddy --planner` does the same where a desktop grants no global shortcuts ([#289](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/289)).
-- **Remove a global shortcut.** **Remove** beside each shortcut in Settings leaves that action without one and frees the combination for other apps, with **Undo**. On Windows and Linux, Settings and the tray panel now write shortcuts with the names of those keyboards, such as `Ctrl + Alt + J`, and Settings says that the Windows key can be used ([#306](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/306)).
+**Planner**
+
 - **Objectives.** A new page of the Planner (`g o`) keeps up to five short objectives for this quarter, this week, and next week, and the calendar's **Plan** shows them above the days. Write one after another with **Enter**, check them off, reorder them, and carry over what last week or last quarter left open; every change offers **Undo**. They are the objectives of your OpenTodo account, so the web app shows the same ones. Needs OpenTodo 0.21 or later ([#111](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/111)).
-- **The Planner on a tray click.** **Settings → A click on the tray icon opens** chooses between the tasks, as before, and the Planner.
-- **Archive a section.** **Rename** on a project's section now also offers **Archive**, and an archived one offers **Unarchive**, both with Undo. The tasks in it do not change. Needs OpenTodo 1.24 or later.
-- **n** on the Notes page starts a new note, the same as **New note**, in the list and in the Journal ([#285](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/285)).
+- **Your saved views.** The list views you made in OpenTodo are in the Planner's sidebar, under **Views**. Open one with a click or with `g` **⇧V** and work on its tasks with the same keys as the other lists. The server chooses and sorts the tasks and Buddy shows them under the view's own grouping, so you see what OpenTodo shows. Press `f` to keep a view in Favourites. Needs OpenTodo 1.21.1 or newer on your server ([#84](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/84)).
 - **Today's focus.** The tasks you pick for Today's focus in the OpenTodo web app now come first in the Planner's Today, in the same order and also without a date. You still pick them in the web app ([#315](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/315)).
 - **A menu in the sidebar.** Right-click a project or a label, or press **⇧ F10** on it, to rename it, add it to Favourites, or delete it, and archive a project, without opening it first. A saved view offers Favourites. The list you have open stays open unless it is the one that goes away ([#305](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/305)).
+- **Archive a section.** **Rename** on a project's section now also offers **Archive**, and an archived one offers **Unarchive**, both with Undo. The tasks in it do not change. Needs OpenTodo 1.24 or later.
+
+**Desktop**
+
+- **Choose where Quick Add opens.** Settings offers where you left it (as before), the center of the screen with the pointer, at the pointer, or the center of the main screen. The floating Planner and Settings open there too. Not available on Wayland, where the desktop places windows ([#307](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/307)).
+- **A shortcut to open the Planner.** **⌘⌥P** (macOS) or **Ctrl+Alt+P** opens the Planner from any app, as the tray's Open Planner does, and can be changed in Settings with the other shortcuts. `buddy --planner` does the same where a desktop grants no global shortcuts ([#289](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/289)).
+- **Remove a global shortcut.** **Remove** beside each shortcut in Settings leaves that action without one and frees the combination for other apps, with **Undo**. On Windows and Linux, Settings and the tray panel now write shortcuts with the names of those keyboards, such as `Ctrl + Alt + J`, and Settings says that the Windows key can be used ([#306](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/306)).
+- **The Planner on a tray click.** **Settings → A click on the tray icon opens** chooses between the tasks, as before, and the Planner.
+
+**Notes**
+
+- **n** on the Notes page starts a new note, the same as **New note**, in the list and in the Journal ([#285](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/285)).
+
+**Account**
+
+- **Sign in with your e-mail and password.** Connect without copying a token: enter your server, e-mail, and password, and your two-factor code if you use one. Buddy creates an API token on your server, keeps only that, and signs out. With a passkey or single sign-on, or on a plain HTTP address, use a token as before ([#159](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/159)).
 
 ### Fixed
 
+**Tasks and reminders**
+
 - **A reminder that repeats until the task is done** now does so in Buddy. OpenTodo 1.21.1 and later let a reminder come back every 15 minutes to 4 hours, and Buddy showed it only once. The task screen says how often each reminder repeats, and clicking it lets you choose.
-- In the Linux AppImage, **Open OpenTodo** and other links open the browser even if it cannot run with the libraries Buddy brings along. A Flatpak browser on a recent distribution did not start.
-- On Linux, a left click on the tray icon opens and closes the task panel, as on macOS and Windows; the menu is on the right click. Before, both opened the menu. A panel that has only the older system tray no longer shows the icon, and the running timer is in the icon's tooltip instead of beside it.
+- **A reminder leaves when you deal with it elsewhere.** Complete or delete the task on another device and its reminder card closes in Buddy too, usually within 15 seconds; one you snooze or dismiss elsewhere now closes as quickly ([#294](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/294)).
 - **A task for several people shows for each of them.** OpenTodo 1.31 lets a task in a shared project have more than one assignee, and Buddy looked only at the first, so your task could be missing from Today, the calendar, and the tray. Now it is listed for everyone it is assigned to; the task screen names them all, and **Assignee** (⇧ A) adds or takes off one person at a time.
 - **Multiple choice custom fields** now show on the task screen with the other custom fields; Buddy left them out before. Pick several options from the list, one after another. Needs OpenTodo 1.31 or later, which has this kind of field.
-- On Linux, Quick Add, Settings, Account and the Planner page no longer leave a transparent margin around the card. A compositor that draws a focus frame behind the window, such as niri, showed it as a coloured border (#80).
-- The formatting bar now shows while you write a note beside a project's tasks, and a Journal entry, as it does on the Notes page ([#283](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/283)).
-- On Linux, a reminder and the tray's task panel have no transparent margin either, and a reminder no longer leaves an empty space below its card (#80).
-- Settings opened from the tray now closes with one press of Escape instead of going to Quick Add first. Opened from Quick Add or the Planner, it still goes back there, and its back button says which (#80).
 - A project with no open tasks now shows its groups, with **No section 0**, like one that has tasks, instead of the "Nothing open" message ([#287](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/287)).
-- **A reminder leaves when you deal with it elsewhere.** Complete or delete the task on another device and its reminder card closes in Buddy too, usually within 15 seconds; one you snooze or dismiss elsewhere now closes as quickly ([#294](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/294)).
-- Settings shows the version of your OpenTodo server again. Since OpenTodo 1.21.1 the server tells it only to someone signed in, so Buddy now sends your token with that request, to your own server only.
 - A section archived in OpenTodo no longer stays among a project's sections: it moves with its tasks to a folded **Archived sections** at the end of the list, as in the web app.
+
+**Linux**
+
+- On Linux, a left click on the tray icon opens and closes the task panel, as on macOS and Windows; the menu is on the right click. Before, both opened the menu. A panel that has only the older system tray no longer shows the icon, and the running timer is in the icon's tooltip instead of beside it.
+- In the Linux AppImage, **Open OpenTodo** and other links open the browser even if it cannot run with the libraries Buddy brings along. A Flatpak browser on a recent distribution did not start.
+- On Linux, Quick Add, Settings, Account and the Planner page no longer leave a transparent margin around the card. A compositor that draws a focus frame behind the window, such as niri, showed it as a coloured border (#80).
+- On Linux, a reminder and the tray's task panel have no transparent margin either, and a reminder no longer leaves an empty space below its card (#80).
+
+**Notes and Settings**
+
+- The formatting bar now shows while you write a note beside a project's tasks, and a Journal entry, as it does on the Notes page ([#283](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/283)).
+- Settings opened from the tray now closes with one press of Escape instead of going to Quick Add first. Opened from Quick Add or the Planner, it still goes back there, and its back button says which (#80).
+- Settings shows the version of your OpenTodo server again. Since OpenTodo 1.21.1 the server tells it only to someone signed in, so Buddy now sends your token with that request, to your own server only.
 
 ## [0.12.0] - 2026-12-18
 

@@ -2,10 +2,12 @@ import { invoke } from "@tauri-apps/api/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 const SLIDES = [
-  { clip: "undo", title: "Undo for many tasks at once", text: "Complete, date, prioritise, file, or label several tasks together, then press Undo (⌘Z or Ctrl Z) to put them all back." },
-  { clip: "refs", title: "See what links to a note", text: "Under a note, Linked references lists the notes, tasks, and projects that link to it, with the line around each link." },
-  { clip: "newday", title: "Start the note of any day", text: "Pick an empty day in the calendar and create its note with your template, as OpenTodo does. The Journal and your captures write there too." },
-  { clip: "projnotes", title: "Notes inside a project", text: "A project's page lists its notes. Open one beside the list and write right there." },
+  { clip: "objectives", title: "Keep your objectives in sight", text: "Write up to five for this quarter, this week, and next week, check them off, and carry over what is still open. The calendar's Plan shows them above the days." },
+  { clip: "views", title: "Your saved views", text: "The list views you made in OpenTodo are in the sidebar. Open one and work on its tasks as in any list." },
+  { clip: "focus", title: "Today's focus comes first", text: "The tasks you pick for Today's focus in the OpenTodo web app now lead your Today, in the same order." },
+  { clip: "menu", title: "A menu on projects and labels", text: "Right-click one in the sidebar to rename it, add it to Favourites, or delete it, and to archive a project." },
+  { clip: "signin", title: "Sign in with your password", text: "Connect with your server, e-mail, and password, and your two-factor code if you use one. No token to copy." },
+  { clip: "opens", title: "Quick Add opens where you want", text: "In Settings, choose where you left it, the center of a screen, or right at the pointer." },
 ];
 const OPEN = "buddy-for-opentodo-whats-new";
 

@@ -277,7 +277,7 @@ function habitBoard() {
   ] };
 }
 
-const page = { "clip-undo": "planner", "clip-refs": "planner", "clip-newday": "planner", "clip-projnotes": "planner", "clip-notes": "planner", "clip-days": "planner", "clip-drawing": "planner", "clip-window": "settings", "clip-task": "planner", "clip-mention": "planner", "clip-reorder": "planner", "clip-trash": "planner", "clip-repeat": "planner", "clip-manual": "planner", "clip-bell": "planner", "clip-activity": "planner", "clip-search": "planner", "clip-links": "planner", "clip-slash": "planner", "clip-assign": "planner", "clip-tokens": "settings", "clip-bulk": "planner", "clip-habits": "planner", "clip-fields": "planner", "clip-journal": "planner", "clip-split": "planner", "clip-settings": "settings", "clip-files": "planner", notes: "planner", drawing: "planner", "notes-split": "planner", habits: "planner", workspaces: "planner", everywhere: "planner", anytime: "planner", agenda: "planner", project: "planner", quarter: "planner", plan: "planner", inboxplan: "planner", month: "planner", week: "planner", day: "planner", "video-planner": "planner", "video-edit": "planner", today: "planner", upcoming: "planner", task: "planner", keys: "planner", settings: "settings", whatsnew: "settings", connect: "account" }[scene] ?? null;
+const page = { "clip-objectives": "planner", "clip-views": "planner", "clip-focus": "planner", "clip-menu": "planner", "clip-signin": "account", "clip-opens": "settings", "clip-undo": "planner", "clip-refs": "planner", "clip-newday": "planner", "clip-projnotes": "planner", "clip-notes": "planner", "clip-days": "planner", "clip-drawing": "planner", "clip-window": "settings", "clip-task": "planner", "clip-mention": "planner", "clip-reorder": "planner", "clip-trash": "planner", "clip-repeat": "planner", "clip-manual": "planner", "clip-bell": "planner", "clip-activity": "planner", "clip-search": "planner", "clip-links": "planner", "clip-slash": "planner", "clip-assign": "planner", "clip-tokens": "settings", "clip-bulk": "planner", "clip-habits": "planner", "clip-fields": "planner", "clip-journal": "planner", "clip-split": "planner", "clip-settings": "settings", "clip-files": "planner", notes: "planner", drawing: "planner", "notes-split": "planner", habits: "planner", workspaces: "planner", everywhere: "planner", anytime: "planner", agenda: "planner", project: "planner", quarter: "planner", plan: "planner", inboxplan: "planner", month: "planner", week: "planner", day: "planner", "video-planner": "planner", "video-edit": "planner", today: "planner", upcoming: "planner", task: "planner", keys: "planner", settings: "settings", whatsnew: "settings", connect: "account" }[scene] ?? null;
 
 // A clip keeps showing as completed what it completed.
 const completed = new Set();
@@ -438,7 +438,9 @@ window.__TAURI_INTERNALS__ = {
       case "read_note": return { ...demoNotes().find((note) => note.id === args.noteId), ...written.get(args.noteId), version: "1:demo", locked: null };
       case "save_note": written.set(args.noteId, { text: args.text }); return { applied: true, version: "2:demo" };
       case "note_attachments": return args.noteId === "n1" ? [{ id: "a1", name: "Site map.excalidraw.png", size: 24576, drawing: true }, { id: "a2", name: "Brief.pdf", size: 183000, drawing: false }, ...(window.__added ?? [])] : [];
-      case "capture_account_connected": return scene !== "connect";
+      case "capture_account_connected": return scene !== "connect" && scene !== "clip-signin";
+      case "sign_in": return null;
+      case "sign_in_code": return { serverOrigin: "https://todo.example.com", scope: "full", encrypted: false };
       case "capture_suggestions": return structuredClone(suggestions);
       case "capture_timer": return null;
       case "preview_quick_add": return { title: "Prepare the demo", chips: chips(args.line), fields: {}, unmatched: [] };
