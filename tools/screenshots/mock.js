@@ -54,10 +54,13 @@ const planner = {
     row("n", "Ask about the new keyboard", null),
   ],
 };
+// Picked in OpenTodo, one of them without a date.
+const focusIds = ["d", "a", "m"];
+const focus = () => focusIds.flatMap((id) => [planner.earlier, planner.dueToday, planner.upcoming, planner.inbox].flat().find((entry) => entry.id === id) ?? []);
 const task = {
   id: "d", title: "Plan the sprint", descriptionEditable: true, bodyVersion: "1", completed: false,
   description: "## Agenda\n\n- Review what shipped\n- Choose the **next** goals\n- Assign owners\n\nNotes live right here, in Markdown.",
-  due: `${day(0)} 09:00`, deadline: day(10), start: null, multiDay: false, priority: 2, projectId: "p1", labelIds: ["l1", "l2"], recurrence: null, subtask: false, assigneeId: null,
+  due: `${day(0)} 09:00`, deadline: day(10), start: null, multiDay: false, priority: 2, projectId: "p1", labelIds: ["l1", "l2"], recurrence: null, subtask: false, assigneeIds: [], manyAssignees: true,
 };
 const trayRow = ({ id, title, priority, date, time, recurring, project, projectColor }) => ({ id, title, priority, date, time, recurring, project, projectColor });
 const chips = (line) => [["due", "friday 10:00"], ["project", "#Work"], ["label", "@team"], ["priority", "p2"]]
@@ -187,7 +190,7 @@ const inSpaces = (data, wanted) => {
   const chosen = wanted === "all" || WORKSPACES.some((entry) => entry.id === wanted) ? wanted : "w1";
   const mark = (rows) => rows.map((item) => ({ ...item, workspace: spaceOf[item.project] ?? null }));
   const keep = (rows) => (chosen === "all" ? rows : rows.filter((item) => (spaceOf[item.project] ?? "w1") === chosen));
-  const sections = Object.fromEntries(["earlier", "dueToday", "done", "upcoming", "inbox"].map((key) => [key, keep(mark(data[key]))]));
+  const sections = Object.fromEntries(["focus", "earlier", "dueToday", "done", "upcoming", "inbox"].map((key) => [key, keep(mark(data[key]))]));
   const projects = chosen === "all" ? data.suggestions.projects : data.suggestions.projects.filter((entry) => (spaceOf[entry.name] ?? "w1") === chosen);
   return { ...data, ...sections, suggestions: { ...data.suggestions, projects }, workspaces: WORKSPACES, workspace: chosen };
 };
@@ -203,7 +206,7 @@ const take = (id) => lists().forEach((list) => { const at = list.findIndex((entr
 const taskFor = (id) => {
   const found = find(id);
   if (!found || id === task.id) return structuredClone(task);
-  return { ...task, id, title: found.title, recurrence: found.recurrence ?? null, assigneeId: found.assigneeId ?? null, description: "", due: found.due, deadline: found.deadline, start: found.start ?? null, multiDay: found.multiDay ?? false, priority: found.priority, projectId: found.project === "Home" ? "p2" : found.project ? "p1" : null, labelIds: [] };
+  return { ...task, id, title: found.title, recurrence: found.recurrence ?? null, assigneeIds: found.assigneeIds ?? [], description: "", due: found.due, deadline: found.deadline, start: found.start ?? null, multiDay: found.multiDay ?? false, priority: found.priority, projectId: found.project === "Home" ? "p2" : found.project ? "p1" : null, labelIds: [] };
 };
 const homes = new Map();
 const complete = (id, completed) => {
@@ -229,7 +232,11 @@ const update = (id, change) => {
     if (!found || id === task.id) task.recurrence = rule;
     else found.recurrence = rule;
   }
-  if (change?.field === "assignee") { if (!found || id === task.id) task.assigneeId = change.id; else found.assigneeId = change.id; }
+  if (change?.field === "assignee") {
+    const target = !found || id === task.id ? task : found;
+    const others = (target.assigneeIds ?? []).filter((person) => person !== change.id);
+    target.assigneeIds = change.id === null ? [] : change.selected ? [...others, change.id] : others;
+  }
   if (found && change?.field === "priority") found.priority = change.value;
   if (found && change?.field === "project") {
     const project = suggestions.projects.find((entry) => entry.id === change.id);
@@ -378,6 +385,7 @@ window.__TAURI_INTERNALS__ = {
         { id: "f-client", name: "Client", kind: "text", options: [], value: "Acme" },
         { id: "f-cost", name: "Cost", kind: "number", options: [], value: 120 },
         { id: "f-stage", name: "Stage", kind: "choice", options: ["Draft", "Review", "Done"], value: "Review" },
+        { id: "f-who", name: "Suppliers", kind: "choices", options: ["Catering", "Flowers", "Music", "Photography"], value: "Catering\nMusic" },
         { id: "f-due", name: "Invoice date", kind: "date", options: [], value: null },
         { id: "f-paid", name: "Paid", kind: "checkbox", options: [], value: true },
       ];
@@ -442,10 +450,10 @@ window.__TAURI_INTERNALS__ = {
       case "delete_task": return { count: 2 };
       case "restore_task": return null;
       case "task_reminders": return [
-        { id: "r1", kind: "relative", offsetMinutes: -30, fireAt: Date.now() + 3600e3, editable: true },
-        { id: "r2", kind: "absolute", offsetMinutes: null, fireAt: Date.now() + 86400e3, editable: true },
-        { id: "r3", kind: "arrive", offsetMinutes: null, fireAt: null, editable: false }];
-      case "add_reminder": case "change_reminder": case "remove_reminder": return null;
+        { id: "r1", kind: "relative", offsetMinutes: -30, repeatMinutes: 30, canRepeat: true, fireAt: Date.now() + 3600e3, editable: true },
+        { id: "r2", kind: "absolute", offsetMinutes: null, repeatMinutes: null, canRepeat: true, fireAt: Date.now() + 86400e3, editable: true },
+        { id: "r3", kind: "arrive", offsetMinutes: null, repeatMinutes: null, canRepeat: true, fireAt: null, editable: false }];
+      case "add_reminder": case "change_reminder": case "repeat_reminder": case "remove_reminder": return null;
       case "task_comments": return [
         { id: "c1", parentId: null, authorId: "amy", body: "Whole or skimmed? @Raj Patel, let's decide before Friday.", mine: false, createdAt: Date.now() - 7200e3, edited: false, reactions: [{ name: "thumbs_up", count: 2, mine: true }, { name: "eyes", count: 1, mine: false }] },
         { id: "c2", parentId: "c1", authorId: "me", body: "Whole. I will compare the costs tonight.", mine: true, createdAt: Date.now() - 3600e3, edited: true, reactions: [] }];
@@ -473,7 +481,7 @@ window.__TAURI_INTERNALS__ = {
       case "set_capture_position": return { position: args.position, available: true };
       case "whats_new_due": return scene === "whatsnew";
       case "set_planner_window": return args.enabled;
-      case "planner_load": return keepCompleted(structuredClone(inSpaces({ ...planner, counts, views, schedule: calendarData(day(0), day(0)), list: args?.list ? (args.list.kind === "anytime" ? anytimeList() : args.list.kind === "view" ? viewList(args.list.id) : designList()) : null, calendar: args?.from ? calendarData(args.from, args.to) : null }, args?.workspace)));
+      case "planner_load": return keepCompleted(structuredClone(inSpaces({ ...planner, focus: focus(), counts, views, schedule: calendarData(day(0), day(0)), list: args?.list ? (args.list.kind === "anytime" ? anytimeList() : args.list.kind === "view" ? viewList(args.list.id) : designList()) : null, calendar: args?.from ? calendarData(args.from, args.to) : null }, args?.workspace)));
       case "move_task": return { applied: true, task: { ...taskFor(args.taskId), due: args.date ?? args.expectedDue } };
       case "split_series": return { applied: true, seriesDue: `${args.from} ${args.time ?? "09:00"}` };
       case "change_date": return { applied: true, record: { id: "record", due: args.date }, seriesDue: null };

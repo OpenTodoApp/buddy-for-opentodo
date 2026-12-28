@@ -2,7 +2,12 @@
 //! own that does not take the keyboard. The server keeps the firing times; this
 //! reads them, and writes only what the person chooses on the card.
 
-use std::{collections::HashSet, sync::Mutex, time::Duration};
+use std::{
+    collections::{HashMap, HashSet},
+    ops::RangeInclusive,
+    sync::Mutex,
+    time::Duration,
+};
 
 use chrono::{Days, Local, NaiveTime, TimeZone};
 use serde::{Deserialize, Serialize};
@@ -29,6 +34,11 @@ const LATE_LIMIT_MS: i64 = 12 * 60 * 60 * 1000;
 /// A delivery this long after the stored firing is a later day of a repeating
 /// task. Days are at least 23 hours apart, even across a clock change.
 const REPEAT_GAP_MS: i64 = 20 * 60 * 60 * 1000;
+/// How often a reminder may repeat, in minutes, as the server allows.
+pub const REPEAT_MINUTES: RangeInclusive<i64> = 15..=1440;
+/// The server keeps the reminders of completed tasks. One that repeats is asked
+/// about again after this long, in case its task was reopened.
+const SETTLED_MS: i64 = 60 * 60 * 1000;
 const MAX_CARDS: usize = 10;
 const WIDTH: f64 = 372.0;
 const MARGIN: f64 = 6.0;
@@ -45,6 +55,8 @@ struct Inner {
     cards: Vec<Card>,
     /// Firings already shown, as reminder and instant, so each appears once.
     handled: HashSet<(String, i64)>,
+    /// Reminders whose task was completed or deleted, until when they rest.
+    settled: HashMap<String, i64>,
     height: Option<f64>,
 }
 
@@ -60,18 +72,56 @@ struct Card {
     recurring: bool,
     project: Option<String>,
     project_color: Option<String>,
+    /// The reminder repeats, but not on this task: see `Reminder::fires_once`.
+    #[serde(skip)]
+    once: bool,
 }
 
 #[derive(Debug, PartialEq)]
 struct Reminder {
     id: String,
     task_id: String,
+    /// The time the server keeps.
+    stored: i64,
+    /// The latest firing by now, or the first one while it is still to come.
     fire_at: i64,
-    answered: bool,
+    /// The first firing still to come.
+    next: Option<i64>,
+    dismissed_at: Option<i64>,
+    /// At a chosen time, whatever the date of its task.
+    absolute: bool,
+}
+
+impl Reminder {
+    /// A dismissal older than the firing belongs to an earlier one.
+    fn answered(&self, fire_at: i64) -> bool {
+        self.dismissed_at.is_some_and(|at| at >= fire_at)
+    }
+
+    /// A chosen time does not move on with a repeating task, so there it fires once.
+    fn fires_once(&self, recurring: bool) -> bool {
+        self.absolute && recurring
+    }
+
+    fn still_shows(&self, card: &Card) -> bool {
+        let fire_at = if card.once { self.stored } else { self.fire_at };
+        self.id == card.id && fire_at == card.fire_at && !self.answered(fire_at)
+    }
+}
+
+/// The latest firing by `now` of a reminder that repeats every `step`, and the one
+/// after it. Nothing is stored about them: they count from the time the server keeps,
+/// which a snooze moves.
+fn repeated(stored: i64, step: i64, now: i64) -> (i64, i64) {
+    if now < stored {
+        return (stored, stored);
+    }
+    let latest = stored + (now - stored) / step * step;
+    (latest, latest + step)
 }
 
 /// Time reminders of the list. Location reminders fire on phones only.
-fn parse(response: &Value) -> Result<Vec<Reminder>, String> {
+fn parse(response: &Value, now: i64) -> Result<Vec<Reminder>, String> {
     let list = response
         .get("reminders")
         .and_then(Value::as_array)
@@ -85,11 +135,20 @@ fn parse(response: &Value) -> Result<Vec<Reminder>, String> {
                 return None;
             }
             let stored = number("fire_at")?;
+            let every = number("repeat_minutes").filter(|every| REPEAT_MINUTES.contains(every));
             // A repeating task left open fires again on its later days. The server
             // works that out and stores only when it delivered, not a new time.
-            let fire_at = number("delivered_at")
-                .filter(|at| text("kind") == Some("relative") && at - stored >= REPEAT_GAP_MS)
-                .unwrap_or(stored);
+            // A reminder with an interval of its own needs no such hint, and there a
+            // delivery may belong to any of its firings.
+            let (fire_at, next) = if let Some(every) = every {
+                let (latest, next) = repeated(stored, every * 60_000, now);
+                (latest, Some(next))
+            } else {
+                let latest = number("delivered_at")
+                    .filter(|at| text("kind") == Some("relative") && at - stored >= REPEAT_GAP_MS)
+                    .unwrap_or(stored);
+                (latest, Some(latest).filter(|at| *at > now))
+            };
             Some(Reminder {
                 id: text("id")
                     .filter(|id| opentodo_api::valid_path_id(id))?
@@ -97,9 +156,11 @@ fn parse(response: &Value) -> Result<Vec<Reminder>, String> {
                 task_id: text("task_id")
                     .filter(|id| opentodo_api::valid_path_id(id))?
                     .to_owned(),
+                stored,
                 fire_at,
-                // A dismissal older than the firing belongs to an earlier one.
-                answered: number("dismissed_at").is_some_and(|at| at >= fire_at),
+                next,
+                dismissed_at: number("dismissed_at"),
+                absolute: !matches!(text("kind"), Some("relative" | "deadline")),
             })
         })
         .collect())
@@ -114,7 +175,7 @@ fn due<'a>(
     let mut due: Vec<&Reminder> = reminders
         .iter()
         .filter(|reminder| {
-            !reminder.answered
+            !reminder.answered(reminder.fire_at)
                 && reminder.fire_at <= now
                 && reminder.fire_at > now - LATE_LIMIT_MS
                 && !handled.contains(&(reminder.id.clone(), reminder.fire_at))
@@ -127,8 +188,8 @@ fn due<'a>(
 fn next_firing(reminders: &[Reminder], now: i64) -> Option<i64> {
     reminders
         .iter()
-        .filter(|reminder| !reminder.answered && reminder.fire_at > now)
-        .map(|reminder| reminder.fire_at)
+        .filter_map(|reminder| reminder.next.filter(|at| !reminder.answered(*at)))
+        .filter(|at| *at > now)
         .min()
 }
 
@@ -204,9 +265,9 @@ async fn check(app: &AppHandle) -> Option<i64> {
     let response = opentodo_api::list_reminders(&account.server_origin, &token)
         .await
         .ok()?;
-    let reminders = parse(&response).ok()?;
     let now = now_ms();
-    let (shown, candidates): (Vec<Card>, Vec<(String, String, i64)>) = {
+    let reminders = parse(&response, now).ok()?;
+    let (shown, candidates): (Vec<Card>, Vec<&Reminder>) = {
         let state = app.state::<Reminders>();
         let mut inner = state.inner.lock().ok()?;
         if inner.account_key != account.key() {
@@ -216,23 +277,18 @@ async fn check(app: &AppHandle) -> Option<i64> {
             };
         }
         // A card answered, moved, or removed elsewhere leaves.
-        inner.cards.retain(|card| {
-            reminders.iter().any(|reminder| {
-                reminder.id == card.id && reminder.fire_at == card.fire_at && !reminder.answered
-            })
-        });
+        inner
+            .cards
+            .retain(|card| reminders.iter().any(|reminder| reminder.still_shows(card)));
         inner.handled.retain(|(_, at)| *at > now - LATE_LIMIT_MS);
+        inner.settled.retain(|_, until| *until > now);
         let room = MAX_CARDS.saturating_sub(inner.cards.len());
         let candidates = due(&reminders, now, &inner.handled)
             .into_iter()
-            .take(room)
-            .map(|reminder| {
-                (
-                    reminder.id.clone(),
-                    reminder.task_id.clone(),
-                    reminder.fire_at,
-                )
+            .filter(|reminder| {
+                reminder.fire_at == reminder.stored || !inner.settled.contains_key(&reminder.id)
             })
+            .take(room)
             .collect();
         (inner.cards.clone(), candidates)
     };
@@ -245,9 +301,10 @@ async fn check(app: &AppHandle) -> Option<i64> {
             .ok()
             .map(|suggestions| suggestions.projects)
     };
-    for (id, task_id, fire_at) in candidates {
-        let Ok(response) = opentodo_api::get_task(&account.server_origin, &token, &task_id).await
-        else {
+    for reminder in candidates {
+        let answer =
+            opentodo_api::get_task(&account.server_origin, &token, &reminder.task_id).await;
+        let Ok(response) = answer else {
             continue;
         };
         let Ok(task) = task_view::task_detail(&response) else {
@@ -268,15 +325,33 @@ async fn check(app: &AppHandle) -> Option<i64> {
         if inner.account_key != account.key() {
             return None;
         }
-        inner.handled.insert((id.clone(), fire_at));
+        inner
+            .handled
+            .insert((reminder.id.clone(), reminder.fire_at));
         if task.completed || gone(&response) {
+            inner.settled.insert(reminder.id.clone(), now + SETTLED_MS);
             continue;
         }
-        inner.cards.retain(|card| card.id != id);
+        let once = reminder.fires_once(task.recurrence.is_some());
+        let fire_at = if once {
+            reminder.stored
+        } else {
+            reminder.fire_at
+        };
+        // A repetition that does not count: only the first firing may still be due.
+        if fire_at != reminder.fire_at
+            && (reminder.answered(fire_at)
+                || fire_at <= now - LATE_LIMIT_MS
+                || !inner.handled.insert((reminder.id.clone(), fire_at)))
+        {
+            continue;
+        }
+        inner.cards.retain(|card| card.id != reminder.id);
         inner.cards.push(Card {
-            id,
-            task_id,
+            id: reminder.id.clone(),
+            task_id: reminder.task_id.clone(),
             fire_at,
+            once,
             title: task.title.chars().take(300).collect(),
             due: task.due,
             priority: u64::from(task.priority),
@@ -337,6 +412,7 @@ fn clear(app: &AppHandle) {
     if let Ok(mut inner) = app.state::<Reminders>().inner.lock() {
         inner.cards.clear();
         inner.handled.clear();
+        inner.settled.clear();
     }
     render(app);
 }
@@ -641,8 +717,8 @@ mod tests {
                 "id": "r", "task_id": "t", "kind": kind, "fire_at": DAY,
                 "delivered_at": delivered, "dismissed_at": dismissed,
             }] });
-            let found = super::parse(&response).unwrap().remove(0);
-            (found.fire_at, found.answered)
+            let found = super::parse(&response, 4 * DAY).unwrap().remove(0);
+            (found.fire_at, found.answered(found.fire_at))
         };
         // Delivered on time, then dismissed: the stored firing, answered.
         assert_eq!(reminder("relative", DAY + 5_000, DAY + 9_000), (DAY, true));
@@ -653,11 +729,77 @@ mod tests {
         assert_eq!(reminder("absolute", 3 * DAY, DAY + 9_000), (DAY, true));
     }
 
+    const MINUTE: i64 = 60_000;
+
+    /// One reminder set for 1000 minutes, every 30, as it stands at `now`.
+    fn repeating(kind: &str, now: i64, dismissed: Option<i64>) -> super::Reminder {
+        let response = json!({ "reminders": [{
+            "id": "r", "task_id": "t", "kind": kind, "fire_at": 1000 * MINUTE,
+            "repeat_minutes": 30, "delivered_at": now, "dismissed_at": dismissed,
+        }] });
+        parse(&response, now).unwrap().remove(0)
+    }
+
+    #[test]
+    fn a_reminder_with_an_interval_fires_again_until_it_is_done() {
+        let at = |now: i64, dismissed: Option<i64>| {
+            let found = repeating("relative", now * MINUTE, dismissed.map(|at| at * MINUTE));
+            let next = next_firing(std::slice::from_ref(&found), now * MINUTE);
+            let shown = due(std::slice::from_ref(&found), now * MINUTE, &HashSet::new()).len();
+            (found.fire_at / MINUTE, next.map(|at| at / MINUTE), shown)
+        };
+        assert_eq!(at(990, None), (1000, Some(1000), 0));
+        assert_eq!(at(1000, None), (1000, Some(1030), 1));
+        // Dismissed: quiet until the next one, which comes up again.
+        assert_eq!(at(1010, Some(1005)), (1000, Some(1030), 0));
+        assert_eq!(at(1031, Some(1005)), (1030, Some(1060), 1));
+        // A day later, a delivery is not taken for a firing of its own.
+        assert_eq!(at(3007, None), (2980, Some(3010), 1));
+    }
+
+    #[test]
+    fn an_interval_the_server_would_refuse_is_ignored() {
+        for every in [json!(null), json!(0), json!(14), json!(1441), json!("30")] {
+            let response = json!({ "reminders": [{
+                "id": "r", "task_id": "t", "kind": "relative", "fire_at": 1000 * MINUTE,
+                "repeat_minutes": every,
+            }] });
+            let found = parse(&response, 1100 * MINUTE).unwrap().remove(0);
+            assert_eq!((found.fire_at, found.next), (1000 * MINUTE, None));
+        }
+    }
+
+    #[test]
+    fn a_card_is_replaced_by_the_next_firing_unless_it_fires_once() {
+        let card = |once: bool| super::Card {
+            id: "r".into(),
+            task_id: "t".into(),
+            fire_at: 1000 * MINUTE,
+            title: "Task".into(),
+            due: None,
+            priority: 4,
+            recurring: once,
+            project: None,
+            project_color: None,
+            once,
+        };
+        let before = repeating("absolute", 1029 * MINUTE, None);
+        let after = repeating("absolute", 1031 * MINUTE, None);
+        assert!(before.still_shows(&card(false)) && !after.still_shows(&card(false)));
+        // A chosen time on a repeating task has the one firing the server keeps.
+        assert!(after.fires_once(true) && !after.fires_once(false));
+        assert!(after.still_shows(&card(true)));
+        let answered = repeating("absolute", 1031 * MINUTE, Some(1005 * MINUTE));
+        assert!(!answered.still_shows(&card(true)));
+        assert!(!repeating("relative", 1031 * MINUTE, None).fires_once(true));
+    }
+
     #[test]
     fn brings_up_each_unanswered_firing_once() {
         let now = 100 * LATE_LIMIT_MS;
         let reminder = |id: &str, fire_at: i64, dismissed: Option<i64>| json!({ "id": id, "task_id": "t1", "kind": "absolute", "fire_at": fire_at, "dismissed_at": dismissed });
-        let list = parse(&json!({ "reminders": [
+        let list = parse(
+            &json!({ "reminders": [
             reminder("now", now - 1000, None),
             reminder("again", now - 2000, Some(now - 50_000)),
             reminder("answered", now - 1000, Some(now)),
@@ -665,7 +807,9 @@ mod tests {
             reminder("later", now + 5000, None),
             { "id": "place", "task_id": "t1", "kind": "arrive", "fire_at": null },
             { "id": "gone", "task_id": "t1", "fire_at": now, "deleted_at": 1 },
-        ] }))
+        ] }),
+            now,
+        )
         .unwrap();
         let ids = |handled: &HashSet<(String, i64)>| -> Vec<String> {
             due(&list, now, handled)

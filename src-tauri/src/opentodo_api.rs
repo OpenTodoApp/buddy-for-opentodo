@@ -229,6 +229,22 @@ fn keeps_open_subtasks_of(me: &Value) -> bool {
     me.get("keep_open_subtasks") == Some(&Value::Bool(true))
 }
 
+/// The `closed_list` of `GET /api/v1/me`, which names the tasks in Today's focus.
+/// Null from a server that does not send it.
+pub async fn closed_list(server_origin: &str, token: &str) -> Result<Value, String> {
+    let (mut me, _) = send_json(
+        shared_client(server_origin)?
+            .get(endpoint(server_origin, "/me")?)
+            .bearer_auth(token),
+        token,
+    )
+    .await?;
+    Ok(me
+        .get_mut("closed_list")
+        .map(Value::take)
+        .unwrap_or_default())
+}
+
 /// The health answer of the server. Since OpenTodo 1.21.1 it carries the version only
 /// for a valid token; without one, or with a refused one, the server still answers.
 pub async fn server_health(server_origin: &str, token: Option<&str>) -> Result<Value, String> {

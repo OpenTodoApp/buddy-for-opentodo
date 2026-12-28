@@ -19,6 +19,7 @@ Another application probably owns it, or it reads **None** in Settings because i
 | --- | --- |
 | The server cannot be reached securely | The address starts with `https://` and the certificate is valid |
 | The token is rejected (HTTP 401) | The token is complete and not revoked. A proxy or login page in front of your server can also cause this |
+| Signing in with a password is refused | With single sign-on or a passkey, use an API token. If the server requires two-factor authentication, set it up in OpenTodo first |
 | Full access is required | Create a new token with full access |
 | The account is encrypted | End-to-end encrypted accounts are not supported |
 | The token cannot be saved | On Linux, make sure a keyring or secret service is running |

@@ -77,14 +77,13 @@ Capture a task from any app, plan your day, and get back to work.
 
    The builds are not signed by a certificate authority yet, so macOS and Windows warn on first launch, and macOS may warn again after an update. [Installing](guide/getting-started.md#why-macos-warns-and-how-to-open-the-app) explains why and what to do.
 
-2. **Create an API token** in OpenTodo under **Settings → Integrations → API tokens**, with full access.
-3. **Connect**: enter your server address and the token.
-4. Press **⌘⇧Space** on macOS or **Ctrl+Shift+Space** on Windows and Linux, and type your first task.
+2. **Connect**: enter your server address and sign in with your e-mail and password. With a passkey or single sign-on, create a full-access token in OpenTodo under **Settings → Integrations → API tokens** and use it instead.
+3. Press **⌘⇧Space** on macOS or **Ctrl+Shift+Space** on Windows and Linux, and type your first task.
 
 ## What you need
 
 - An OpenTodo server reachable over HTTPS. Plain HTTP is accepted only on your own network (`localhost`, a private address, or a `.local` name), after a warning.
-- A full-access API token.
+- Your OpenTodo e-mail and password, or a full-access API token.
 - An internet connection. Nothing is queued while you are offline.
 
 End-to-end encrypted accounts are not supported. Use the OpenTodo PWA for those.

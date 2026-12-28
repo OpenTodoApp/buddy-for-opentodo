@@ -18,7 +18,7 @@ Buddy remembers the window's size and place. Closing it with a drawing or text n
 
 | View | Keys | Shows |
 | --- | --- | --- |
-| Today | `g t` | Overdue tasks, today's tasks, and what you finished today |
+| Today | `g t` | [Today's focus](#todays-focus), overdue tasks, today's tasks, and what you finished today |
 | Upcoming | `g u` | What is ahead, grouped by day |
 | Inbox | `g i` | Tasks without a project |
 | Anytime | `g n` | [Tasks with no date](#anytime) |
@@ -48,6 +48,10 @@ An account with two or more workspaces shows a switcher at the top of the sideba
 Quick Add cannot choose a workspace: a task added without a project goes to the Inbox of your default workspace, which Quick Add says when another workspace is in view. Add it with `#project` and it follows the project.
 
 <img src="images/everywhere.png" alt="Today in All workspaces, each task marked with its workspace" width="860">
+
+## Today's focus
+
+The tasks you pick for Today's focus in the OpenTodo web app come first in Today, in the order you picked them there, also when they have no date. They are not listed again under Earlier or Today. A task leaves the focus when it is done, and a new day starts without one. Buddy shows the focus; you pick it in the web app. In the Planner a day changes at midnight, also when your day in OpenTodo starts later, so between the two Buddy no longer shows the focus of the day before. Without a focus for today, or with an OpenTodo server that does not send it, Today starts with Earlier as before.
 
 ## Anytime
 
@@ -163,7 +167,7 @@ A section moves like a task. Point at its heading and drag the grip at the left,
 
 #### Today and Upcoming
 
-These two lists start ordered by date and priority, as the button at the top right says (**By date**). Press it to switch to **Manual order**, the order OpenTodo shares between Today and Upcoming, then drag or use **Alt ↑ / ↓** as above. Today moves within its own group, and Upcoming within its day; Earlier and Done today keep their order. Your choice is remembered on this computer. If you try to move a task while the list is ordered by date, Buddy switches to Manual order and asks you to move it again, because only then do the positions match what you see.
+These two lists start ordered by date and priority, as the button at the top right says (**By date**). Press it to switch to **Manual order**, the order OpenTodo shares between Today and Upcoming, then drag or use **Alt ↑ / ↓** as above. Today moves within its own group, and Upcoming within its day; Today's focus, Earlier, and Done today keep their order. Your choice is remembered on this computer. If you try to move a task while the list is ordered by date, Buddy switches to Manual order and asks you to move it again, because only then do the positions match what you see.
 
 ### Trash
 
@@ -332,7 +336,7 @@ You can change the title, description, do date and time, priority, labels, proje
 
 ### Assign a task
 
-In a shared project, press **⇧ A** on the task screen, or choose **Assignee**, and pick a member of the project; **Nobody** takes the assignment off. A task in your Inbox or in a project you have not shared can only be yours, so the row appears only when there is someone else to choose. OpenTodo tells the person it was given to, and it refuses anyone who is not a member of the project. Buddy lists names only, never email addresses, and a viewer of a project cannot assign.
+In a shared project, press **⇧ A** on the task screen, or choose **Assignee**, and pick the members of the project it is for; pick one again to take them off, and **Nobody** clears everyone. A task with several people shows in the Today of each of them, and completing it once completes it for all. Before OpenTodo 1.31, and for a task people take turns on, picking someone replaces the person before. A task in your Inbox or in a project you have not shared can only be yours, so the row appears only when there is someone else to choose. OpenTodo tells the person it was given to, and it refuses anyone who is not a member of the project. Buddy lists names only, never email addresses, and a viewer of a project cannot assign.
 
 ### Writing a repeat
 
@@ -364,11 +368,13 @@ Completing a task also completes its open subtasks, as OpenTodo does by default 
 
 ### Custom fields
 
-If you defined custom fields in OpenTodo for the task's project, they are listed under the properties, in the order OpenTodo gives them: **text**, **number**, **date**, **choice**, **link**, and **checkbox**. Type a value and press **Enter** or leave the box to save it; empty the box to clear it. A choice opens its list with **None** at the top, and a checkbox saves when you tick it. If OpenTodo refuses a value, for example a word in a number field, Buddy shows its message and keeps the old value. Buddy does not define, change, or delete fields: that stays in OpenTodo.
+If you defined custom fields in OpenTodo for the task's project, they are listed under the properties, in the order OpenTodo gives them: **text**, **number**, **date**, **choice**, **multiple choice**, **link**, and **checkbox**. Type a value and press **Enter** or leave the box to save it; empty the box to clear it. A choice opens its list with **None** at the top; a multiple choice keeps its list open, where each click adds or takes off one option, until you press **Esc**. A checkbox saves when you tick it. If OpenTodo refuses a value, for example a word in a number field, Buddy shows its message and keeps the old value. Buddy does not define, change, or delete fields: that stays in OpenTodo.
 
 ### Reminders
 
 **Reminders** lists the reminders of the task with when each fires. **Add a reminder** offers *At the due time*, *10 minutes before*, *30 minutes before*, *1 hour before*, and *1 day before* when the task has a date and time; the same kind of choices counted from the deadline when it has one; and **At a chosen time**, which does not depend on the task's date. Click a reminder to change when it fires, or **×** to remove it; **Undo** brings it back for a few seconds. A task has at most ten.
+
+To be reminded until you finish, click a reminder and choose an interval under **Repeat until done**, from every 15 minutes to every 4 hours. This needs OpenTodo 1.21.1 or later. A reminder at a chosen time does not repeat on a repeating task.
 
 A reminder that follows the date moves with it. If the task has no date, it is listed as **Needs a date**. Reminders for a place are set on your phone and only shown here.
 

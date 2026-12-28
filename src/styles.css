@@ -135,6 +135,7 @@ button:disabled { cursor: wait; opacity: .58; }
 .setup-hint { margin: 3px 0 8px; color: var(--caption); font-size: 11px; line-height: 1.6; }
 .setup-form button { min-height: 41px; padding: 0 15px; border: 0; border-radius: 8px; background: var(--accent); color: #fff; font-size: 12px; font-weight: 660; }
 .setup-form button:hover:not(:disabled) { background: var(--accent-hover); }
+.setup-form .setup-switch, .setup-form .setup-switch:hover:not(:disabled) { min-height: 30px; background: none; color: var(--caption); font-weight: 500; text-decoration: underline; }
 .setup-status { min-height: 18px; margin: 10px 0 0; color: var(--danger); font-size: 11px; line-height: 1.45; }
 .setup-footer { margin-top: 14px; padding-top: 15px; border-top: 1px solid var(--divider); color: var(--caption); font-size: 10px; line-height: 1.5; text-align: center; }
 
@@ -393,12 +394,14 @@ button.task-property:hover, button.task-property:focus-visible, .task-add:hover,
 .date-menu .date-custom + .date-custom { padding-top: 5px; border-top: 1px solid var(--border); }
 .date-menu .date-custom + .date-custom button { border-color: transparent; color: var(--muted); }
 .choice { position: relative; flex: 0 0 auto; }
-.choice > button { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.choice > button { display: flex; max-width: 100%; align-items: center; gap: 10px; cursor: pointer; }
 .choice > button:disabled { opacity: .5; cursor: default; }
 .choice ul { position: absolute; top: calc(100% + 4px); right: 0; z-index: 30; min-width: 100%; max-height: 240px; margin: 0; padding: 4px; overflow-y: auto; list-style: none; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); box-shadow: 0 8px 24px rgb(0 0 0 / .18); }
 .choice ul button { width: 100%; padding: 6px 10px; border: 0; border-radius: 6px; background: none; color: var(--text); font: inherit; font-size: 13px; text-align: left; white-space: nowrap; cursor: pointer; }
 .choice ul button:hover, .choice ul button:focus-visible { background: var(--sunken); outline: none; }
 .choice ul button[aria-selected=true] { color: var(--accent-strong); font-weight: 650; }
+.choice > button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.choice [aria-multiselectable] [aria-selected=true]::after { float: right; padding-left: 8px; content: "✓"; }
 .settings-select { min-height: 32px; padding: 0 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; font-size: 13px; }
 .tray-shell { width: 100%; height: 100vh; padding: 4px 8px 16px; color: var(--text); -webkit-user-select: none; user-select: none; }
 .tray-card { display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); box-shadow: 0 8px 20px -4px oklch(0.2126 0.03 265 / 0.22), 0 1px 4px oklch(0.2126 0.03 265 / 0.1); }
@@ -1453,6 +1456,8 @@ button.reminder-text { cursor: pointer; }
 .reminder-absolute { display: grid; gap: 6px; padding: 8px 6px 4px; border-top: 1px solid var(--border); }
 .reminder-absolute label { display: grid; gap: 4px; color: var(--muted); font-size: 11.5px; }
 .reminder-absolute button { height: 30px; border: 1px solid var(--border) !important; background: var(--surface) !important; }
+.reminder-repeat { margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--border); }
+.reminder-repeat p { margin: 0; padding: 3px 9px; color: var(--muted); font-size: 11.5px; }
 .task-notes { padding: 8px 8px 8px; border-top: 1px solid var(--border); }
 .task-notes h3 { margin: 0 0 2px; padding: 0 10px; color: var(--muted); font-size: 11px; font-weight: 650; }
 .task-notes .toolbar-item { padding: 0 10px; }
@@ -1497,7 +1502,7 @@ button.reminder-text { cursor: pointer; }
 .token-list strong { display: block; font-size: 13px; }
 .token-list small { color: var(--muted); font-size: 12px; }
 .task-fields { display: grid; gap: 6px; padding: 8px 19px; border-top: 1px solid var(--border); }
-.field-line { display: grid; grid-template-columns: 96px 1fr; align-items: center; gap: 10px; }
+.field-line { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; gap: 10px; }
 .field-name { overflow: hidden; color: var(--muted); font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .field-line input[type="checkbox"] { justify-self: start; }
 .profile-row { display: flex; align-items: center; gap: 12px; margin-top: 12px; }

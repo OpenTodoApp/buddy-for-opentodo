@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Choice } from "./Choice";
-import { fieldText, fieldValue, type FieldRow } from "./customFieldsModel";
+import { chosenOptions, fieldText, fieldValue, toggledOptions, type FieldRow } from "./customFieldsModel";
 
 type Props = {
   taskId: string;
@@ -90,6 +90,8 @@ function FieldLine({ row, save, onProblem }: {
           disabled={busy}
           onChange={(value) => void send(value === "" ? null : value)}
         />
+      ) : row.kind === "choices" ? (
+        <SeveralChoices row={row} labelledBy={labelId} save={save} />
       ) : (
         <input
           className="picker-input"
@@ -110,5 +112,43 @@ function FieldLine({ row, save, onProblem }: {
         />
       )}
     </div>
+  );
+}
+
+/** A multiple choice: options picked one after another, saved in that order. */
+function SeveralChoices({ row, labelledBy, save }: {
+  row: FieldRow;
+  labelledBy: string;
+  save: (row: FieldRow, value: FieldRow["value"]) => Promise<boolean>;
+}) {
+  const [chosen, setChosen] = useState(() => chosenOptions(row.value));
+  // What is on screen now, and what OpenTodo last kept.
+  const latest = useRef(chosen);
+  const kept = useRef(chosen);
+  const queue = useRef<Promise<void>>(Promise.resolve());
+
+  const show = (options: string[]) => {
+    latest.current = options;
+    setChosen(options);
+  };
+
+  const toggle = (option: string) => {
+    const next = toggledOptions(row.options, latest.current, option);
+    show(next);
+    queue.current = queue.current.then(async () => {
+      if (await save(row, next.length > 0 ? next.join("\n") : null)) kept.current = next;
+      // What OpenTodo refused is not left looking saved; a later pick is still to be sent.
+      else if (latest.current === next) show(kept.current);
+    });
+  };
+
+  return (
+    <Choice
+      labelledBy={labelledBy}
+      values={chosen}
+      empty="None"
+      options={row.options.map((option) => [option, option] as const)}
+      onChange={toggle}
+    />
   );
 }

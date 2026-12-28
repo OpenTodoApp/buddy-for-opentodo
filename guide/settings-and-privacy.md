@@ -83,7 +83,7 @@ Tokens and keys are sent to your server and nowhere else. Buddy does not keep th
 
 ## API tokens
 
-**Show tokens**, in Settings, lists what has access to your account: each token's name, what it may do (*Full access*, *Read only*, *Assistant*), and when it was last used, with the one this app uses marked *This app*. **Revoke…** and then **Revoke** end another token at once, which also disconnects an AI app that used it. Buddy cannot revoke the token it uses, because that would sign it out: use **Sign out** for that. New tokens are created in OpenTodo, which asks you to confirm it is you. The list is read only when you ask for it and is not kept.
+**Show tokens**, in Settings, lists what has access to your account: each token's name, what it may do (*Full access*, *Read only*, *Assistant*), and when it was last used, with the one this app uses marked *This app*. **Revoke…** and then **Revoke** end another token at once, which also disconnects an AI app that used it. Buddy cannot revoke the token it uses, because that would sign it out: use **Sign out** for that. A token for yourself or another app is created in OpenTodo, which asks you to confirm it is you; signing in to Buddy with your password creates Buddy's own. The list is read only when you ask for it and is not kept.
 
 ## Sign out
 
@@ -102,6 +102,7 @@ After an update, Buddy shows once what changed, with a short silent clip for eac
 | Item | Where |
 | --- | --- |
 | API token | Your operating system's credential store |
+| Password and two-factor code | Not stored; used once to create the token |
 | Server address and settings | Small files in the app's configuration folder |
 | Calendar choices: last view, hidden calendars, what is shown and its colours, length of the Plan, week start, length of a day | The app's web view storage |
 | Workspace choice: the one last shown, or All workspaces | The app's web view storage |

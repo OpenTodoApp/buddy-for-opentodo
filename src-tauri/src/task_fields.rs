@@ -17,7 +17,8 @@ const MAX_TEXT_CHARS: usize = 2000;
 pub struct FieldRow {
     id: String,
     name: String,
-    /// `text`, `number`, `date`, `choice`, `link`, or `checkbox`.
+    /// `text`, `number`, `date`, `choice`, `choices`, `link`, or `checkbox`. The
+    /// value of `choices` is the chosen options, one per line.
     kind: String,
     options: Vec<String>,
     /// The value on this task, when it has one.
@@ -89,14 +90,14 @@ fn applicable(
             let kind = field.get("type").and_then(Value::as_str)?;
             if !matches!(
                 kind,
-                "text" | "number" | "date" | "choice" | "link" | "checkbox"
+                "text" | "number" | "date" | "choice" | "choices" | "link" | "checkbox"
             ) {
                 return None;
             }
             let options = field
                 .get("options")
                 .and_then(Value::as_str)
-                .filter(|_| kind == "choice")
+                .filter(|_| matches!(kind, "choice" | "choices"))
                 .map(|text| {
                     text.lines()
                         .filter(|line| !line.is_empty())
@@ -128,11 +129,16 @@ fn applicable(
     rows.into_iter().take(MAX_FIELDS).map(|row| row.1).collect()
 }
 
-/// A value that can go into a field: text, a finite number, or a boolean. Which
-/// of them a field takes is OpenTodo's to say.
+/// A value that can go into a field: text, a finite number, or a boolean. Several
+/// choices are one text with a line for each. Which of them a field takes is OpenTodo's to say.
 fn plain_value(value: &Value) -> Result<(), String> {
     let fine = match value {
-        Value::String(text) => text.chars().count() <= MAX_TEXT_CHARS,
+        Value::String(text) => {
+            text.lines().count() <= MAX_OPTIONS
+                && text
+                    .lines()
+                    .all(|line| line.chars().count() <= MAX_TEXT_CHARS)
+        }
         Value::Number(number) => number.as_f64().is_some_and(f64::is_finite),
         Value::Bool(_) => true,
         _ => false,
@@ -211,6 +217,8 @@ mod tests {
             { "id": "q", "name": "Parent", "type": "checkbox", "project_id": "parent", "position": 4 },
             { "id": "o", "name": "Other", "type": "date", "project_id": "other", "position": 5 },
             { "id": "x", "name": "Gone", "type": "text", "workspace_id": "*", "deleted_at": 9 },
+            { "id": "m", "name": "People", "type": "choices", "project_id": "other",
+              "options": "Anna\nLuca", "position": 6 },
             { "id": "y", "name": "Odd", "type": "colour", "workspace_id": "*" },
         ] })
     }
@@ -241,6 +249,16 @@ mod tests {
     }
 
     #[test]
+    fn a_multiple_choice_field_has_its_options_and_every_chosen_one() {
+        let values = json!({ "m": "Anna\nLuca" });
+        let rows = applicable(&definitions(), &projects(), Some("other"), Some(&values));
+        let people = rows.iter().find(|row| row.id == "m").unwrap();
+        assert_eq!(people.kind, "choices");
+        assert_eq!(people.options, ["Anna", "Luca"]);
+        assert_eq!(people.value, Some(json!("Anna\nLuca")));
+    }
+
+    #[test]
     fn values_come_from_the_task() {
         let values = json!({ "g": 120, "w": null });
         let rows = applicable(&definitions(), &projects(), Some("child"), Some(&values));
@@ -262,6 +280,10 @@ mod tests {
         assert!(plain_value(&json!([1])).is_err());
         assert!(plain_value(&json!({ "a": 1 })).is_err());
         assert!(plain_value(&json!("x".repeat(2001))).is_err());
+        // Every option of a long multiple choice, and one more than there can be.
+        let options = |count: usize| vec!["x".repeat(100); count].join("\n");
+        assert!(plain_value(&json!(options(50))).is_ok());
+        assert!(plain_value(&json!(options(51))).is_err());
     }
 
     #[test]

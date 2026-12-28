@@ -15,7 +15,7 @@ use tauri::{
 };
 use tauri_plugin_updater::UpdaterExt;
 
-use crate::{desktop, portable, tray_panel};
+use crate::{browser, desktop, portable, tray_panel};
 
 /// The repository's release list at the address it is moving to, then the one it
 /// has now: the old one answers with a redirect after a transfer, which is never
@@ -273,7 +273,7 @@ pub fn start(app: &AppHandle, tray_menu: Menu<tauri::Wry>) {
 
 pub fn open_release_page(app: &AppHandle) -> Result<(), String> {
     let version = status(app).available.ok_or("No newer version is known")?;
-    tauri_plugin_opener::open_url(format!("{RELEASE_PAGE}{version}"), None::<&str>)
+    browser::open(&format!("{RELEASE_PAGE}{version}"))
         .map_err(|_| "Could not open the download page".to_owned())
 }
 

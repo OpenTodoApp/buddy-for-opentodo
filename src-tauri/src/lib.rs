@@ -2,6 +2,7 @@ mod account;
 mod api_tokens;
 #[cfg(target_os = "macos")]
 mod app_menu;
+mod browser;
 mod calendar;
 mod calendar_subscriptions;
 mod capture_position;
@@ -36,6 +37,7 @@ mod reminders;
 mod reposition;
 mod search;
 mod server_status;
+mod sign_in;
 mod subtasks;
 mod task_comments;
 mod task_fields;
@@ -236,19 +238,63 @@ async fn connect_account(
 ) -> Result<account::ConnectionResult, String> {
     desktop::require_capture_window(&window)?;
     let account = account::connect(&url, &token, allow_plain_http).await?;
-    desktop::set_server_origin(&app, &desktop_state, &account.server_url)?;
+    activate_account(&app, &state, &desktop_state, &account)?;
+    Ok(account)
+}
+
+/// Returns no account when the server asks for a two-factor code first.
+#[tauri::command]
+async fn sign_in(
+    app: AppHandle,
+    window: WebviewWindow,
+    url: String,
+    email: String,
+    password: String,
+    state: State<'_, AppState>,
+    desktop_state: State<'_, desktop::DesktopState>,
+) -> Result<Option<account::ConnectionResult>, String> {
+    desktop::require_capture_window(&window)?;
+    let account = sign_in::start(&url, &email, &password).await?;
+    if let Some(account) = &account {
+        activate_account(&app, &state, &desktop_state, account)?;
+    }
+    Ok(account)
+}
+
+#[tauri::command]
+async fn sign_in_code(
+    app: AppHandle,
+    window: WebviewWindow,
+    code: String,
+    state: State<'_, AppState>,
+    desktop_state: State<'_, desktop::DesktopState>,
+) -> Result<account::ConnectionResult, String> {
+    desktop::require_capture_window(&window)?;
+    let account = sign_in::verify_code(&code).await?;
+    activate_account(&app, &state, &desktop_state, &account)?;
+    Ok(account)
+}
+
+/// Makes a newly connected account the one the whole app works with.
+fn activate_account(
+    app: &AppHandle,
+    state: &AppState,
+    desktop_state: &desktop::DesktopState,
+    account: &account::ConnectionResult,
+) -> Result<(), String> {
+    desktop::set_server_origin(app, desktop_state, &account.server_url)?;
     state.set_active_account(Some(ActiveAccount {
         server_origin: account.server_url.clone(),
         user_id: account.account_id.clone(),
         scope: account.scope.clone(),
         encrypted: account.encrypted,
     }))?;
-    tray_tasks::wake(&app);
-    timer::wake(&app);
-    reminders::wake(&app);
+    tray_tasks::wake(app);
+    timer::wake(app);
+    reminders::wake(app);
     // A Planner window of the previous account is not kept.
-    planner_window::close_if_saved(&app);
-    Ok(account)
+    planner_window::close_if_saved(app);
+    Ok(())
 }
 
 #[tauri::command]
@@ -617,6 +663,8 @@ pub fn run() {
             desktop::get_saved_server_url,
             get_account_status,
             connect_account,
+            sign_in,
+            sign_in_code,
             sign_out,
             preview_quick_add,
             capture_account_connected,
@@ -664,6 +712,7 @@ pub fn run() {
             task_reminders::task_reminders,
             task_reminders::add_reminder,
             task_reminders::change_reminder,
+            task_reminders::repeat_reminder,
             task_reminders::remove_reminder,
             task_view::file_task,
             task_view::place_task,

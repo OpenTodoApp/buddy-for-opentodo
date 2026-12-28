@@ -3,12 +3,16 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 type Value = string | number;
 
 /**
- * One choice among a few, listed inside the page. The system's own menu of a
+ * One choice among a few, listed inside the page, or several with `values`: the
+ * list then stays open and each press reports the option to add or take off. The system's own menu of a
  * select cannot be clicked in the floating panel over a full-screen app.
  */
-export function Choice<T extends Value>({ labelledBy, value, options, disabled = false, onChange }: {
+export function Choice<T extends Value>({ labelledBy, value, values, empty = "", options, disabled = false, onChange }: {
   labelledBy: string;
-  value: T;
+  value?: T;
+  values?: readonly T[];
+  /** What the button says while nothing is chosen. */
+  empty?: string;
   options: readonly (readonly [T, string])[];
   disabled?: boolean;
   onChange: (value: T) => void;
@@ -20,7 +24,8 @@ export function Choice<T extends Value>({ labelledBy, value, options, disabled =
   useEffect(() => {
     if (!open) return;
     const list = root.current?.querySelector<HTMLElement>("[role=listbox]");
-    list?.querySelector<HTMLElement>("[aria-selected=true]")?.focus({ preventScroll: true });
+    const first = list?.querySelector<HTMLElement>("[aria-selected=true]") ?? list?.querySelector<HTMLElement>("[role=option]");
+    first?.focus({ preventScroll: true });
     list?.scrollIntoView({ block: "nearest" });
     const outside = (event: PointerEvent) => {
       if (!root.current?.contains(event.target as Node)) setOpen(false);
@@ -28,6 +33,10 @@ export function Choice<T extends Value>({ labelledBy, value, options, disabled =
     window.addEventListener("pointerdown", outside, true);
     return () => window.removeEventListener("pointerdown", outside, true);
   }, [open]);
+
+  const chosen = (option: T) => (values ? values.includes(option) : option === value);
+  const label = (option: T) => options.find(([other]) => other === option)?.[1] ?? String(option);
+  const summary = values ? values.map(label).join(", ") : options.find(([option]) => option === value)?.[1];
 
   const close = () => {
     setOpen(false);
@@ -57,14 +66,17 @@ export function Choice<T extends Value>({ labelledBy, value, options, disabled =
   return (
     <div className="choice" ref={root} onKeyDown={keys}>
       <button ref={button} type="button" className="settings-select" aria-haspopup="listbox" aria-expanded={open} aria-describedby={labelledBy} disabled={disabled} onClick={() => setOpen(!open)}>
-        <span>{options.find(([option]) => option === value)?.[1]}</span>
+        <span title={values && summary}>{summary || empty}</span>
         <span aria-hidden="true">▾</span>
       </button>
       {open && (
-        <ul role="listbox" aria-labelledby={labelledBy}>
+        <ul role="listbox" aria-multiselectable={values ? true : undefined} aria-labelledby={labelledBy}>
           {options.map(([option, label]) => (
             <li key={option} role="presentation">
-              <button type="button" role="option" aria-selected={option === value} onClick={() => { close(); if (option !== value) onChange(option); }}>{label}</button>
+              <button type="button" role="option" aria-selected={chosen(option)} onClick={() => {
+                if (!values) close();
+                if (values || option !== value) onChange(option);
+              }}>{label}</button>
             </li>
           ))}
         </ul>
