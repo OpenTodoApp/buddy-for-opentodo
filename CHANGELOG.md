@@ -14,6 +14,7 @@ This changelog records user-visible changes. Releases follow [Semantic Versionin
 
 ### Fixed
 
+- **Multiple choice custom fields** now show on the task screen with the other custom fields; Buddy left them out before. Pick several options from the list, one after another. Needs OpenTodo 1.31 or later, which has this kind of field.
 - On Linux, Quick Add, Settings, Account and the Planner page no longer leave a transparent margin around the card. A compositor that draws a focus frame behind the window, such as niri, showed it as a coloured border (#80).
 - The formatting bar now shows while you write a note beside a project's tasks, and a Journal entry, as it does on the Notes page ([#283](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/283)).
 - On Linux, a reminder and the tray's task panel have no transparent margin either, and a reminder no longer leaves an empty space below its card (#80).

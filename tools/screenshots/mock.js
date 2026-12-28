@@ -378,6 +378,7 @@ window.__TAURI_INTERNALS__ = {
         { id: "f-client", name: "Client", kind: "text", options: [], value: "Acme" },
         { id: "f-cost", name: "Cost", kind: "number", options: [], value: 120 },
         { id: "f-stage", name: "Stage", kind: "choice", options: ["Draft", "Review", "Done"], value: "Review" },
+        { id: "f-who", name: "Suppliers", kind: "choices", options: ["Catering", "Flowers", "Music", "Photography"], value: "Catering\nMusic" },
         { id: "f-due", name: "Invoice date", kind: "date", options: [], value: null },
         { id: "f-paid", name: "Paid", kind: "checkbox", options: [], value: true },
       ];
