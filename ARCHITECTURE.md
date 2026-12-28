@@ -40,6 +40,7 @@ The API is the only task-write path in the companion. There is no local task dat
 
 ## Account and security boundaries
 
+- Account setup takes an API token, or an e-mail and password over HTTPS. With a password, Rust signs in (and sends the second-factor code if asked), creates a full-access API token, and signs out; the password and session cookie are not kept, and the second-factor challenge never reaches the WebView.
 - Account setup verifies the API token with `GET /api/v1/me` and requires a full-access token.
 - The companion rejects end-to-end encrypted accounts because its REST parser and direct task-write path cannot safely handle encrypted task data.
 - The token is saved in the platform credential manager (macOS Keychain; Windows and Linux use the configured keyring backend). The server origin and non-secret settings are stored in the application configuration directory.

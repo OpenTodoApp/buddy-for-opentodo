@@ -65,29 +65,32 @@ To run Buddy without an installer, for example from a USB drive, download `…_x
 
 The tray icon needs a desktop environment with status icon support. Some, such as GNOME, need an extension for it. A token is stored through your desktop's secret service, so a keyring must be available.
 
-## Create an API token
-
-1. In OpenTodo, open **Settings → Integrations → API tokens**.
-2. Create a token with **full access**. The companion has to create and change tasks.
-3. Copy it. It starts with `ot_`.
-
-Treat the token like a password. Do not paste it into issues, chats, or screenshots.
-
 ## Connect
 
 The account page opens on first launch.
 
-<img src="images/connect.png" alt="The account page asking for the server address and the API token" width="860">
+<img src="images/connect.png" alt="The account page asking for the server address, e-mail, and password" width="860">
 
 1. Enter your server address, for example `https://todo.example.com`.
-2. Paste the token.
-3. Choose **Verify and connect**.
+2. Enter the e-mail and password of your OpenTodo account.
+3. Choose **Sign in**. If your account has two-factor authentication, enter the code from your authenticator app, or a recovery code, and choose **Verify code**.
 
-The window stays open while you fetch the token from your browser.
+Buddy signs in once, creates an API token on your server named after your system, such as **Buddy (macOS)**, and signs out. Your password is not stored.
+
+### Use an API token instead
+
+Do this if you sign in with a passkey or single sign-on, or if your server is on a plain HTTP address.
+
+1. In OpenTodo, open **Settings → Integrations → API tokens**.
+2. Create a token with **full access**. The companion has to create and change tasks.
+3. Copy it. It starts with `ot_`.
+4. In Buddy, choose **Use an API token instead**, paste it, and choose **Verify and connect**. The window stays open while you fetch the token from your browser.
+
+Treat the token like a password. Do not paste it into issues, chats, or screenshots.
 
 ### Plain HTTP on your own network
 
-A server on your own network may be reached without HTTPS: `localhost`, a private address such as `http://192.168.1.4:8080`, or a name ending in `.local`. The account page warns you and asks you to confirm, because anyone on that network can read the token, which gives full access to your account. Any other address needs HTTPS.
+A server on your own network may be reached without HTTPS: `localhost`, a private address such as `http://192.168.1.4:8080`, or a name ending in `.local`. Buddy does not send a password to such an address: use an API token. The account page then asks you to confirm, because anyone on that network can read the token, which gives full access to your account. Any other address needs HTTPS.
 
 ## Your first task
 

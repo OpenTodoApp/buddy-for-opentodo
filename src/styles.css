@@ -135,6 +135,7 @@ button:disabled { cursor: wait; opacity: .58; }
 .setup-hint { margin: 3px 0 8px; color: var(--caption); font-size: 11px; line-height: 1.6; }
 .setup-form button { min-height: 41px; padding: 0 15px; border: 0; border-radius: 8px; background: var(--accent); color: #fff; font-size: 12px; font-weight: 660; }
 .setup-form button:hover:not(:disabled) { background: var(--accent-hover); }
+.setup-form .setup-switch, .setup-form .setup-switch:hover:not(:disabled) { min-height: 30px; background: none; color: var(--caption); font-weight: 500; text-decoration: underline; }
 .setup-status { min-height: 18px; margin: 10px 0 0; color: var(--danger); font-size: 11px; line-height: 1.45; }
 .setup-footer { margin-top: 14px; padding-top: 15px; border-top: 1px solid var(--divider); color: var(--caption); font-size: 10px; line-height: 1.5; text-align: center; }
 
