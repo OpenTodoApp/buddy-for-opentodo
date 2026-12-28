@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { favouriteLists, findLists, goesWith, isFavourite, listActions, listToken, pathText, projectTree, siblingIds, toggleFavourite } from "../src/components/sidebarModel.ts";
+import { favouriteIn, favouriteLists, favouriteText, findLists, goesWith, isFavourite, listActions, listToken, pathText, projectTree, siblingIds, toggleFavourite } from "../src/components/sidebarModel.ts";
 import { chordStep } from "../src/components/shortcuts.ts";
 
 const project = (id, name, parentId = null) => ({ id, name, parentId, color: null });
@@ -52,8 +52,17 @@ test("keeps favourites in the order added and skips those that are not here", ()
   assert.deepEqual(added.favourites, ["label:c", "project:h"]);
   assert.equal(isFavourite(added, { kind: "project", id: "h" }), true);
   const stored = { favourites: [...added.favourites, "project:elsewhere", "view:v", "view:gone", "nonsense"] };
-  assert.deepEqual(favouriteLists(suggestions, views, stored).map((item) => item.name), ["call", "Home", "Deep work today"]);
+  assert.deepEqual(favouriteLists(suggestions, views, stored, []).map((item) => item.name), ["call", "Home", "Deep work today"]);
   assert.deepEqual(toggleFavourite(added, { kind: "label", id: "c" }).favourites, ["project:h"]);
+});
+
+test("shows the account's favourites first and each list once", () => {
+  const choices = { favourites: ["project:h", "label:c"] };
+  const account = ["view:v", "label:c", "project:elsewhere", "project:w"];
+  assert.deepEqual(favouriteLists(suggestions, views, choices, account).map((item) => item.name), ["Deep work today", "call", "Work", "Home"]);
+  const where = (kind, id) => favouriteIn(choices, account, { kind, id });
+  assert.deepEqual([where("label", "c"), where("project", "h"), where("project", "d")], ["opentodo", "buddy", null]);
+  assert.equal(favouriteText(where("label", "c")), "Favourite in OpenTodo");
 });
 
 test("lists a project with the others under its parent, in order", () => {

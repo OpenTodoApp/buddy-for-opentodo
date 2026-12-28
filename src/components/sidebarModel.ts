@@ -61,6 +61,16 @@ export function toggleFavourite(choices: SidebarChoices, list: ListRef): Sidebar
   return { ...choices, favourites };
 }
 
+/** Where a list is a favourite. OpenTodo's come first: Buddy shows those and cannot remove them. */
+export type FavouriteIn = "opentodo" | "buddy" | null;
+
+export const favouriteIn = (choices: SidebarChoices, account: readonly string[], list: ListRef): FavouriteIn =>
+  (account.includes(favourite(list)) ? "opentodo" : isFavourite(choices, list) ? "buddy" : null);
+
+/** What the star and the menu say they do. */
+export const favouriteText = (where: FavouriteIn) =>
+  (where === "opentodo" ? "Favourite in OpenTodo" : where === "buddy" ? "Remove from Favourites" : "Add to Favourites");
+
 export type TreeRow = {
   project: CaptureProject;
   depth: number;
@@ -145,9 +155,12 @@ export function findLists(suggestions: CaptureSuggestions, views: readonly Saved
 const listsOf = (suggestions: CaptureSuggestions, views: readonly SavedView[], kind: ListRef["kind"]): readonly { id: string; name: string; color: string | null }[] =>
   (kind === "project" ? suggestions.projects : kind === "label" ? suggestions.labels : views);
 
-/** The favourites that exist here, in their order. One that is missing, such as another workspace's, stays stored. */
-export function favouriteLists(suggestions: CaptureSuggestions, views: readonly SavedView[], choices: SidebarChoices): Found[] {
-  return choices.favourites.flatMap((entry) => {
+/**
+ * The favourites that exist here: the account's own, in OpenTodo's order, then those marked in Buddy.
+ * One that is missing, such as another workspace's, stays stored.
+ */
+export function favouriteLists(suggestions: CaptureSuggestions, views: readonly SavedView[], choices: SidebarChoices, account: readonly string[]): Found[] {
+  return [...new Set([...account, ...choices.favourites])].flatMap((entry) => {
     const [kind, id] = [entry.slice(0, entry.indexOf(":")), entry.slice(entry.indexOf(":") + 1)];
     if (kind !== "project" && kind !== "label" && kind !== "view") return [];
     const item = listsOf(suggestions, views, kind).find((other) => other.id === id);

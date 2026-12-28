@@ -485,7 +485,7 @@ window.__TAURI_INTERNALS__ = {
       case "set_capture_position": return { position: args.position, available: true };
       case "whats_new_due": return scene === "whatsnew";
       case "set_planner_window": return args.enabled;
-      case "planner_load": return keepCompleted(structuredClone(inSpaces({ ...planner, focus: focus(), counts, views, schedule: calendarData(day(0), day(0)), list: args?.list ? (args.list.kind === "anytime" ? anytimeList() : args.list.kind === "view" ? viewList(args.list.id) : designList()) : null, calendar: args?.from ? calendarData(args.from, args.to) : null }, args?.workspace)));
+      case "planner_load": return keepCompleted(structuredClone(inSpaces({ ...planner, focus: focus(), counts, views, favourites: [], schedule: calendarData(day(0), day(0)), list: args?.list ? (args.list.kind === "anytime" ? anytimeList() : args.list.kind === "view" ? viewList(args.list.id) : designList()) : null, calendar: args?.from ? calendarData(args.from, args.to) : null }, args?.workspace)));
       case "move_task": return { applied: true, task: { ...taskFor(args.taskId), due: args.date ?? args.expectedDue } };
       case "split_series": return { applied: true, seriesDue: `${args.from} ${args.time ?? "09:00"}` };
       case "change_date": return { applied: true, record: { id: "record", due: args.date }, seriesDue: null };

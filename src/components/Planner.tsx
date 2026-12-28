@@ -36,7 +36,7 @@ import type { ObjectiveChange } from "./objectivesModel";
 import { useSectionDrag } from "./useSectionDrag";
 import { manualOrder, slotForStep, slotNear, type Slot, type Step } from "./reorderModel";
 import { editList, newLabel, newProject, newSection, renameSection, type ListForm as Form } from "./manageModel";
-import { goesWith, isFavourite, listToken, pathText, readSidebar, subProjects, toggleFavourite, writeSidebar, type Finding, type ListAction, type ListCounts, type ListRef, type SavedView, type SidebarChoices } from "./sidebarModel";
+import { favouriteIn, favouriteText, goesWith, listToken, pathText, readSidebar, subProjects, toggleFavourite, writeSidebar, type Finding, type ListAction, type ListCounts, type ListRef, type SavedView, type SidebarChoices } from "./sidebarModel";
 import { formatDay, type TaskMenu } from "./TaskProperties";
 import { NotificationBell } from "./NotificationBell";
 import { TaskView } from "./TaskView";
@@ -63,6 +63,8 @@ type PlannerData = {
   list: TaskList | null;
   /** The saved views of the workspace shown. */
   views: SavedView[];
+  /** The account's own favourites, as "kind:id". */
+  favourites: string[];
   schedule: Schedule;
   /** Empty when the account has no second workspace. */
   workspaces: WorkspaceInfo[];
@@ -900,9 +902,15 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
   const editOpenList = () => {
     if (data && list && list.kind !== "view") setForm(editList(data.suggestions, list.kind, list.id));
   };
+  const starOf = (target: ListRef) => favouriteIn(sidebar, data?.favourites ?? [], target);
+  const star = (target: ListRef) => {
+    // A mark made in Buddy as well stays, for when it is no longer one in OpenTodo.
+    if (starOf(target) === "opentodo") setToast({ text: "This is a favourite of your OpenTodo account. Remove it in the web app." });
+    else chooseSidebar(toggleFavourite(sidebar, target));
+  };
   const chooseFromMenu = (target: ListRef, action: ListAction) => {
     setListMenu(null);
-    if (action === "favourite") chooseSidebar(toggleFavourite(sidebar, target));
+    if (action === "favourite") star(target);
     else if (data && target.kind !== "view") {
       const made = editList(data.suggestions, target.kind, target.id);
       setForm(made && { ...made, from: action });
@@ -1150,7 +1158,7 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
       } else if (event.key === "q") addTask();
       else if (event.key === "[") chooseSidebar({ ...sidebar, hidden: !sidebar.hidden });
       else if (event.key === "?") setHelp(true);
-      else if (event.key === "f" && view === "list" && list) chooseSidebar(toggleFavourite(sidebar, list));
+      else if (event.key === "f" && view === "list" && list) star(list);
       else if (event.key === "e" && view === "list" && list) editOpenList();
       else if (event.key === "i" && view === "list" && list?.kind === "project") setActivityOf(list.id);
       else if (event.key === "S" && view === "list" && list?.kind === "project") setForm(newSection(list.id));
@@ -1418,6 +1426,7 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
           suggestions={everywhere ? null : data?.suggestions ?? null}
           counts={everywhere ? null : data?.counts ?? null}
           views={everywhere ? [] : data?.views ?? []}
+          favourites={data?.favourites ?? []}
           current={list}
           choices={sidebar}
           finding={finding}
@@ -1585,12 +1594,12 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
                   <button
                     type="button"
                     className="planner-favourite"
-                    aria-pressed={isFavourite(sidebar, list)}
+                    aria-pressed={starOf(list) !== null}
                     aria-label="Favourite"
-                    title={`${isFavourite(sidebar, list) ? "Remove from Favourites" : "Add to Favourites"} (f)`}
-                    onClick={() => chooseSidebar(toggleFavourite(sidebar, list))}
+                    title={`${favouriteText(starOf(list))} (f)`}
+                    onClick={() => star(list)}
                   >
-                    {isFavourite(sidebar, list) ? "★" : "☆"}
+                    {starOf(list) ? "★" : "☆"}
                   </button>
                 )}
                 {view === "list" && list && list.kind !== "view" && listEntry && (
@@ -1764,7 +1773,7 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
           key={`${listMenu.list.kind}:${listMenu.list.id}`}
           at={listMenu}
           name={menuEntry.name}
-          favourite={isFavourite(sidebar, listMenu.list)}
+          favourite={starOf(listMenu.list)}
           onChoose={(action) => chooseFromMenu(listMenu.list, action)}
           onClose={() => setListMenu(null)}
         />

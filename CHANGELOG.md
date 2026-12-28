@@ -10,6 +10,10 @@ This changelog records user-visible changes. Releases follow [Semantic Versionin
 
 - **End-to-end encrypted accounts.** Connect as usual, then unlock the account with your encryption passphrase or recovery key. Buddy encrypts and decrypts on your computer, in the format of OpenTodo's own apps, and can keep the key in your system's credential manager or ask each time. The server does not read what you type in Quick Add unless you allow it: choose dates with the buttons, or turn that on in Settings. Attaching files and a few other things are not open to other apps on encrypted accounts yet; the [guide](guide/settings-and-privacy.md#end-to-end-encrypted-accounts) lists them ([#87](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/87)).
 
+**Planner**
+
+- **Your favourites from OpenTodo.** The projects, labels, and list views you marked as favourites in the OpenTodo web app now come first under Favourites in the Planner's sidebar, in the same order. The ones you marked in Buddy stay below them. You still add and remove OpenTodo's own in the web app. Needs a version of OpenTodo newer than 1.32 ([#304](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/304)).
+
 ## [0.13.0] - 2026-12-30
 
 Buddy 0.13.0 brings your objectives, saved views, and Today's focus to the Planner, starts the tray panel with that focus, lets you sign in with your e-mail and password, and gives you more say over how Buddy opens on your desktop.

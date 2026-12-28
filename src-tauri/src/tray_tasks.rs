@@ -329,13 +329,13 @@ async fn refresh(app: &AppHandle, enabled: bool) {
         let list = opentodo_api::list_tasks(&account.server_origin, &token).await?;
         let mut groups = group(&list, &account.user_id, today)?;
         // Project names and the focus are a courtesy; the list stands without them.
-        let (suggestions, closed_list) = tokio::join!(
+        let (suggestions, me) = tokio::join!(
             opentodo_api::list_capture_suggestions(&account.server_origin, &token),
-            opentodo_api::closed_list(&account.server_origin, &token),
+            opentodo_api::me(&account.server_origin, &token),
         );
         let suggestions = suggestions.unwrap_or_default();
         groups.focus = focused(
-            &closed_list.unwrap_or_default(),
+            &me.unwrap_or_default()["closed_list"],
             lists::tasks(&list)?,
             today,
             &suggestions,
