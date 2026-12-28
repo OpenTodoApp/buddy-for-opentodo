@@ -30,7 +30,9 @@ Open Settings with `g s`, `>gs`, or the tray menu.
 
 <img src="images/quickadd-dark.png" alt="Quick Add in the dark appearance" width="560"> <img src="images/tray-dark.png" alt="The tray panel in the dark appearance" width="180">
 
-To record a shortcut, choose **Change shortcut** and press it. It must include a modifier key other than Shift alone.
+To record a shortcut, choose **Change shortcut** and press it. It must include a modifier key other than Shift alone. On Windows the Windows key counts too, though Windows keeps many of its combinations for itself.
+
+To have no shortcut for an action, choose **Remove**. It takes effect at once, frees the combination for other apps, and stays that way after a restart. **Undo** brings it back while Settings is open, and **Set shortcut** records another.
 
 ## Opening OpenTodo
 

@@ -11,7 +11,7 @@
 
 ## The shortcut does nothing
 
-Another application probably owns it. Pick another in Settings. On Linux with **Wayland**, global shortcuts may not be available to applications at all: use the tray menu, or bind a system shortcut if your desktop allows it, and please [tell us](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/new/choose) which desktop you use.
+Another application probably owns it, or it reads **None** in Settings because it was removed. Pick another in Settings. On Linux with **Wayland**, global shortcuts may not be available to applications at all: use the tray menu, or bind a system shortcut if your desktop allows it, and please [tell us](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/new/choose) which desktop you use.
 
 ## I cannot connect
 

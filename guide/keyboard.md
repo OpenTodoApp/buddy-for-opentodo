@@ -18,7 +18,7 @@ Press `?` in the Planner or on a task to see this list in the app.
 | **⌘⌥O** (macOS) · **Ctrl+Alt+O** | Open OpenTodo in your browser |
 | **⌘⌥P** (macOS) · **Ctrl+Alt+P** | Open the Planner |
 
-All five can be changed in Settings.
+All five can be changed or removed in Settings.
 
 ## Go to
 
