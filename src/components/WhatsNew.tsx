@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 const SLIDES = [
   { clip: "objectives", title: "Keep your objectives in sight", text: "Write up to five for this quarter, this week, and next week, check them off, and carry over what is still open. The calendar's Plan shows them above the days." },
   { clip: "views", title: "Your saved views", text: "The list views you made in OpenTodo are in the sidebar. Open one and work on its tasks as in any list." },
-  { clip: "focus", title: "Today's focus comes first", text: "The tasks you pick for Today's focus in the OpenTodo web app now lead your Today, in the same order." },
+  { clip: "focus", title: "Today's focus comes first", text: "The tasks you pick for Today's focus in the OpenTodo web app now lead your Today and the tray panel, in the same order." },
   { clip: "menu", title: "A menu on projects and labels", text: "Right-click one in the sidebar to rename it, add it to Favourites, or delete it, and to archive a project." },
   { clip: "signin", title: "Sign in with your password", text: "Connect with your server, e-mail, and password, and your two-factor code if you use one. No token to copy." },
   { clip: "opens", title: "Quick Add opens where you want", text: "In Settings, choose where you left it, the center of a screen, or right at the pointer." },

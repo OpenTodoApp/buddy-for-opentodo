@@ -6,7 +6,7 @@ This changelog records user-visible changes. Releases follow [Semantic Versionin
 
 ## [0.13.0] - 2026-12-30
 
-Buddy 0.13.0 brings your objectives, saved views, and Today's focus to the Planner, lets you sign in with your e-mail and password, and gives you more say over how Buddy opens on your desktop.
+Buddy 0.13.0 brings your objectives, saved views, and Today's focus to the Planner, starts the tray panel with that focus, lets you sign in with your e-mail and password, and gives you more say over how Buddy opens on your desktop.
 
 Thanks to @mcdax, who wrote the tray click setting, Today's focus, the sidebar menu, and two Linux fixes (#301, #302, #303, #316, #318, #323); to @Robubble, who asked for the shortcut and Quick Add position settings (#306, #307); to @teranex, who reported that reminders stayed on screen (#294); and to @simzdk, who keeps testing Buddy on Linux and Wayland.
 
