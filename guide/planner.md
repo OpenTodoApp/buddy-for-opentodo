@@ -18,7 +18,7 @@ Buddy remembers the window's size and place. Closing it with a drawing or text n
 
 | View | Keys | Shows |
 | --- | --- | --- |
-| Today | `g t` | Overdue tasks, today's tasks, and what you finished today |
+| Today | `g t` | [Today's focus](#todays-focus), overdue tasks, today's tasks, and what you finished today |
 | Upcoming | `g u` | What is ahead, grouped by day |
 | Inbox | `g i` | Tasks without a project |
 | Anytime | `g n` | [Tasks with no date](#anytime) |
@@ -48,6 +48,10 @@ An account with two or more workspaces shows a switcher at the top of the sideba
 Quick Add cannot choose a workspace: a task added without a project goes to the Inbox of your default workspace, which Quick Add says when another workspace is in view. Add it with `#project` and it follows the project.
 
 <img src="images/everywhere.png" alt="Today in All workspaces, each task marked with its workspace" width="860">
+
+## Today's focus
+
+The tasks you pick for Today's focus in the OpenTodo web app come first in Today, in the order you picked them there, also when they have no date. They are not listed again under Earlier or Today. A task leaves the focus when it is done, and a new day starts without one. Buddy shows the focus; you pick it in the web app. In the Planner a day changes at midnight, also when your day in OpenTodo starts later, so between the two Buddy no longer shows the focus of the day before. Without a focus for today, or with an OpenTodo server that does not send it, Today starts with Earlier as before.
 
 ## Anytime
 
@@ -163,7 +167,7 @@ A section moves like a task. Point at its heading and drag the grip at the left,
 
 #### Today and Upcoming
 
-These two lists start ordered by date and priority, as the button at the top right says (**By date**). Press it to switch to **Manual order**, the order OpenTodo shares between Today and Upcoming, then drag or use **Alt ↑ / ↓** as above. Today moves within its own group, and Upcoming within its day; Earlier and Done today keep their order. Your choice is remembered on this computer. If you try to move a task while the list is ordered by date, Buddy switches to Manual order and asks you to move it again, because only then do the positions match what you see.
+These two lists start ordered by date and priority, as the button at the top right says (**By date**). Press it to switch to **Manual order**, the order OpenTodo shares between Today and Upcoming, then drag or use **Alt ↑ / ↓** as above. Today moves within its own group, and Upcoming within its day; Today's focus, Earlier, and Done today keep their order. Your choice is remembered on this computer. If you try to move a task while the list is ordered by date, Buddy switches to Manual order and asks you to move it again, because only then do the positions match what you see.
 
 ### Trash
 

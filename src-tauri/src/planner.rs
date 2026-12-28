@@ -127,6 +127,8 @@ fn inbox_headings(response: Option<&Value>) -> Vec<Heading> {
 #[derive(Debug, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Sections {
+    /// Today's focus. Its tasks stay in the lists below too, which the counts go by.
+    focus: Vec<Row>,
     earlier: Vec<Row>,
     due_today: Vec<Row>,
     done: Vec<Row>,
@@ -364,6 +366,55 @@ fn plan(
     Ok(sections)
 }
 
+/// The tasks picked for Today's focus in OpenTodo, in the order they were picked.
+/// They need no date and may be assigned to someone else. A repeating task leaves
+/// once today's occurrence is done, as in the web app.
+fn focus_rows(
+    closed_list: &Value,
+    tasks: &[Value],
+    today: NaiveDate,
+    suggestions: &opentodo_api::CaptureSuggestions,
+    day_of: impl Fn(i64) -> Option<NaiveDate>,
+) -> Vec<Row> {
+    // A focus of another day is over. The account's day start is not in `GET /me`,
+    // so the day changes at midnight here, as in the rest of the Planner.
+    if parse_day(closed_list.get("focus_date")) != Some(today) {
+        return Vec::new();
+    }
+    let done_today = |id: &str| {
+        tasks.iter().any(|task| {
+            task.get("series_id").and_then(Value::as_str) == Some(id)
+                && task.get("deleted_at").is_none_or(Value::is_null)
+                && task
+                    .get("completed_at")
+                    .and_then(Value::as_i64)
+                    .and_then(&day_of)
+                    == Some(today)
+        })
+    };
+    let counts = child_counts(tasks);
+    let mut rows: Vec<Row> = Vec::new();
+    for id in closed_list
+        .get("focus")
+        .and_then(Value::as_str)
+        .unwrap_or_default()
+        .split(',')
+        .map(str::trim)
+    {
+        let found = tasks
+            .iter()
+            .find(|task| task.get("id").and_then(Value::as_str) == Some(id))
+            .and_then(|task| row(task, suggestions))
+            .filter(|row| !row.completed && !done_today(&row.id));
+        if let Some(row) = found {
+            if rows.iter().all(|listed| listed.id != row.id) {
+                rows.push(row.counted(&counts));
+            }
+        }
+    }
+    rows
+}
+
 /// Each workspace's open Inbox tasks and tasks due today or earlier, for the switcher.
 fn count_workspaces(
     list: &mut [workspaces::Workspace],
@@ -562,7 +613,7 @@ pub async fn planner_load(
         suggestions,
         calendar_tasks,
     } = workspaces::apply(everything, all_suggestions, &workspace_list, &scope);
-    let sections = plan(&tasks, &account.user_id, today, &suggestions, day_of)?;
+    let mut sections = plan(&tasks, &account.user_id, today, &suggestions, day_of)?;
     let timed = calendar_tasks.as_ref().unwrap_or(&tasks);
     let schedule = calendar::load_today(
         &account.server_origin,
@@ -589,7 +640,16 @@ pub async fn planner_load(
             None => None,
         }
     };
-    let (schedule, calendar) = tokio::join!(schedule, ranged);
+    let closed_list = opentodo_api::closed_list(&account.server_origin, &token);
+    let (schedule, calendar, closed_list) = tokio::join!(schedule, ranged, closed_list);
+    sections.focus = focus_rows(
+        // Without the focus, Today is the list it always was.
+        &closed_list.unwrap_or_default(),
+        lists::tasks(&tasks)?,
+        today,
+        &suggestions,
+        day_of,
+    );
     if opentodo_api::timing_enabled() {
         eprintln!(
             "[timing] planner_load: first round {} ms, calendar round {} ms, total {} ms",
@@ -618,6 +678,7 @@ pub async fn planner_load(
         return Err("The account changed. Refresh the Planner.".into());
     }
     let ids = [
+        &sections.focus,
         &sections.earlier,
         &sections.due_today,
         &sections.done,
@@ -686,7 +747,7 @@ mod tests {
     use chrono::NaiveDate;
     use serde_json::json;
 
-    use super::{plan, Row};
+    use super::{focus_rows, plan, Row};
     use crate::opentodo_api::{CaptureProjectSuggestion, CaptureSuggestions};
 
     #[test]
@@ -760,5 +821,55 @@ mod tests {
         // "now" has a do-on date, so it is planned and not in the Inbox.
         assert_eq!(ids(&sections.inbox), ["first", "someday"]);
         assert_eq!(sections.planned_minutes, 45);
+    }
+
+    #[test]
+    fn shows_the_focus_picked_for_today() {
+        let today = NaiveDate::from_ymd_opt(2026, 12, 4).unwrap();
+        let suggestions = CaptureSuggestions {
+            projects: Vec::new(),
+            labels: Vec::new(),
+        };
+        let list = json!([
+            { "id": "late", "title": "Late", "due": { "date": "2026-12-01" } },
+            { "id": "someday", "title": "Someday" },
+            { "id": "theirs", "title": "Theirs", "assignee_id": "other" },
+            { "id": "done", "title": "Done", "completed_at": 4 },
+            { "id": "gone", "title": "Gone", "deleted_at": 4 },
+            { "id": "hidden", "title": "Archived project", "project_id": "archived" },
+            { "id": "water", "title": "Water", "recurrence": "every day" },
+            { "id": "water-1", "title": "Water", "series_id": "water", "completed_at": 4 },
+            { "id": "read", "title": "Read", "recurrence": "every day" },
+            { "id": "read-1", "title": "Read", "series_id": "read", "completed_at": 3 },
+            { "id": "read-2", "title": "Read", "series_id": "read", "completed_at": 4, "deleted_at": 5 },
+        ]);
+        let focus = |closed_list: serde_json::Value| {
+            focus_rows(
+                &closed_list,
+                list.as_array().unwrap(),
+                today,
+                &suggestions,
+                |ms| Some(if ms == 4 { today } else { today.pred_opt()? }),
+            )
+            .into_iter()
+            .map(|row| row.id)
+            .collect::<Vec<_>>()
+        };
+        let picked = |ids: &str| focus(json!({ "focus_date": "2026-12-04", "focus": ids }));
+        // In the order they were picked, with or without a date.
+        assert_eq!(
+            picked("theirs, someday,late"),
+            ["theirs", "someday", "late"]
+        );
+        assert_eq!(picked("late,late"), ["late"]);
+        // What is done, deleted, out of sight, or unknown leaves.
+        assert!(picked("done,gone,hidden,unknown").is_empty());
+        // So does a repeating task once today's occurrence is done.
+        assert_eq!(picked("water,read"), ["read"]);
+        assert!(picked("").is_empty());
+        // Yesterday's focus is over, and an older server sends none.
+        assert!(focus(json!({ "focus_date": "2026-12-03", "focus": "late" })).is_empty());
+        assert!(focus(json!({ "focus_date": "", "focus": "" })).is_empty());
+        assert!(focus(serde_json::Value::Null).is_empty());
     }
 }

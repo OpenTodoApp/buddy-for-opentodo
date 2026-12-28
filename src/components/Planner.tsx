@@ -15,7 +15,7 @@ import { peekNote } from "./noteIo";
 import { internalLink } from "./notesModel";
 import { useProjectNotes } from "./useProjectNotes";
 import { MOD_KEY } from "./platform";
-import { byDay, minutesText, movable, shortened, SHORT_LIST, type PlanRow, inboxGroups, type Heading } from "./plannerModel";
+import { byDay, minutesText, movable, shortened, SHORT_LIST, unfocused, type PlanRow, inboxGroups, type Heading } from "./plannerModel";
 import { DateMenu, type DueChange } from "./QuickToolbar";
 import { type Running, useTimerClock } from "./RunningTimer";
 import { PRIORITY_HUES } from "./SearchPanel";
@@ -44,6 +44,8 @@ import { dueTimeText, timeText } from "./timeFormat";
 
 type PlannerData = {
   today: string;
+  /** Today's focus; its tasks are in the lists below too. */
+  focus: PlanRow[];
   earlier: PlanRow[];
   dueToday: PlanRow[];
   done: PlanRow[];
@@ -240,9 +242,11 @@ function groupsFor(view: View, data: PlannerData, wanted: Wanted | null): Group[
   if (view === "upcoming") {
     return byDay(data.upcoming).map(({ date, rows }) => ({ key: date, name: dayName(date, data.today), rows }));
   }
+  const earlier = unfocused(data.earlier, data.focus);
   return [
-    { key: "earlier", name: "Earlier", rows: data.earlier, tone: "late", movable: movable(data.earlier, data.today) },
-    { key: "today", name: "Today", rows: data.dueToday },
+    { key: "focus", name: "Today's focus", rows: data.focus },
+    { key: "earlier", name: "Earlier", rows: earlier, tone: "late", movable: movable(earlier, data.today) },
+    { key: "today", name: "Today", rows: unfocused(data.dueToday, data.focus) },
     { key: "done", name: "Done today", rows: data.done, closed: true },
   ];
 }
@@ -443,7 +447,7 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
   const timersOff = inWorkspace?.timeTracking === false;
   const dated = view === "today" || view === "upcoming";
   const plain = data ? groupsFor(view, data, asked) : [];
-  // Today and Upcoming share one manual order. Earlier and Done keep theirs.
+  // Today and Upcoming share one manual order. The focus, Earlier, and Done keep theirs.
   const dayGroup = (group: Group) => view === "upcoming" || group.key === "today";
   const groups = dated && manual ? plain.map((group) => (dayGroup(group) ? { ...group, rows: manualOrder(group.rows) } : group)) : plain;
   // Where a task of this list can be filed: a project's sections, or the Inbox's.
@@ -480,7 +484,7 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
   });
   const visible = groups.flatMap((group) => (isOpen(group) ? part(group).shown : []));
   const everyRow: PlanRow[] = data
-    ? [...data.earlier, ...data.dueToday, ...data.done, ...data.upcoming, ...data.inbox, ...(data.calendar?.tasks ?? []), ...(data.calendar?.repeats ?? []), ...(data.calendar?.deadlines ?? []), ...(data.list?.groups.flatMap((group) => group.rows) ?? [])]
+    ? [...data.focus, ...data.earlier, ...data.dueToday, ...data.done, ...data.upcoming, ...data.inbox, ...(data.calendar?.tasks ?? []), ...(data.calendar?.repeats ?? []), ...(data.calendar?.deadlines ?? []), ...(data.list?.groups.flatMap((group) => group.rows) ?? [])]
     : [];
 
   const hold = (id: string, held: boolean) => setBusy((current) => {
@@ -579,7 +583,7 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
     const group = groups.find((entry) => entry.rows.some((item) => item.id === id));
     if (!group || busy.has(id)) return true;
     if (!canOrder(group)) {
-      setToast({ text: dated ? "Earlier and Done today keep their order." : "This list has a fixed order. Open the Inbox, a project, or a label to reorder." });
+      setToast({ text: dated ? "Today's focus, Earlier, and Done today keep their order." : "This list has a fixed order. Open the Inbox, a project, or a label to reorder." });
       return true;
     }
     if (needManual()) return true;

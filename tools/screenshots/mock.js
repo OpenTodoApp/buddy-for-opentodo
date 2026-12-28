@@ -54,6 +54,9 @@ const planner = {
     row("n", "Ask about the new keyboard", null),
   ],
 };
+// Picked in OpenTodo, one of them without a date.
+const focusIds = ["d", "a", "m"];
+const focus = () => focusIds.flatMap((id) => [planner.earlier, planner.dueToday, planner.upcoming, planner.inbox].flat().find((entry) => entry.id === id) ?? []);
 const task = {
   id: "d", title: "Plan the sprint", descriptionEditable: true, bodyVersion: "1", completed: false,
   description: "## Agenda\n\n- Review what shipped\n- Choose the **next** goals\n- Assign owners\n\nNotes live right here, in Markdown.",
@@ -187,7 +190,7 @@ const inSpaces = (data, wanted) => {
   const chosen = wanted === "all" || WORKSPACES.some((entry) => entry.id === wanted) ? wanted : "w1";
   const mark = (rows) => rows.map((item) => ({ ...item, workspace: spaceOf[item.project] ?? null }));
   const keep = (rows) => (chosen === "all" ? rows : rows.filter((item) => (spaceOf[item.project] ?? "w1") === chosen));
-  const sections = Object.fromEntries(["earlier", "dueToday", "done", "upcoming", "inbox"].map((key) => [key, keep(mark(data[key]))]));
+  const sections = Object.fromEntries(["focus", "earlier", "dueToday", "done", "upcoming", "inbox"].map((key) => [key, keep(mark(data[key]))]));
   const projects = chosen === "all" ? data.suggestions.projects : data.suggestions.projects.filter((entry) => (spaceOf[entry.name] ?? "w1") === chosen);
   return { ...data, ...sections, suggestions: { ...data.suggestions, projects }, workspaces: WORKSPACES, workspace: chosen };
 };
@@ -476,7 +479,7 @@ window.__TAURI_INTERNALS__ = {
       case "get_planner_window": return false;
       case "whats_new_due": return scene === "whatsnew";
       case "set_planner_window": return args.enabled;
-      case "planner_load": return keepCompleted(structuredClone(inSpaces({ ...planner, counts, views, schedule: calendarData(day(0), day(0)), list: args?.list ? (args.list.kind === "anytime" ? anytimeList() : args.list.kind === "view" ? viewList(args.list.id) : designList()) : null, calendar: args?.from ? calendarData(args.from, args.to) : null }, args?.workspace)));
+      case "planner_load": return keepCompleted(structuredClone(inSpaces({ ...planner, focus: focus(), counts, views, schedule: calendarData(day(0), day(0)), list: args?.list ? (args.list.kind === "anytime" ? anytimeList() : args.list.kind === "view" ? viewList(args.list.id) : designList()) : null, calendar: args?.from ? calendarData(args.from, args.to) : null }, args?.workspace)));
       case "move_task": return { applied: true, task: { ...taskFor(args.taskId), due: args.date ?? args.expectedDue } };
       case "split_series": return { applied: true, seriesDue: `${args.from} ${args.time ?? "09:00"}` };
       case "change_date": return { applied: true, record: { id: "record", due: args.date }, seriesDue: null };
