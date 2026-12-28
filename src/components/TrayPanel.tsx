@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { displayShortcut } from "./DesktopPreferences";
+import { displayShortcut } from "./platform";
 import { IS_LINUX, MOD_KEY } from "./platform";
 import { type Running, useTimerClock } from "./RunningTimer";
 import { formatDay } from "./TaskProperties";

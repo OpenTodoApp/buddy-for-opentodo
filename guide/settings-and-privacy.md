@@ -13,12 +13,13 @@ Open Settings with `g s`, `>gs`, or the tray menu.
 | **New note shortcut** | The global shortcut that opens Quick Add on a new note |
 | **Daily note shortcut** | The global shortcut that adds a line to today's note |
 | **Open OpenTodo shortcut** | The global shortcut that opens your OpenTodo |
+| **Open Planner shortcut** | The global shortcut that opens the Planner |
 | **Open OpenTodo in** | The [installed app](#opening-opentodo), if there is one, or your default browser |
 | **Week starts on** | Monday or Sunday, for the [calendar](planner.md#calendar) |
 | **Length of a day** | The hours planned time is shown against |
 | **Tasks in the tray menu** | How often the tray panel updates (1, 5, 15, or 30 minutes), or do not show tasks |
 | **Reminders** | Show the reminder card |
-| **Running timer** | Show it beside the tray icon |
+| **Running timer** | Show it beside the tray icon, or in its tooltip on Windows and Linux |
 | **Show in the Dock** | On macOS, choose **Shown** (default) or **Menu bar only**. Menu bar only hides Buddy from the Dock and Cmd-Tab; reopen the Planner from the menu bar. |
 | **Search** | Include completed tasks |
 | **New versions** | Check once a day for a newer release, check now, install it, or open its download page |
@@ -29,7 +30,9 @@ Open Settings with `g s`, `>gs`, or the tray menu.
 
 <img src="images/quickadd-dark.png" alt="Quick Add in the dark appearance" width="560"> <img src="images/tray-dark.png" alt="The tray panel in the dark appearance" width="180">
 
-To record a shortcut, choose **Change shortcut** and press it. It must include a modifier key other than Shift alone.
+To record a shortcut, choose **Change shortcut** and press it. It must include a modifier key other than Shift alone. On Windows the Windows key counts too, though Windows keeps many of its combinations for itself.
+
+To have no shortcut for an action, choose **Remove**. It takes effect at once, frees the combination for other apps, and stays that way after a restart. **Undo** brings it back while Settings is open, and **Set shortcut** records another.
 
 ## Opening OpenTodo
 

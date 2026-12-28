@@ -20,6 +20,9 @@ const MAX_HEIGHT: f64 = 640.0;
 const MARGIN: f64 = 4.0;
 /// A click on the icon takes focus from the panel before it is reported.
 const REOPEN_GUARD: Duration = Duration::from_millis(300);
+/// Linux reports a double click as two clicks; the second must not close the
+/// panel that the first one opened.
+const DOUBLE_CLICK: Duration = Duration::from_millis(500);
 
 #[derive(Default)]
 pub struct TrayPanel(Mutex<Placement>);
@@ -29,6 +32,7 @@ struct Placement {
     icon: Option<Area>,
     height: Option<f64>,
     hidden_at: Option<Instant>,
+    opened_at: Option<Instant>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -37,6 +41,20 @@ struct Area {
     y: f64,
     width: f64,
     height: f64,
+}
+
+/// Where the icon is. Linux reports only the point that was clicked, and some
+/// desktops not even that.
+fn icon_area(click: (f64, f64), icon: Area) -> Option<Area> {
+    if icon.width > 0.0 && icon.height > 0.0 {
+        return Some(icon);
+    }
+    (click != (0.0, 0.0)).then_some(Area {
+        x: click.0,
+        y: click.1,
+        width: 0.0,
+        height: 0.0,
+    })
 }
 
 /// Centers the panel on the icon, below a top bar or above a bottom one, inside
@@ -137,33 +155,68 @@ pub fn hide(app: &AppHandle) {
     let _ = window.hide();
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Action {
+    Show,
+    Hide,
+    Nothing,
+}
+
+/// What a click on the icon does, from how long ago the panel opened and hid.
+fn action(visible: bool, opened: Option<Duration>, hidden: Option<Duration>) -> Action {
+    let within = |since: Option<Duration>, limit| since.is_some_and(|since| since < limit);
+    if cfg!(target_os = "linux") && within(opened, DOUBLE_CLICK) {
+        // The second click may have taken focus and hidden the panel again.
+        return if visible {
+            Action::Nothing
+        } else {
+            Action::Show
+        };
+    }
+    if visible {
+        Action::Hide
+    } else if within(hidden, REOPEN_GUARD) {
+        Action::Nothing
+    } else {
+        Action::Show
+    }
+}
+
 /// Opens or closes the panel from a click on the tray icon.
-#[cfg_attr(target_os = "linux", allow(dead_code))]
-pub fn toggle(app: &AppHandle, icon: Rect) {
+pub fn toggle(app: &AppHandle, click: PhysicalPosition<f64>, icon: Rect) {
     let position = icon.position.to_physical::<f64>(1.0);
     let size = icon.size.to_physical::<f64>(1.0);
     let visible = app
         .get_webview_window(LABEL)
         .is_some_and(|window| window.is_visible().unwrap_or(false));
-    let just_hidden = {
+    let action = {
         let state = app.state::<TrayPanel>();
         let Ok(mut placement) = state.0.lock() else {
             return;
         };
-        placement.icon = Some(Area {
-            x: position.x,
-            y: position.y,
-            width: size.width,
-            height: size.height,
-        });
-        placement
-            .hidden_at
-            .is_some_and(|at| at.elapsed() < REOPEN_GUARD)
+        let action = action(
+            visible,
+            placement.opened_at.map(|at| at.elapsed()),
+            placement.hidden_at.map(|at| at.elapsed()),
+        );
+        if action == Action::Show {
+            placement.opened_at = Some(Instant::now());
+            placement.icon = icon_area(
+                (click.x, click.y),
+                Area {
+                    x: position.x,
+                    y: position.y,
+                    width: size.width,
+                    height: size.height,
+                },
+            );
+        }
+        action
     };
-    if visible {
-        hide(app);
-    } else if !just_hidden {
-        show(app);
+    match action {
+        Action::Show => show(app),
+        Action::Hide => hide(app),
+        Action::Nothing => {}
     }
 }
 
@@ -198,7 +251,28 @@ pub fn tray_panel_resize(
 
 #[cfg(test)]
 mod tests {
-    use super::{place, Area};
+    use super::{action, icon_area, place, Action, Area};
+    use std::time::Duration;
+
+    const fn ms(millis: u64) -> Option<Duration> {
+        Some(Duration::from_millis(millis))
+    }
+
+    #[test]
+    fn a_click_opens_and_a_later_one_closes() {
+        assert_eq!(action(false, None, None), Action::Show);
+        assert_eq!(action(true, ms(2000), None), Action::Hide);
+        assert_eq!(action(false, ms(9000), ms(2000)), Action::Show);
+        // The click that closes the panel took focus from it first.
+        assert_eq!(action(false, ms(2000), ms(20)), Action::Nothing);
+    }
+
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn a_double_click_leaves_the_panel_open() {
+        assert_eq!(action(true, ms(200), None), Action::Nothing);
+        assert_eq!(action(false, ms(200), ms(5)), Action::Show);
+    }
 
     #[test]
     fn stays_by_the_icon_and_inside_the_screen() {
@@ -223,5 +297,26 @@ mod tests {
         };
         assert_eq!(place(Some(bottom), (376.0, 400.0), work), (322.0, 421.0));
         assert_eq!(place(None, (376.0, 400.0), work), (620.0, 29.0));
+    }
+
+    #[test]
+    fn falls_back_to_the_click_when_the_icon_has_no_area() {
+        let none = Area {
+            x: 0.0,
+            y: 0.0,
+            width: 0.0,
+            height: 0.0,
+        };
+        let icon = Area {
+            x: 960.0,
+            y: 4.0,
+            width: 30.0,
+            height: 25.0,
+        };
+        let known = icon_area((970.0, 10.0), icon).unwrap();
+        assert_eq!((known.x, known.width), (960.0, 30.0));
+        let clicked = icon_area((970.0, 10.0), none).unwrap();
+        assert_eq!((clicked.x, clicked.y, clicked.width), (970.0, 10.0, 0.0));
+        assert!(icon_area((0.0, 0.0), none).is_none());
     }
 }
