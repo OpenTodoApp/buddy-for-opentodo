@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fieldText, fieldValue } from "../src/components/customFieldsModel.ts";
+import { chosenOptions, fieldText, fieldValue, toggledOptions } from "../src/components/customFieldsModel.ts";
 
 test("a stored value shows as text, and a checkbox shows none", () => {
   assert.equal(fieldText(120), "120");
@@ -25,4 +25,20 @@ test("a number is a finite number, or is refused", () => {
   assert.equal(fieldValue("number", "0"), 0);
   assert.equal(fieldValue("number", "abc"), undefined);
   assert.equal(fieldValue("number", "Infinity"), undefined);
+});
+
+test("a multiple choice is stored one option per line", () => {
+  assert.deepEqual(chosenOptions("Anna\nLuca"), ["Anna", "Luca"]);
+  assert.deepEqual(chosenOptions(null), []);
+});
+
+test("picking options keeps the order of the field", () => {
+  const options = ["Anna", "Luca", "Mia"];
+  assert.deepEqual(toggledOptions(options, ["Mia"], "Anna"), ["Anna", "Mia"]);
+  assert.deepEqual(toggledOptions(options, ["Anna", "Mia"], "Anna"), ["Mia"]);
+  assert.deepEqual(toggledOptions(options, ["Mia"], "Mia"), []);
+});
+
+test("an option the field no longer has is not sent back", () => {
+  assert.deepEqual(toggledOptions(["Anna", "Luca"], ["Gone", "Anna"], "Luca"), ["Anna", "Luca"]);
 });

@@ -57,7 +57,7 @@ const planner = {
 const task = {
   id: "d", title: "Plan the sprint", descriptionEditable: true, bodyVersion: "1", completed: false,
   description: "## Agenda\n\n- Review what shipped\n- Choose the **next** goals\n- Assign owners\n\nNotes live right here, in Markdown.",
-  due: `${day(0)} 09:00`, deadline: day(10), start: null, multiDay: false, priority: 2, projectId: "p1", labelIds: ["l1", "l2"], recurrence: null, subtask: false, assigneeId: null,
+  due: `${day(0)} 09:00`, deadline: day(10), start: null, multiDay: false, priority: 2, projectId: "p1", labelIds: ["l1", "l2"], recurrence: null, subtask: false, assigneeIds: [], manyAssignees: true,
 };
 const trayRow = ({ id, title, priority, date, time, recurring, project, projectColor }) => ({ id, title, priority, date, time, recurring, project, projectColor });
 const chips = (line) => [["due", "friday 10:00"], ["project", "#Work"], ["label", "@team"], ["priority", "p2"]]
@@ -203,7 +203,7 @@ const take = (id) => lists().forEach((list) => { const at = list.findIndex((entr
 const taskFor = (id) => {
   const found = find(id);
   if (!found || id === task.id) return structuredClone(task);
-  return { ...task, id, title: found.title, recurrence: found.recurrence ?? null, assigneeId: found.assigneeId ?? null, description: "", due: found.due, deadline: found.deadline, start: found.start ?? null, multiDay: found.multiDay ?? false, priority: found.priority, projectId: found.project === "Home" ? "p2" : found.project ? "p1" : null, labelIds: [] };
+  return { ...task, id, title: found.title, recurrence: found.recurrence ?? null, assigneeIds: found.assigneeIds ?? [], description: "", due: found.due, deadline: found.deadline, start: found.start ?? null, multiDay: found.multiDay ?? false, priority: found.priority, projectId: found.project === "Home" ? "p2" : found.project ? "p1" : null, labelIds: [] };
 };
 const homes = new Map();
 const complete = (id, completed) => {
@@ -229,7 +229,11 @@ const update = (id, change) => {
     if (!found || id === task.id) task.recurrence = rule;
     else found.recurrence = rule;
   }
-  if (change?.field === "assignee") { if (!found || id === task.id) task.assigneeId = change.id; else found.assigneeId = change.id; }
+  if (change?.field === "assignee") {
+    const target = !found || id === task.id ? task : found;
+    const others = (target.assigneeIds ?? []).filter((person) => person !== change.id);
+    target.assigneeIds = change.id === null ? [] : change.selected ? [...others, change.id] : others;
+  }
   if (found && change?.field === "priority") found.priority = change.value;
   if (found && change?.field === "project") {
     const project = suggestions.projects.find((entry) => entry.id === change.id);
@@ -378,6 +382,7 @@ window.__TAURI_INTERNALS__ = {
         { id: "f-client", name: "Client", kind: "text", options: [], value: "Acme" },
         { id: "f-cost", name: "Cost", kind: "number", options: [], value: 120 },
         { id: "f-stage", name: "Stage", kind: "choice", options: ["Draft", "Review", "Done"], value: "Review" },
+        { id: "f-who", name: "Suppliers", kind: "choices", options: ["Catering", "Flowers", "Music", "Photography"], value: "Catering\nMusic" },
         { id: "f-due", name: "Invoice date", kind: "date", options: [], value: null },
         { id: "f-paid", name: "Paid", kind: "checkbox", options: [], value: true },
       ];
@@ -442,10 +447,10 @@ window.__TAURI_INTERNALS__ = {
       case "delete_task": return { count: 2 };
       case "restore_task": return null;
       case "task_reminders": return [
-        { id: "r1", kind: "relative", offsetMinutes: -30, fireAt: Date.now() + 3600e3, editable: true },
-        { id: "r2", kind: "absolute", offsetMinutes: null, fireAt: Date.now() + 86400e3, editable: true },
-        { id: "r3", kind: "arrive", offsetMinutes: null, fireAt: null, editable: false }];
-      case "add_reminder": case "change_reminder": case "remove_reminder": return null;
+        { id: "r1", kind: "relative", offsetMinutes: -30, repeatMinutes: 30, canRepeat: true, fireAt: Date.now() + 3600e3, editable: true },
+        { id: "r2", kind: "absolute", offsetMinutes: null, repeatMinutes: null, canRepeat: true, fireAt: Date.now() + 86400e3, editable: true },
+        { id: "r3", kind: "arrive", offsetMinutes: null, repeatMinutes: null, canRepeat: true, fireAt: null, editable: false }];
+      case "add_reminder": case "change_reminder": case "repeat_reminder": case "remove_reminder": return null;
       case "task_comments": return [
         { id: "c1", parentId: null, authorId: "amy", body: "Whole or skimmed? @Raj Patel, let's decide before Friday.", mine: false, createdAt: Date.now() - 7200e3, edited: false, reactions: [{ name: "thumbs_up", count: 2, mine: true }, { name: "eyes", count: 1, mine: false }] },
         { id: "c2", parentId: "c1", authorId: "me", body: "Whole. I will compare the costs tonight.", mine: true, createdAt: Date.now() - 3600e3, edited: true, reactions: [] }];

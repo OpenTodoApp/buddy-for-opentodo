@@ -15,7 +15,10 @@ export type TaskDetail = {
   labelIds: string[];
   recurrence: string | null;
   subtask: boolean;
-  assigneeId: string | null;
+  /** Everyone it is assigned to, the first one first. */
+  assigneeIds: string[];
+  /** Whether it can be given to more than one person. */
+  manyAssignees: boolean;
 };
 
 /** Someone a task can be given to; the list holds names, never addresses. */
@@ -26,7 +29,7 @@ export type TaskEdit =
   | { field: "description"; value: string; bodyVersion: string }
   | { field: "priority"; value: number }
   | { field: "project"; id: string | null }
-  | { field: "assignee"; id: string | null }
+  | { field: "assignee"; id: string | null; selected: boolean }
   | { field: "label"; id: string; selected: boolean }
   | { field: "dueDate"; value: string }
   | { field: "dueTime"; value: string | null }

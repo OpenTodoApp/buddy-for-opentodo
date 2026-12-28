@@ -376,6 +376,7 @@ dependencies = [
  "chrono-tz",
  "iana-time-zone",
  "keyring",
+ "open",
  "opentodo-core",
  "plist",
  "reqwest 0.12.28",

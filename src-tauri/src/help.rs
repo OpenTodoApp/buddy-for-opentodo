@@ -5,7 +5,7 @@
 use serde::Deserialize;
 use tauri::WebviewWindow;
 
-use crate::desktop;
+use crate::{browser, desktop};
 
 const REPOSITORY: &str = "https://github.com/OpenTodoApp/buddy-for-opentodo";
 
@@ -71,7 +71,7 @@ fn address(topic: Topic, version: &str) -> String {
 }
 
 pub fn open(topic: Topic) -> Result<(), String> {
-    tauri_plugin_opener::open_url(address(topic, env!("CARGO_PKG_VERSION")), None::<&str>)
+    browser::open(&address(topic, env!("CARGO_PKG_VERSION")))
         .map_err(|_| "Could not open the browser.".to_owned())
 }
 

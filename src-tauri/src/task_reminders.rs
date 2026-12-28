@@ -33,6 +33,10 @@ pub struct Reminder {
     offset_minutes: Option<i64>,
     /// When it fires, in Unix milliseconds; none while its task has no date.
     fire_at: Option<i64>,
+    /// Fires again every so many minutes until the task is done.
+    repeat_minutes: Option<i64>,
+    /// An older server does not know the field and would refuse it.
+    can_repeat: bool,
     /// Location reminders are shown but not changed here.
     editable: bool,
 }
@@ -57,6 +61,11 @@ fn parse(list: &Value, task_id: &str) -> Vec<Reminder> {
                 kind: kind.to_owned(),
                 offset_minutes: reminder.get("offset_minutes").and_then(Value::as_i64),
                 fire_at: reminder.get("fire_at").and_then(Value::as_i64),
+                repeat_minutes: reminder
+                    .get("repeat_minutes")
+                    .and_then(Value::as_i64)
+                    .filter(|every| reminders::REPEAT_MINUTES.contains(every)),
+                can_repeat: reminder.get("repeat_minutes").is_some(),
                 editable: matches!(kind, "relative" | "deadline" | "absolute"),
             })
         })
@@ -93,6 +102,15 @@ fn change_body(offset_minutes: Option<i64>, fire_at: Option<i64>) -> Result<Valu
         }
         (None, Some(at)) if at > 0 && at % 60_000 == 0 => Ok(json!({ "fire_at": at })),
         _ => Err("This reminder is not valid.".into()),
+    }
+}
+
+/// The field that sets how often a reminder repeats, or stops it.
+fn repeat_body(minutes: Option<i64>) -> Result<Value, String> {
+    if minutes.is_none_or(|every| reminders::REPEAT_MINUTES.contains(&every)) {
+        Ok(json!({ "repeat_minutes": minutes }))
+    } else {
+        Err("This reminder is not valid.".into())
     }
 }
 
@@ -140,10 +158,14 @@ pub async fn add_reminder(
     kind: String,
     offset_minutes: Option<i64>,
     fire_at: Option<i64>,
+    repeat_minutes: Option<i64>,
     idempotency_key: String,
 ) -> Result<(), String> {
     task_view::require_open(&window, &state, &task_id)?;
-    let body = new_body(&task_id, &kind, offset_minutes, fire_at)?;
+    let mut body = new_body(&task_id, &kind, offset_minutes, fire_at)?;
+    if repeat_minutes.is_some() {
+        body["repeat_minutes"] = repeat_body(repeat_minutes)?["repeat_minutes"].take();
+    }
     let account = state.require_active_account()?;
     let token = account::token_for_api(&account.server_origin, &account.user_id)?;
     opentodo_api::create_task_reminder(&account.server_origin, &token, &body, &idempotency_key)
@@ -172,6 +194,26 @@ pub async fn change_reminder(
     Ok(())
 }
 
+/// Repeats a reminder every so many minutes until its task is done, or no longer.
+#[tauri::command]
+pub async fn repeat_reminder(
+    app: AppHandle,
+    window: WebviewWindow,
+    state: State<'_, AppState>,
+    task_id: String,
+    reminder_id: String,
+    minutes: Option<i64>,
+) -> Result<(), String> {
+    task_view::require_open(&window, &state, &task_id)?;
+    let account = state.require_active_account()?;
+    require_listed(&account.server_origin, &task_id, &reminder_id)?;
+    let change = repeat_body(minutes)?;
+    let token = account::token_for_api(&account.server_origin, &account.user_id)?;
+    opentodo_api::patch_reminder(&account.server_origin, &token, &reminder_id, &change).await?;
+    reminders::wake(&app);
+    Ok(())
+}
+
 #[tauri::command]
 pub async fn remove_reminder(
     app: AppHandle,
@@ -193,12 +235,12 @@ pub async fn remove_reminder(
 mod tests {
     use serde_json::json;
 
-    use super::{change_body, new_body, parse};
+    use super::{change_body, new_body, parse, repeat_body};
 
     #[test]
     fn lists_only_this_tasks_live_reminders_by_firing_time() {
         let list = json!({ "reminders": [
-            { "id": "late", "task_id": "t", "kind": "relative", "offset_minutes": 0, "fire_at": 900 },
+            { "id": "late", "task_id": "t", "kind": "relative", "offset_minutes": 0, "fire_at": 900, "repeat_minutes": 30 },
             { "id": "early", "task_id": "t", "kind": "absolute", "fire_at": 100 },
             { "id": "none", "task_id": "t", "kind": "relative", "offset_minutes": -30, "fire_at": null },
             { "id": "gone", "task_id": "t", "kind": "absolute", "fire_at": 1, "deleted_at": 5 },
@@ -208,6 +250,9 @@ mod tests {
         let found = parse(&list, "t");
         let ids: Vec<_> = found.iter().map(|reminder| reminder.id.as_str()).collect();
         assert_eq!(ids, ["early", "late", "none", "place"]);
+        assert_eq!(found[1].repeat_minutes, Some(30));
+        assert!(found[0].repeat_minutes.is_none() && !found[0].can_repeat);
+        assert!(found[1].can_repeat);
         assert!(found[0].editable && !found[3].editable);
     }
 
@@ -225,5 +270,7 @@ mod tests {
         assert!(change_body(Some(-10), None).is_ok());
         assert!(change_body(None, Some(60_000)).is_ok());
         assert!(change_body(Some(-10), Some(60_000)).is_err());
+        assert!(repeat_body(Some(15)).is_ok() && repeat_body(None).is_ok());
+        assert!(repeat_body(Some(5)).is_err());
     }
 }

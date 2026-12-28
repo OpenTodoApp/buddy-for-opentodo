@@ -11,6 +11,8 @@ use crate::{
 };
 
 const MAX_LABELS: usize = 64;
+/// The server's own limit: one assignee and nineteen others.
+const MAX_ASSIGNEES: usize = 20;
 const MAX_TITLE_CHARS: usize = 500;
 const MAX_DUE_WORDS_CHARS: usize = 40;
 /// More than this is not a task but a project, and is left to OpenTodo.
@@ -39,8 +41,10 @@ pub struct TaskDetail {
     pub label_ids: Vec<String>,
     pub recurrence: Option<String>,
     pub subtask: bool,
-    /// The account the task is assigned to.
-    pub assignee_id: Option<String>,
+    /// The accounts the task is assigned to, the first one first.
+    pub assignee_ids: Vec<String>,
+    /// Whether it can be given to more than one person.
+    pub many_assignees: bool,
 }
 
 #[derive(Deserialize)]
@@ -63,9 +67,11 @@ pub enum TaskEdit {
     Project {
         id: Option<String>,
     },
-    /// A member of the task's project, or nobody. The server refuses anyone else.
+    /// A member of the task's project added or taken off, or nobody at all. The
+    /// server refuses anyone else.
     Assignee {
         id: Option<String>,
+        selected: bool,
     },
     Label {
         id: String,
@@ -155,10 +161,48 @@ pub fn task_detail(task: &Value) -> Result<TaskDetail, String> {
             .filter(|rule| !rule.is_empty())
             .map(|rule| rule.chars().take(200).collect()),
         subtask: present("parent_id"),
-        assignee_id: text("assignee_id")
+        assignee_ids: planner::assignees(task)
+            .into_iter()
             .filter(|id| opentodo_api::valid_path_id(id))
-            .map(str::to_owned),
+            .take(MAX_ASSIGNEES)
+            .map(str::to_owned)
+            .collect(),
+        many_assignees: takes_many_assignees(task),
     })
+}
+
+/// A server that knows several assignees always lists the others, even when there
+/// are none; an older one refuses the field. A task people take turns on has one
+/// person per turn.
+fn takes_many_assignees(task: &Value) -> bool {
+    let list = |key: &str| task.get(key).and_then(Value::as_array);
+    list("co_assignees").is_some() && list("rotation").is_none_or(Vec::is_empty)
+}
+
+/// The fields that add a person to a task, take one off, or leave it to nobody.
+fn assignee_fields(task: &Value, id: Option<&str>, selected: bool) -> Result<Value, String> {
+    let knows_others = task.get("co_assignees").is_some_and(Value::is_array);
+    let Some(id) = id else {
+        return Ok(if knows_others {
+            json!({ "assignee_id": null, "co_assignees": [] })
+        } else {
+            json!({ "assignee_id": null })
+        });
+    };
+    if !takes_many_assignees(task) {
+        return Ok(json!({ "assignee_id": selected.then_some(id) }));
+    }
+    let mut people = planner::assignees(task);
+    people.retain(|person| *person != id);
+    if selected {
+        // Added last, so the first person stays the one other apps show.
+        people.push(id);
+    }
+    if people.len() > MAX_ASSIGNEES {
+        return Err("A task can be assigned to at most 20 people.".into());
+    }
+    let others = people.get(1..).unwrap_or_default();
+    Ok(json!({ "assignee_id": people.first(), "co_assignees": others }))
 }
 
 fn appends(task: &Value) -> impl Iterator<Item = &str> {
@@ -293,11 +337,11 @@ fn edit_fields(edit: &TaskEdit, task: &Value, parsed_due: Option<&Value>) -> Res
             }
             Ok(json!({ "project_id": id }))
         }
-        TaskEdit::Assignee { id } => {
+        TaskEdit::Assignee { id, selected } => {
             if let Some(id) = id {
                 valid_id(id)?;
             }
-            Ok(json!({ "assignee_id": id }))
+            assignee_fields(task, id.as_deref(), *selected)
         }
         TaskEdit::Label { id, selected } => {
             valid_id(id)?;
@@ -1286,6 +1330,46 @@ pub async fn set_task_completed(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn people_are_added_and_taken_off_one_at_a_time() {
+        let write = |task: &serde_json::Value, id: Option<&str>, selected: bool| {
+            super::assignee_fields(task, id, selected).unwrap()
+        };
+        let nobody = json!({ "assignee_id": null, "co_assignees": [] });
+        assert_eq!(
+            write(&nobody, Some("ana"), true),
+            json!({ "assignee_id": "ana", "co_assignees": [] })
+        );
+        let two = json!({ "assignee_id": "ana", "co_assignees": ["bob"] });
+        assert_eq!(
+            write(&two, Some("cleo"), true),
+            json!({ "assignee_id": "ana", "co_assignees": ["bob", "cleo"] })
+        );
+        // Without the first person, the next one is the assignee.
+        assert_eq!(
+            write(&two, Some("ana"), false),
+            json!({ "assignee_id": "bob", "co_assignees": [] })
+        );
+        assert_eq!(write(&two, None, false), nobody);
+        let full: Vec<String> = (0..19).map(|n| format!("p{n}")).collect();
+        let full = json!({ "assignee_id": "ana", "co_assignees": full });
+        assert!(super::assignee_fields(&full, Some("one-more"), true).is_err());
+    }
+
+    #[test]
+    fn an_older_server_or_a_task_taken_in_turns_keeps_one_assignee() {
+        let older = json!({ "assignee_id": "ana" });
+        let turns = json!({ "assignee_id": "ana", "co_assignees": [], "rotation": ["ana", "bob"] });
+        for task in [&older, &turns] {
+            assert!(!super::takes_many_assignees(task));
+            let fields = super::assignee_fields(task, Some("bob"), true).unwrap();
+            assert_eq!(fields, json!({ "assignee_id": "bob" }));
+        }
+        // It would refuse a field it does not know.
+        let fields = super::assignee_fields(&older, None, false).unwrap();
+        assert_eq!(fields, json!({ "assignee_id": null }));
+    }
+
     #[test]
     fn a_task_goes_midway_between_its_neighbours() {
         assert_eq!(super::midway(Some(1.0), Some(3.0)), Ok(2.0));
