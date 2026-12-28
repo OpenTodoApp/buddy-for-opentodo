@@ -15,6 +15,7 @@ This changelog records user-visible changes. Releases follow [Semantic Versionin
 
 ### Fixed
 
+- On Linux, a left click on the tray icon opens and closes the task panel, as on macOS and Windows; the menu is on the right click. Before, both opened the menu. A panel that has only the older system tray no longer shows the icon, and the running timer is in the icon's tooltip instead of beside it.
 - On Linux, Quick Add, Settings, Account and the Planner page no longer leave a transparent margin around the card. A compositor that draws a focus frame behind the window, such as niri, showed it as a coloured border (#80).
 - The formatting bar now shows while you write a note beside a project's tasks, and a Journal entry, as it does on the Notes page ([#283](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/283)).
 - On Linux, a reminder and the tray's task panel have no transparent margin either, and a reminder no longer leaves an empty space below its card (#80).
