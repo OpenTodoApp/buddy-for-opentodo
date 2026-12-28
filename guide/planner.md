@@ -364,7 +364,7 @@ Completing a task also completes its open subtasks, as OpenTodo does by default 
 
 ### Custom fields
 
-If you defined custom fields in OpenTodo for the task's project, they are listed under the properties, in the order OpenTodo gives them: **text**, **number**, **date**, **choice**, **link**, and **checkbox**. Type a value and press **Enter** or leave the box to save it; empty the box to clear it. A choice opens its list with **None** at the top, and a checkbox saves when you tick it. If OpenTodo refuses a value, for example a word in a number field, Buddy shows its message and keeps the old value. Buddy does not define, change, or delete fields: that stays in OpenTodo.
+If you defined custom fields in OpenTodo for the task's project, they are listed under the properties, in the order OpenTodo gives them: **text**, **number**, **date**, **choice**, **multiple choice**, **link**, and **checkbox**. Type a value and press **Enter** or leave the box to save it; empty the box to clear it. A choice opens its list with **None** at the top; a multiple choice keeps its list open, where each click adds or takes off one option, until you press **Esc**. A checkbox saves when you tick it. If OpenTodo refuses a value, for example a word in a number field, Buddy shows its message and keeps the old value. Buddy does not define, change, or delete fields: that stays in OpenTodo.
 
 ### Reminders
 
