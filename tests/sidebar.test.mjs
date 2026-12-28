@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { favouriteIn, favouriteLists, favouriteText, findLists, goesWith, isFavourite, listActions, listToken, pathText, projectTree, siblingIds, toggleFavourite } from "../src/components/sidebarModel.ts";
+import { favouriteIn, favouriteLists, favouriteText, findLists, goesWith, isFavourite, listActions, listToken, pathText, pressFavourite, projectTree, siblingIds, toggleFavourite } from "../src/components/sidebarModel.ts";
 import { chordStep } from "../src/components/shortcuts.ts";
 
 const project = (id, name, parentId = null) => ({ id, name, parentId, color: null });
@@ -63,6 +63,19 @@ test("shows the account's favourites first and each list once", () => {
   const where = (kind, id) => favouriteIn(choices, account, { kind, id });
   assert.deepEqual([where("label", "c"), where("project", "h"), where("project", "d")], ["opentodo", "buddy", null]);
   assert.equal(favouriteText(where("label", "c")), "Favourite in OpenTodo");
+});
+
+test("leaves the account's favourites alone and still toggles Buddy's own", () => {
+  const choices = { favourites: ["label:c", "project:h"] };
+  const [both, own, neither] = [{ kind: "label", id: "c" }, { kind: "project", id: "h" }, { kind: "project", id: "d" }];
+  const account = ["label:c", "view:v"];
+  assert.equal(pressFavourite(choices, account, both), null);
+  assert.equal(pressFavourite(choices, account, { kind: "view", id: "v" }), null);
+  assert.deepEqual(choices.favourites, ["label:c", "project:h"]);
+  assert.deepEqual(pressFavourite(choices, account, own).favourites, ["label:c"]);
+  assert.deepEqual(pressFavourite(choices, account, neither).favourites, ["label:c", "project:h", "project:d"]);
+  // Once it is no longer one in OpenTodo, the mark made in Buddy can go too.
+  assert.deepEqual(pressFavourite(choices, [], both).favourites, ["project:h"]);
 });
 
 test("lists a project with the others under its parent, in order", () => {

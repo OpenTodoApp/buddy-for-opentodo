@@ -67,6 +67,13 @@ export type FavouriteIn = "opentodo" | "buddy" | null;
 export const favouriteIn = (choices: SidebarChoices, account: readonly string[], list: ListRef): FavouriteIn =>
   (account.includes(favourite(list)) ? "opentodo" : isFavourite(choices, list) ? "buddy" : null);
 
+/**
+ * The choices after the star, its key, or the menu: null for a favourite of the account, which only OpenTodo removes.
+ * A mark made in Buddy as well stays, for when it is no longer one there.
+ */
+export const pressFavourite = (choices: SidebarChoices, account: readonly string[], list: ListRef): SidebarChoices | null =>
+  (favouriteIn(choices, account, list) === "opentodo" ? null : toggleFavourite(choices, list));
+
 /** What the star and the menu say they do. */
 export const favouriteText = (where: FavouriteIn) =>
   (where === "opentodo" ? "Favourite in OpenTodo" : where === "buddy" ? "Remove from Favourites" : "Add to Favourites");

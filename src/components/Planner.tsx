@@ -36,7 +36,7 @@ import type { ObjectiveChange } from "./objectivesModel";
 import { useSectionDrag } from "./useSectionDrag";
 import { manualOrder, slotForStep, slotNear, type Slot, type Step } from "./reorderModel";
 import { editList, newLabel, newProject, newSection, renameSection, type ListForm as Form } from "./manageModel";
-import { favouriteIn, favouriteText, goesWith, listToken, pathText, readSidebar, subProjects, toggleFavourite, writeSidebar, type Finding, type ListAction, type ListCounts, type ListRef, type SavedView, type SidebarChoices } from "./sidebarModel";
+import { favouriteIn, favouriteText, goesWith, listToken, pathText, pressFavourite, readSidebar, subProjects, writeSidebar, type Finding, type ListAction, type ListCounts, type ListRef, type SavedView, type SidebarChoices } from "./sidebarModel";
 import { formatDay, type TaskMenu } from "./TaskProperties";
 import { NotificationBell } from "./NotificationBell";
 import { TaskView } from "./TaskView";
@@ -904,9 +904,9 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
   };
   const starOf = (target: ListRef) => favouriteIn(sidebar, data?.favourites ?? [], target);
   const star = (target: ListRef) => {
-    // A mark made in Buddy as well stays, for when it is no longer one in OpenTodo.
-    if (starOf(target) === "opentodo") setToast({ text: "This is a favourite of your OpenTodo account. Remove it in the web app." });
-    else chooseSidebar(toggleFavourite(sidebar, target));
+    const next = pressFavourite(sidebar, data?.favourites ?? [], target);
+    if (next) chooseSidebar(next);
+    else setToast({ text: "This is a favourite of your OpenTodo account. Remove it in the web app." });
   };
   const chooseFromMenu = (target: ListRef, action: ListAction) => {
     setListMenu(null);
