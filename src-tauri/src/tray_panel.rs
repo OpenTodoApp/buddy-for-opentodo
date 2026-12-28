@@ -11,7 +11,7 @@ use tauri::{
     WebviewWindowBuilder,
 };
 
-use crate::{desktop, timer, tray_tasks};
+use crate::{desktop, planner_window, timer, tray_tasks};
 
 pub const LABEL: &str = "tray-panel";
 const WIDTH: f64 = 420.0;
@@ -23,6 +23,7 @@ const REOPEN_GUARD: Duration = Duration::from_millis(300);
 /// Linux reports a double click as two clicks; the second must not close the
 /// panel that the first one opened.
 const DOUBLE_CLICK: Duration = Duration::from_millis(500);
+const CLICK_SETTING: &str = "tray-click.txt";
 
 #[derive(Default)]
 pub struct TrayPanel(Mutex<Placement>);
@@ -155,6 +156,57 @@ pub fn hide(app: &AppHandle) {
     let _ = window.hide();
 }
 
+/// The saved choice: only the exact word opens the Planner, so a missing or
+/// damaged file keeps the task panel.
+fn chose_planner(saved: Option<&str>) -> bool {
+    saved == Some("planner")
+}
+
+fn click_opens_planner(app: &AppHandle) -> bool {
+    chose_planner(desktop::read_setting(app, CLICK_SETTING).as_deref())
+}
+
+#[tauri::command]
+pub fn get_tray_click_planner(app: AppHandle, window: WebviewWindow) -> Result<bool, String> {
+    desktop::require_capture_window(&window)?;
+    Ok(click_opens_planner(&app))
+}
+
+#[tauri::command]
+pub fn set_tray_click_planner(
+    app: AppHandle,
+    window: WebviewWindow,
+    enabled: bool,
+) -> Result<bool, String> {
+    desktop::require_capture_window(&window)?;
+    let value = if enabled { "planner" } else { "tasks" };
+    desktop::write_setting(&app, CLICK_SETTING, value)?;
+    Ok(click_opens_planner(&app))
+}
+
+/// Opens what the user chose for a click on the tray icon.
+pub fn clicked(app: &AppHandle, click: PhysicalPosition<f64>, icon: Rect) {
+    if !click_opens_planner(app) {
+        toggle(app, click, icon);
+        return;
+    }
+    // The second half of a double click finds the window still being made.
+    if planner_window::preferred(app) && !planner_window::exists(app) {
+        let state = app.state::<TrayPanel>();
+        let Ok(mut placement) = state.0.lock() else {
+            return;
+        };
+        if placement
+            .opened_at
+            .is_some_and(|at| at.elapsed() < DOUBLE_CLICK)
+        {
+            return;
+        }
+        placement.opened_at = Some(Instant::now());
+    }
+    desktop::show_page(app, desktop::Page::Planner);
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Action {
     Show,
@@ -183,7 +235,7 @@ fn action(visible: bool, opened: Option<Duration>, hidden: Option<Duration>) -> 
 }
 
 /// Opens or closes the panel from a click on the tray icon.
-pub fn toggle(app: &AppHandle, click: PhysicalPosition<f64>, icon: Rect) {
+fn toggle(app: &AppHandle, click: PhysicalPosition<f64>, icon: Rect) {
     let position = icon.position.to_physical::<f64>(1.0);
     let size = icon.size.to_physical::<f64>(1.0);
     let visible = app
@@ -251,7 +303,7 @@ pub fn tray_panel_resize(
 
 #[cfg(test)]
 mod tests {
-    use super::{action, icon_area, place, Action, Area};
+    use super::{action, chose_planner, icon_area, place, Action, Area};
     use std::time::Duration;
 
     const fn ms(millis: u64) -> Option<Duration> {
@@ -272,6 +324,14 @@ mod tests {
     fn a_double_click_leaves_the_panel_open() {
         assert_eq!(action(true, ms(200), None), Action::Nothing);
         assert_eq!(action(false, ms(200), ms(5)), Action::Show);
+    }
+
+    #[test]
+    fn only_the_saved_word_opens_the_planner() {
+        assert!(chose_planner(Some("planner")));
+        assert!(!chose_planner(Some("tasks")));
+        assert!(!chose_planner(Some("")));
+        assert!(!chose_planner(None));
     }
 
     #[test]

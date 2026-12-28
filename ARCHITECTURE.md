@@ -60,7 +60,7 @@ One borderless, always-on-top floating window holds Quick Add, the Planner, sett
 
 By choice, the Planner opens instead in a second, ordinary window (`planner`), which uses the floating window for adding, finding, and settings. Closing it destroys it and releases what it listed; with unsaved work it asks first.
 
-Closing the floating window, the tray panel, or the reminder card hides it while the tray remains active. A left click on the tray icon opens a panel with overdue and today's tasks and the running timer; its menu exposes Quick Add, Show Tasks, Open OpenTodo, Settings, and Quit. Global shortcuts are user-configurable and persisted separately. If the process exits, no local tasks or pending captures need recovery because the companion does not queue task writes.
+Closing the floating window, the tray panel, or the reminder card hides it while the tray remains active. A left click on the tray icon opens a panel with overdue and today's tasks and the running timer, or the Planner if the user chose it; its menu exposes Quick Add, Show Tasks, Open OpenTodo, Settings, and Quit. Global shortcuts are user-configurable and persisted separately. If the process exits, no local tasks or pending captures need recovery because the companion does not queue task writes.
 
 ## Current scope and known omissions
 

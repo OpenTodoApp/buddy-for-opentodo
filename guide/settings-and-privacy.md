@@ -17,6 +17,7 @@ Open Settings with `g s`, `>gs`, or the tray menu.
 | **Open OpenTodo in** | The [installed app](#opening-opentodo), if there is one, or your default browser |
 | **Week starts on** | Monday or Sunday, for the [calendar](planner.md#calendar) |
 | **Length of a day** | The hours planned time is shown against |
+| **A click on the tray icon opens** | The [tray panel](timers-reminders-tray.md#tray-panel) with your tasks (default) or the Planner |
 | **Tasks in the tray menu** | How often the tray panel updates (1, 5, 15, or 30 minutes), or do not show tasks |
 | **Reminders** | Show the reminder card |
 | **Running timer** | Show it beside the tray icon, or in its tooltip on Windows and Linux |

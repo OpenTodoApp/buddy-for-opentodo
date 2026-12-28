@@ -656,7 +656,7 @@ pub fn initialize(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>
         .tooltip("Buddy for OpenTodo (Unofficial)")
         .menu(&menu);
 
-    // A left click opens the task panel; the menu stays on the right button.
+    // A left click opens the task panel or the Planner; the menu stays on the right button.
     let tray = tray
         .show_menu_on_left_click(false)
         .on_tray_icon_event(|tray, event| {
@@ -668,7 +668,7 @@ pub fn initialize(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>
                 ..
             } = event
             {
-                tray_panel::toggle(tray.app_handle(), position, rect);
+                tray_panel::clicked(tray.app_handle(), position, rect);
             }
         });
 

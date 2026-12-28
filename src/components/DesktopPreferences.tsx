@@ -190,6 +190,23 @@ export function DesktopPreferences({ onChangeAccount, onSignedOut }: { onChangeA
       .catch((error: unknown) => setMessage(typeof error === "string" ? error : "Could not save the link setting."));
   }
 
+  const [clickOpensPlanner, setClickOpensPlanner] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    void invoke<boolean>("get_tray_click_planner")
+      .then(setClickOpensPlanner)
+      .catch(() => setMessage("Could not load the tray icon setting."));
+  }, []);
+
+  function changeClickOpensPlanner(enabled: boolean) {
+    void invoke<boolean>("set_tray_click_planner", { enabled })
+      .then((saved) => {
+        setClickOpensPlanner(saved);
+        setMessage("Tray icon setting saved.");
+      })
+      .catch((error: unknown) => setMessage(typeof error === "string" ? error : "Could not save the tray icon setting."));
+  }
+
   const [plannerWindow, setPlannerWindow] = useState<boolean | null>(null);
 
   useEffect(() => {
@@ -536,6 +553,20 @@ export function DesktopPreferences({ onChangeAccount, onSignedOut }: { onChangeA
             <p>The calendar shows planned time against it.</p>
           </div>
           <Choice labelledBy="day-setting-title" value={dayHours} options={DAY_HOURS.map((hours) => [hours, `${hours} hours`] as const)} onChange={changeDayHours} />
+        </section>
+
+        <section className="shortcut-setting" aria-labelledby="tray-click-setting-title">
+          <div>
+            <h2 id="tray-click-setting-title">A click on the tray icon opens</h2>
+            <p>Right-click the icon for both. Some Linux desktops always show the menu.</p>
+          </div>
+          <Choice
+            labelledBy="tray-click-setting-title"
+            value={clickOpensPlanner ? "planner" : "tasks"}
+            options={[["tasks", "Tasks"], ["planner", "Planner"]]}
+            disabled={clickOpensPlanner === null}
+            onChange={(value) => changeClickOpensPlanner(value === "planner")}
+          />
         </section>
 
         <section className="shortcut-setting" aria-labelledby="tray-setting-title">
