@@ -5,13 +5,21 @@ import { Choices } from "./QuickToolbar";
 import { instantText, timeText } from "./timeFormat";
 import { useDismiss } from "./useDismiss";
 
-type Reminder = { id: string; kind: string; offsetMinutes: number | null; fireAt: number | null; editable: boolean };
+type Reminder = { id: string; kind: string; offsetMinutes: number | null; fireAt: number | null; repeatMinutes: number | null; canRepeat: boolean; editable: boolean };
 
 const BELL = "M10 3.500a4.500 4.500 0 0 0-4.500 4.500v2.500L4 13h12l-1.500-2.500V8A4.500 4.500 0 0 0 10 3.500ZM8.500 15.500a1.500 1.500 0 0 0 3 0";
 const CLOSE = "m5.5 5.5 9 9m0-9-9 9";
 
 const RELATIVE = [0, -10, -30, -60, -1440];
 const DEADLINE = [0, -1440, -2880];
+/** How often a reminder can repeat, as OpenTodo offers it. */
+const REPEATS = [15, 30, 60, 120, 240];
+
+/** What follows "every": "30 minutes", "hour". */
+function length(minutes: number): string {
+  if (minutes % 60 !== 0) return minutes < 60 ? `${minutes} minutes` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+  return minutes === 60 ? "hour" : `${minutes / 60} hours`;
+}
 
 /** "30 minutes before", "1 day before". */
 function before(minutes: number): string {
@@ -33,10 +41,12 @@ function describe(reminder: Reminder): string {
 }
 
 /** When it fires, for display. */
-function firing(reminder: Reminder): string {
+function firing(reminder: Reminder, recurring: boolean): string {
   if (reminder.fireAt === null) return reminder.editable ? "Needs a date" : "On your phone";
   const day = new Date(reminder.fireAt).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
-  return `${day}, ${instantText(reminder.fireAt)}`;
+  const once = reminder.repeatMinutes === null || (recurring && reminder.kind === "absolute");
+  const again = once ? "" : `, then every ${length(reminder.repeatMinutes!)}`;
+  return `${day}, ${instantText(reminder.fireAt)}${again}`;
 }
 
 const item = (id: string, label: string): CaptureSuggestion => ({ id, label, token: "", color: null });
@@ -46,11 +56,13 @@ type Props = {
   /** What the task has, which decides the reminders that can follow it. */
   due: string | null;
   deadline: string | null;
+  /** The task repeats, where a reminder at a chosen time fires only once. */
+  recurring: boolean;
   onProblem: (message: string) => void;
 };
 
 /** The reminders of a task, with a menu to add or change one. */
-export function ReminderList({ taskId, due, deadline, onProblem }: Props) {
+export function ReminderList({ taskId, due, deadline, recurring, onProblem }: Props) {
   const [listed, setListed] = useState<Reminder[] | null>(null);
   /** The menu is open to add, or to change the reminder it holds. */
   const [menu, setMenu] = useState<{ change: Reminder | null } | null>(null);
@@ -101,8 +113,16 @@ export function ReminderList({ taskId, due, deadline, onProblem }: Props) {
     close();
     void run(async () => {
       if (change) await invoke("change_reminder", { taskId, reminderId: change.id, offsetMinutes, fireAt });
-      else await invoke("add_reminder", { taskId, kind, offsetMinutes, fireAt, idempotencyKey: crypto.randomUUID() });
+      else await invoke("add_reminder", { taskId, kind, offsetMinutes, fireAt, repeatMinutes: null, idempotencyKey: crypto.randomUUID() });
     }, change ? "Could not change the reminder." : "Could not add the reminder.");
+  };
+
+  const repeat = (reminder: Reminder, minutes: number | null) => {
+    close();
+    if (minutes === reminder.repeatMinutes) return;
+    void run(async () => {
+      await invoke("repeat_reminder", { taskId, reminderId: reminder.id, minutes });
+    }, "Could not change the reminder.");
   };
 
   const remove = (reminder: Reminder) => void run(async () => {
@@ -118,6 +138,7 @@ export function ReminderList({ taskId, due, deadline, onProblem }: Props) {
         kind: reminder.kind,
         offsetMinutes: reminder.kind === "absolute" ? null : reminder.offsetMinutes,
         fireAt: reminder.kind === "absolute" ? reminder.fireAt : null,
+        repeatMinutes: reminder.repeatMinutes,
         idempotencyKey: crypto.randomUUID(),
       });
     }, "Could not bring the reminder back.");
@@ -134,6 +155,11 @@ export function ReminderList({ taskId, due, deadline, onProblem }: Props) {
   const relative = kinds.includes("relative") && due ? RELATIVE.map((minutes) => item(`relative:${minutes}`, minutes === 0 ? "At the due time" : before(minutes))) : [];
   const onDeadline = kinds.includes("deadline") && deadline ? DEADLINE.map((minutes) => item(`deadline:${minutes}`, minutes === 0 ? `On the deadline day, ${timeText("09:00")}` : `${before(minutes)} the deadline`)) : [];
   const absolute = kinds.includes("absolute");
+  const every = change?.repeatMinutes ?? null;
+  const intervals = every === null || REPEATS.includes(every) ? REPEATS : [...REPEATS, every].sort((a, b) => a - b);
+  const repeats = change?.canRepeat && !(recurring && change.kind === "absolute")
+    ? [item("", "Do not repeat"), ...intervals.map((minutes) => item(String(minutes), `Every ${length(minutes)}`))]
+    : [];
 
   return (
     <section className="task-reminders" aria-label="Reminders" ref={root}>
@@ -149,7 +175,7 @@ export function ReminderList({ taskId, due, deadline, onProblem }: Props) {
           ) : (
             <span className="reminder-text">{describe(reminder)}</span>
           )}
-          <small>{firing(reminder)}</small>
+          <small>{firing(reminder, recurring)}</small>
           {reminder.editable && (
             <button type="button" className="reminder-remove" aria-label={`Remove: ${describe(reminder)}`} title="Remove" disabled={busy} onClick={() => remove(reminder)}>
               <svg viewBox="0 0 20 20" aria-hidden="true"><path d={CLOSE} /></svg>
@@ -185,6 +211,12 @@ export function ReminderList({ taskId, due, deadline, onProblem }: Props) {
               >
                 {change ? "Change time" : "Add"}
               </button>
+            </div>
+          )}
+          {change && repeats.length > 0 && (
+            <div className="reminder-repeat" role="group" aria-label="Repeat until done">
+              <p>Repeat until done</p>
+              <Choices items={repeats} empty="" selected={(choice) => choice.id === String(every ?? "")} onChoose={(choice) => repeat(change, choice.id ? Number(choice.id) : null)} />
             </div>
           )}
         </div>

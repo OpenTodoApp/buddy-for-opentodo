@@ -28,6 +28,7 @@ Know the limits:
 - Reminders are checked about once a minute, and about every 15 seconds while a card is on screen.
 - Complete, delete, snooze, or dismiss it on another device and the card closes here too.
 - A repeating task you left open reminds you again on its later days. Your server (OpenTodo 1.17 or newer) decides when.
+- A reminder set to repeat comes up again at its interval until the task is done. **Dismiss** quiets it only until the next time, and a snooze counts the interval from the new time.
 - Nothing is delivered while the app is closed or the computer is asleep. Afterwards, only reminders from the last 12 hours are brought up.
 - Location reminders and operating-system notifications are not provided.
 - If OpenTodo in your browser notifies you too, you will hear of it twice. Turn the card off in Settings if you prefer.

@@ -370,6 +370,8 @@ If you defined custom fields in OpenTodo for the task's project, they are listed
 
 **Reminders** lists the reminders of the task with when each fires. **Add a reminder** offers *At the due time*, *10 minutes before*, *30 minutes before*, *1 hour before*, and *1 day before* when the task has a date and time; the same kind of choices counted from the deadline when it has one; and **At a chosen time**, which does not depend on the task's date. Click a reminder to change when it fires, or **×** to remove it; **Undo** brings it back for a few seconds. A task has at most ten.
 
+To be reminded until you finish, click a reminder and choose an interval under **Repeat until done**, from every 15 minutes to every 4 hours. This needs OpenTodo 1.21.1 or later. A reminder at a chosen time does not repeat on a repeating task.
+
 A reminder that follows the date moves with it. If the task has no date, it is listed as **Needs a date**. Reminders for a place are set on your phone and only shown here.
 
 ### Comments

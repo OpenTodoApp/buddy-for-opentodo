@@ -663,6 +663,7 @@ pub fn run() {
             task_reminders::task_reminders,
             task_reminders::add_reminder,
             task_reminders::change_reminder,
+            task_reminders::repeat_reminder,
             task_reminders::remove_reminder,
             task_view::file_task,
             task_view::place_task,
