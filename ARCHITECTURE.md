@@ -53,13 +53,13 @@ The companion needs a network connection to preview and create tasks. The PWA ma
 
 ## Windows and lifecycle
 
-One copy of Buddy runs at a time. On Windows and Linux the single-instance plugin hands a second start to the running copy and ends it; on Linux this needs a D-Bus session bus, and without one a second copy starts. macOS keeps one copy of an app by itself.
+One copy of Buddy runs at a time. On Windows and Linux the single-instance plugin hands a second start to the running copy and ends it; on Linux this needs a D-Bus session bus, and without one a second copy starts and there is no tray icon. The Linux icon is a StatusNotifierItem, which reports clicks; a desktop may still answer the click with the menu itself. macOS keeps one copy of an app by itself.
 
 One borderless, always-on-top floating window holds Quick Add, the Planner, settings, and account setup, and is resized for each page. It opens on the account page when no account is saved, and is otherwise created when first requested. The account page keeps it open so that a token can be copied from a browser. On macOS, the native panel joins Spaces and can appear as a full-screen auxiliary panel; AppKit operations run on the main thread. Windows and Linux use the platform WebView window behavior and require separate runtime validation. Linux X11 and Wayland may differ.
 
 By choice, the Planner opens instead in a second, ordinary window (`planner`), which uses the floating window for adding, finding, and settings. Closing it destroys it and releases what it listed; with unsaved work it asks first.
 
-Closing the floating window, the tray panel, or the reminder card hides it while the tray remains active. On macOS and Windows a left click on the tray icon opens a panel with overdue and today's tasks and the running timer; its menu, which is the only tray interaction Linux reports, exposes Quick Add, Show Tasks, Open OpenTodo, Settings, and Quit. Global shortcuts are user-configurable and persisted separately. If the process exits, no local tasks or pending captures need recovery because the companion does not queue task writes.
+Closing the floating window, the tray panel, or the reminder card hides it while the tray remains active. A left click on the tray icon opens a panel with overdue and today's tasks and the running timer; its menu exposes Quick Add, Show Tasks, Open OpenTodo, Settings, and Quit. Global shortcuts are user-configurable and persisted separately. If the process exits, no local tasks or pending captures need recovery because the companion does not queue task writes.
 
 ## Current scope and known omissions
 

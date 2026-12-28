@@ -2,6 +2,7 @@ mod account;
 mod api_tokens;
 #[cfg(target_os = "macos")]
 mod app_menu;
+mod browser;
 mod calendar;
 mod calendar_subscriptions;
 mod channels;

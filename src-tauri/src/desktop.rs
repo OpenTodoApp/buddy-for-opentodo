@@ -10,17 +10,15 @@ use std::{
 };
 
 use crate::{
-    help, installed_app, planner, planner_window, reminders, search, timer, tray_panel, tray_tasks,
-    updates,
+    browser, help, installed_app, planner, planner_window, reminders, search, timer, tray_panel,
+    tray_tasks, updates,
 };
 use opentodo_core::ServerOrigin;
 use reqwest::Url;
 use serde::{Deserialize, Serialize};
-#[cfg(not(target_os = "linux"))]
-use tauri::tray::{MouseButton, MouseButtonState, TrayIconEvent};
 use tauri::{
     menu::{Menu, MenuItem, PredefinedMenuItem},
-    tray::TrayIconBuilder,
+    tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     AppHandle, LogicalSize, Manager, PhysicalPosition, State, WebviewUrl, WebviewWindow,
     WebviewWindowBuilder,
 };
@@ -61,6 +59,9 @@ const SHOW_MAIN_SHORTCUT_FILE: &str = "show-main-window-shortcut.txt";
 const NOTE_SHORTCUT_FILE: &str = "quick-note-shortcut.txt";
 const DAILY_SHORTCUT_FILE: &str = "daily-note-shortcut.txt";
 const PLANNER_SHORTCUT_FILE: &str = "open-planner-shortcut.txt";
+/// What a shortcut file holds once the user removed that shortcut. An empty or
+/// missing file means that none was ever chosen, which gives the default.
+const REMOVED_SHORTCUT: &str = "none";
 const SEARCH_COMPLETED_FILE: &str = "search-completed.txt";
 const LINK_TARGET_FILE: &str = "open-links-in.txt";
 const CAPTURE_ACTIVATION_SCRIPT: &str =
@@ -125,7 +126,7 @@ impl Default for DesktopState {
 pub fn get_capture_shortcut(
     window: WebviewWindow,
     state: State<'_, DesktopState>,
-) -> Result<String, String> {
+) -> Result<Option<String>, String> {
     require_capture_window(&window)?;
     current_shortcut_text(&state.capture_shortcut)
 }
@@ -135,8 +136,8 @@ pub fn set_capture_shortcut(
     app: AppHandle,
     window: WebviewWindow,
     state: State<'_, DesktopState>,
-    shortcut: String,
-) -> Result<String, String> {
+    shortcut: Option<String>,
+) -> Result<Option<String>, String> {
     require_capture_window(&window)?;
     replace_shortcut(
         &app,
@@ -148,7 +149,7 @@ pub fn set_capture_shortcut(
             &state.planner_shortcut,
         ],
         CAPTURE_SHORTCUT_FILE,
-        &shortcut,
+        shortcut.as_deref(),
     )
 }
 
@@ -156,7 +157,7 @@ pub fn set_capture_shortcut(
 pub fn get_daily_shortcut(
     window: WebviewWindow,
     state: State<'_, DesktopState>,
-) -> Result<String, String> {
+) -> Result<Option<String>, String> {
     require_capture_window(&window)?;
     current_shortcut_text(&state.daily_shortcut)
 }
@@ -166,8 +167,8 @@ pub fn set_daily_shortcut(
     app: AppHandle,
     window: WebviewWindow,
     state: State<'_, DesktopState>,
-    shortcut: String,
-) -> Result<String, String> {
+    shortcut: Option<String>,
+) -> Result<Option<String>, String> {
     require_capture_window(&window)?;
     replace_shortcut(
         &app,
@@ -179,7 +180,7 @@ pub fn set_daily_shortcut(
             &state.planner_shortcut,
         ],
         DAILY_SHORTCUT_FILE,
-        &shortcut,
+        shortcut.as_deref(),
     )
 }
 
@@ -187,7 +188,7 @@ pub fn set_daily_shortcut(
 pub fn get_planner_shortcut(
     window: WebviewWindow,
     state: State<'_, DesktopState>,
-) -> Result<String, String> {
+) -> Result<Option<String>, String> {
     require_capture_window(&window)?;
     current_shortcut_text(&state.planner_shortcut)
 }
@@ -197,8 +198,8 @@ pub fn set_planner_shortcut(
     app: AppHandle,
     window: WebviewWindow,
     state: State<'_, DesktopState>,
-    shortcut: String,
-) -> Result<String, String> {
+    shortcut: Option<String>,
+) -> Result<Option<String>, String> {
     require_capture_window(&window)?;
     replace_shortcut(
         &app,
@@ -210,7 +211,7 @@ pub fn set_planner_shortcut(
             &state.show_main_shortcut,
         ],
         PLANNER_SHORTCUT_FILE,
-        &shortcut,
+        shortcut.as_deref(),
     )
 }
 
@@ -218,7 +219,7 @@ pub fn set_planner_shortcut(
 pub fn get_show_main_shortcut(
     window: WebviewWindow,
     state: State<'_, DesktopState>,
-) -> Result<String, String> {
+) -> Result<Option<String>, String> {
     require_capture_window(&window)?;
     current_shortcut_text(&state.show_main_shortcut)
 }
@@ -228,8 +229,8 @@ pub fn set_show_main_shortcut(
     app: AppHandle,
     window: WebviewWindow,
     state: State<'_, DesktopState>,
-    shortcut: String,
-) -> Result<String, String> {
+    shortcut: Option<String>,
+) -> Result<Option<String>, String> {
     require_capture_window(&window)?;
     replace_shortcut(
         &app,
@@ -241,7 +242,7 @@ pub fn set_show_main_shortcut(
             &state.planner_shortcut,
         ],
         SHOW_MAIN_SHORTCUT_FILE,
-        &shortcut,
+        shortcut.as_deref(),
     )
 }
 
@@ -287,7 +288,7 @@ pub fn shortcut_availability(
 pub fn get_note_shortcut(
     window: WebviewWindow,
     state: State<'_, DesktopState>,
-) -> Result<String, String> {
+) -> Result<Option<String>, String> {
     require_capture_window(&window)?;
     current_shortcut_text(&state.note_shortcut)
 }
@@ -297,8 +298,8 @@ pub fn set_note_shortcut(
     app: AppHandle,
     window: WebviewWindow,
     state: State<'_, DesktopState>,
-    shortcut: String,
-) -> Result<String, String> {
+    shortcut: Option<String>,
+) -> Result<Option<String>, String> {
     require_capture_window(&window)?;
     replace_shortcut(
         &app,
@@ -310,7 +311,7 @@ pub fn set_note_shortcut(
             &state.planner_shortcut,
         ],
         NOTE_SHORTCUT_FILE,
-        &shortcut,
+        shortcut.as_deref(),
     )
 }
 
@@ -546,6 +547,15 @@ pub fn clear_server_origin(app: &AppHandle, state: &DesktopState) -> Result<(), 
     }
 }
 
+/// Without a session bus Linux has no tray icon, but the windows still work.
+fn without_tray(error: tauri::Error) -> tauri::Result<()> {
+    if cfg!(target_os = "linux") {
+        eprintln!("Could not create the tray icon: {error}");
+        return Ok(());
+    }
+    Err(error)
+}
+
 pub fn initialize(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let state = app.state::<DesktopState>();
     let [stored_shortcut, show_main_shortcut, note_shortcut, daily_shortcut, planner_shortcut] =
@@ -560,37 +570,49 @@ pub fn initialize(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>
         .capture_shortcut
         .lock()
         .map_err(|_| std::io::Error::other("Could not initialize shortcut settings"))? =
-        Some(stored_shortcut.clone());
+        stored_shortcut.clone();
     *state
         .show_main_shortcut
         .lock()
         .map_err(|_| std::io::Error::other("Could not initialize window shortcut settings"))? =
-        Some(show_main_shortcut.clone());
+        show_main_shortcut.clone();
     *state
         .note_shortcut
         .lock()
         .map_err(|_| std::io::Error::other("Could not initialize note shortcut settings"))? =
-        Some(note_shortcut.clone());
+        note_shortcut.clone();
     *state.daily_shortcut.lock().map_err(|_| {
         std::io::Error::other("Could not initialize daily note shortcut settings")
-    })? = Some(daily_shortcut.clone());
+    })? = daily_shortcut.clone();
     *state
         .planner_shortcut
         .lock()
         .map_err(|_| std::io::Error::other("Could not initialize Planner shortcut settings"))? =
-        Some(planner_shortcut.clone());
-    save_shortcut(app.handle(), PLANNER_SHORTCUT_FILE, &planner_shortcut)?;
-    save_shortcut(app.handle(), DAILY_SHORTCUT_FILE, &daily_shortcut)?;
-    save_shortcut(app.handle(), NOTE_SHORTCUT_FILE, &note_shortcut)?;
-    save_shortcut(app.handle(), CAPTURE_SHORTCUT_FILE, &stored_shortcut)?;
-    save_shortcut(app.handle(), SHOW_MAIN_SHORTCUT_FILE, &show_main_shortcut)?;
+        planner_shortcut.clone();
+    save_shortcut(
+        app.handle(),
+        PLANNER_SHORTCUT_FILE,
+        planner_shortcut.as_deref(),
+    )?;
+    save_shortcut(app.handle(), DAILY_SHORTCUT_FILE, daily_shortcut.as_deref())?;
+    save_shortcut(app.handle(), NOTE_SHORTCUT_FILE, note_shortcut.as_deref())?;
+    save_shortcut(
+        app.handle(),
+        CAPTURE_SHORTCUT_FILE,
+        stored_shortcut.as_deref(),
+    )?;
+    save_shortcut(
+        app.handle(),
+        SHOW_MAIN_SHORTCUT_FILE,
+        show_main_shortcut.as_deref(),
+    )?;
 
     let capture_item = MenuItem::with_id(
         app,
         "quick-capture",
         "Quick Add",
         true,
-        Some(stored_shortcut.as_str()),
+        stored_shortcut.as_deref(),
     )?;
     *state
         .capture_menu_item
@@ -634,19 +656,18 @@ pub fn initialize(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>
         .menu(&menu);
 
     // A left click opens the task panel; the menu stays on the right button.
-    // Linux reports no clicks, so the menu opens the panel there.
-    #[cfg(not(target_os = "linux"))]
     let tray = tray
         .show_menu_on_left_click(false)
         .on_tray_icon_event(|tray, event| {
             if let TrayIconEvent::Click {
                 button: MouseButton::Left,
                 button_state: MouseButtonState::Up,
+                position,
                 rect,
                 ..
             } = event
             {
-                tray_panel::toggle(tray.app_handle(), rect);
+                tray_panel::toggle(tray.app_handle(), position, rect);
             }
         });
 
@@ -681,7 +702,9 @@ pub fn initialize(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>
         }
         _ => {}
     })
-    .build(app)?;
+    .build(app)
+    .map(drop)
+    .or_else(without_tray)?;
     if let Err(error) = tray_panel::create(app.handle()) {
         eprintln!("{error}");
     }
@@ -690,11 +713,6 @@ pub fn initialize(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>
     reminders::start(app.handle());
     updates::start(app.handle(), menu.clone());
 
-    let capture_shortcut = Shortcut::from_str(&stored_shortcut)?;
-    let show_main_shortcut = Shortcut::from_str(&show_main_shortcut)?;
-    let note_shortcut = Shortcut::from_str(&note_shortcut)?;
-    let daily_shortcut = Shortcut::from_str(&daily_shortcut)?;
-    let planner_shortcut = Shortcut::from_str(&planner_shortcut)?;
     app.handle().plugin(
         tauri_plugin_global_shortcut::Builder::new()
             .with_handler(|app, shortcut, event| {
@@ -724,20 +742,18 @@ pub fn initialize(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>
             })
             .build(),
     )?;
-    if let Err(error) = app.global_shortcut().register(capture_shortcut) {
-        eprintln!("Could not register the Quick Add shortcut: {error}");
-    }
-    if let Err(error) = app.global_shortcut().register(daily_shortcut) {
-        eprintln!("Could not register the daily note shortcut: {error}");
-    }
-    if let Err(error) = app.global_shortcut().register(note_shortcut) {
-        eprintln!("Could not register the note shortcut: {error}");
-    }
-    if let Err(error) = app.global_shortcut().register(show_main_shortcut) {
-        eprintln!("Could not register the OpenTodo shortcut: {error}");
-    }
-    if let Err(error) = app.global_shortcut().register(planner_shortcut) {
-        eprintln!("Could not register the Planner shortcut: {error}");
+    for (name, shortcut) in [
+        ("Quick Add", stored_shortcut),
+        ("OpenTodo", show_main_shortcut),
+        ("note", note_shortcut),
+        ("daily note", daily_shortcut),
+        ("Planner", planner_shortcut),
+    ] {
+        // One the user removed has nothing to register.
+        let Some(shortcut) = shortcut else { continue };
+        if let Err(error) = app.global_shortcut().register(shortcut.as_str()) {
+            eprintln!("Could not register the {name} shortcut: {error}");
+        }
     }
 
     Ok(())
@@ -1316,8 +1332,7 @@ pub(crate) fn show_without_focus(app: &AppHandle, window: &WebviewWindow) -> Res
 
 fn open_external_url(url: &Url) -> Result<(), String> {
     require_web_address(url)?;
-    tauri_plugin_opener::open_url(url.as_str(), None::<&str>)
-        .map_err(|_| "Could not open the OpenTodo web page.".to_owned())
+    browser::open(url.as_str()).map_err(|_| "Could not open the OpenTodo web page.".to_owned())
 }
 
 fn require_web_address(url: &Url) -> Result<(), String> {
@@ -1368,9 +1383,14 @@ fn read_server_origin(app: &AppHandle) -> Option<Url> {
     normalize_server_origin(&value).ok()
 }
 
-fn save_shortcut(app: &AppHandle, file_name: &str, shortcut: &str) -> Result<(), String> {
+/// Keeps the shortcut, or that the user wants none.
+fn save_shortcut(app: &AppHandle, file_name: &str, shortcut: Option<&str>) -> Result<(), String> {
     let path = settings_path(app, file_name)?;
-    write_atomic(&path, shortcut, "Could not save the shortcut")
+    write_atomic(
+        &path,
+        shortcut.unwrap_or(REMOVED_SHORTCUT),
+        "Could not save the shortcut",
+    )
 }
 
 /// Completed tasks stay out of search unless the user asks for them.
@@ -1448,12 +1468,12 @@ fn read_shortcut(app: &AppHandle, file_name: &str) -> Option<String> {
     (!value.is_empty()).then(|| value.to_owned())
 }
 
-fn current_shortcut_text(shortcut: &Mutex<Option<String>>) -> Result<String, String> {
-    shortcut
+/// The shortcut of an action, or None when the user removed it.
+fn current_shortcut_text(shortcut: &Mutex<Option<String>>) -> Result<Option<String>, String> {
+    Ok(shortcut
         .lock()
         .map_err(|_| "Could not read the saved shortcut")?
-        .clone()
-        .ok_or_else(|| "No shortcut is configured.".into())
+        .clone())
 }
 
 fn current_capture_shortcut(state: &DesktopState) -> Option<Shortcut> {
@@ -1485,7 +1505,11 @@ fn current_show_main_shortcut(state: &DesktopState) -> Option<Shortcut> {
 /// note of the day, the Planner, in that order) one that no other has. A valid choice the
 /// user stored is kept, the earlier action winning a tie; an action left without
 /// one takes its default, and a spare when another action already holds that.
-fn settle_shortcuts(stored: [Option<String>; 5]) -> [String; 5] {
+/// One the user removed stays removed, and its combination is free for others.
+fn settle_shortcuts(stored: [Option<String>; 5]) -> [Option<String>; 5] {
+    let removed = stored
+        .each_ref()
+        .map(|value| value.as_deref() == Some(REMOVED_SHORTCUT));
     let defaults = [
         default_capture_shortcut_text(),
         default_show_main_shortcut_text(),
@@ -1514,7 +1538,7 @@ fn settle_shortcuts(stored: [Option<String>; 5]) -> [String; 5] {
         Shortcut::new(Some(modifiers), code).to_string()
     });
     for slot in 0..5 {
-        if chosen[slot].is_some() {
+        if removed[slot] || chosen[slot].is_some() {
             continue;
         }
         let free = |text: &String, chosen: &[Option<String>; 5]| {
@@ -1527,7 +1551,7 @@ fn settle_shortcuts(stored: [Option<String>; 5]) -> [String; 5] {
             .unwrap_or_else(|| defaults[slot].clone());
         chosen[slot] = Some(text);
     }
-    chosen.map(Option::unwrap_or_default)
+    chosen
 }
 
 fn default_capture_shortcut_text() -> String {
@@ -1570,57 +1594,48 @@ fn default_show_main_shortcut_text() -> String {
     shortcut.to_string()
 }
 
+/// Gives an action another shortcut, or none.
 fn replace_shortcut(
     app: &AppHandle,
     current: &Mutex<Option<String>>,
     others: &[&Mutex<Option<String>>],
     file_name: &str,
-    shortcut: &str,
-) -> Result<String, String> {
-    let parsed = Shortcut::from_str(shortcut)
-        .map_err(|_| "Choose a supported key combination with a modifier.")?;
-    let required_modifiers = Modifiers::SUPER | Modifiers::CONTROL | Modifiers::ALT;
-    if !parsed.mods.intersects(required_modifiers) {
-        return Err("Use at least one of Command, Control, or Option with a key.".into());
-    }
-    let normalized = parsed.to_string();
-    let previous_text = current_shortcut_text(current)?;
-    let previous = Shortcut::from_str(&previous_text)
-        .map_err(|_| "The saved shortcut is invalid. Choose a new shortcut.")?;
-    if parsed == previous {
-        return Ok(normalized);
-    }
-    if others.iter().any(|other| {
-        current_shortcut_text(other)
-            .ok()
-            .and_then(|value| Shortcut::from_str(&value).ok())
-            == Some(parsed)
-    }) {
-        return Err("This shortcut is already assigned to another OpenTodo action.".into());
+    shortcut: Option<&str>,
+) -> Result<Option<String>, String> {
+    let parsed = shortcut.map(parse_chosen_shortcut).transpose()?;
+    let normalized = parsed.map(|shortcut| shortcut.to_string());
+    let previous = parsed_shortcut(current)?;
+    if parsed.is_some() {
+        if parsed == previous {
+            return Ok(normalized);
+        }
+        for other in others {
+            if parsed_shortcut(other)? == parsed {
+                return Err("This shortcut is already assigned to another OpenTodo action.".into());
+            }
+        }
     }
 
     let shortcuts = app.global_shortcut();
-    let previous_was_registered = shortcuts.is_registered(previous);
     replace_shortcut_registration(
-        previous,
+        previous.filter(|shortcut| shortcuts.is_registered(*shortcut)),
         parsed,
-        previous_was_registered,
         |shortcut| {
             shortcuts
                 .unregister(shortcut)
                 .map_err(|error| format!("Could not unregister the previous shortcut: {error}"))
         },
         |shortcut| {
-            shortcuts.register(shortcut).map_err(|_| {
-                "That shortcut is already in use or unavailable. Choose another.".into()
-            })
+            shortcuts
+                .register(shortcut)
+                .map_err(|_| refused_shortcut(shortcut).into())
         },
-        || save_shortcut(app, file_name, &normalized),
+        || save_shortcut(app, file_name, normalized.as_deref()),
     )?;
 
     *current
         .lock()
-        .map_err(|_| "Could not update the saved shortcut")? = Some(normalized.clone());
+        .map_err(|_| "Could not update the saved shortcut")? = normalized.clone();
     if file_name == CAPTURE_SHORTCUT_FILE {
         let item = app
             .state::<DesktopState>()
@@ -1629,7 +1644,7 @@ fn replace_shortcut(
             .ok()
             .and_then(|item| item.clone());
         if let Some(item) = item {
-            if let Err(error) = item.set_accelerator(Some(&normalized)) {
+            if let Err(error) = item.set_accelerator(normalized.as_deref()) {
                 eprintln!("Could not update the Quick Add tray accelerator: {error}");
             }
         }
@@ -1637,32 +1652,59 @@ fn replace_shortcut(
     Ok(normalized)
 }
 
+fn parsed_shortcut(shortcut: &Mutex<Option<String>>) -> Result<Option<Shortcut>, String> {
+    Ok(current_shortcut_text(shortcut)?.and_then(|text| Shortcut::from_str(&text).ok()))
+}
+
+fn parse_chosen_shortcut(text: &str) -> Result<Shortcut, String> {
+    let parsed = Shortcut::from_str(text)
+        .map_err(|_| "Choose a supported key combination with a modifier.")?;
+    if !parsed
+        .mods
+        .intersects(Modifiers::SUPER | Modifiers::CONTROL | Modifiers::ALT)
+    {
+        #[cfg(target_os = "macos")]
+        return Err("Use at least one of Command, Control, or Option with a key.".into());
+        #[cfg(target_os = "windows")]
+        return Err("Use at least one of Ctrl, Alt, or the Windows key with a key.".into());
+        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+        return Err("Use at least one of Ctrl or Alt with a key.".into());
+    }
+    Ok(parsed)
+}
+
+/// Why the system may have refused a shortcut.
+fn refused_shortcut(shortcut: Shortcut) -> &'static str {
+    if cfg!(target_os = "windows") && shortcut.mods.contains(Modifiers::SUPER) {
+        "Windows keeps many Windows key combinations for itself, and this one is taken. Choose another."
+    } else {
+        "That shortcut is already in use or unavailable. Choose another."
+    }
+}
+
+/// Swaps what is registered for the replacement, either of which may be nothing,
+/// and puts the old one back when a step fails.
 fn replace_shortcut_registration(
-    previous: Shortcut,
-    replacement: Shortcut,
-    previous_was_registered: bool,
+    registered: Option<Shortcut>,
+    replacement: Option<Shortcut>,
     mut unregister: impl FnMut(Shortcut) -> Result<(), String>,
     mut register: impl FnMut(Shortcut) -> Result<(), String>,
     persist: impl FnOnce() -> Result<(), String>,
 ) -> Result<(), String> {
-    if previous_was_registered {
+    if let Some(previous) = registered {
         unregister(previous)?;
     }
-    if let Err(error) = register(replacement) {
-        if previous_was_registered {
-            if let Err(rollback_error) = register(previous) {
-                return Err(format!(
-                    "{error} The previous shortcut could not be restored: {rollback_error}"
-                ));
-            }
+    if let Some(Err(error)) = replacement.map(&mut register) {
+        if let Some(Err(rollback_error)) = registered.map(&mut register) {
+            return Err(format!(
+                "{error} The previous shortcut could not be restored: {rollback_error}"
+            ));
         }
         return Err(error);
     }
     if let Err(error) = persist() {
-        let unregister_error = unregister(replacement).err();
-        let restore_error = previous_was_registered
-            .then(|| register(previous).err())
-            .flatten();
+        let unregister_error = replacement.and_then(|shortcut| unregister(shortcut).err());
+        let restore_error = registered.and_then(|shortcut| register(shortcut).err());
         if let Some(rollback_error) = unregister_error.or(restore_error) {
             return Err(format!(
                 "{error} The previous shortcut could not be fully restored: {rollback_error}"
@@ -1682,7 +1724,7 @@ mod capture_window_tests {
     use super::{
         default_capture_shortcut_text, default_daily_shortcut_text, default_note_shortcut_text,
         default_planner_shortcut_text, default_show_main_shortcut_text,
-        replace_shortcut_registration, settle_shortcuts,
+        replace_shortcut_registration, settle_shortcuts, REMOVED_SHORTCUT,
     };
 
     #[test]
@@ -1708,27 +1750,72 @@ mod capture_window_tests {
         let base = Modifiers::CONTROL | Modifiers::ALT;
         // Nothing stored: the defaults.
         let plain = settle_shortcuts([None, None, None, None, None]);
-        assert_eq!(plain[3], default_daily_shortcut_text());
-        assert_eq!(plain[4], default_planner_shortcut_text());
+        assert_eq!(plain[3].as_ref(), Some(&default_daily_shortcut_text()));
+        assert_eq!(plain[4].as_ref(), Some(&default_planner_shortcut_text()));
         // Quick Add stored on the daily default: it keeps it, and the daily note moves.
         let daily = text(base, Code::KeyJ);
         let moved = settle_shortcuts([Some(daily.clone()), None, None, None, None]);
-        assert_eq!(moved[0], daily);
+        assert_eq!(moved[0].as_ref(), Some(&daily));
         let unique: HashSet<_> = moved.iter().collect();
         assert_eq!(unique.len(), 5);
         // The same shortcut stored twice: the earlier action keeps it.
         let twin = settle_shortcuts([None, Some(daily.clone()), None, Some(daily.clone()), None]);
-        assert_eq!(twin[1], daily);
-        assert_ne!(twin[3], daily);
+        assert_eq!(twin[1].as_ref(), Some(&daily));
+        assert_ne!(twin[3].as_ref(), Some(&daily));
         let unique: HashSet<_> = twin.iter().collect();
         assert_eq!(unique.len(), 5);
         // The Planner stored on the daily default: it keeps it, and the later action moves.
         let held = settle_shortcuts([None, None, None, Some(daily.clone()), Some(daily.clone())]);
-        assert_eq!(held[3], daily);
-        assert_ne!(held[4], daily);
+        assert_eq!(held[3].as_ref(), Some(&daily));
+        assert_ne!(held[4].as_ref(), Some(&daily));
         // An unreadable value falls back.
         let junk = settle_shortcuts([Some("nonsense".into()), None, None, None, None]);
-        assert_eq!(junk[0], default_capture_shortcut_text());
+        assert_eq!(junk[0].as_ref(), Some(&default_capture_shortcut_text()));
+    }
+
+    #[test]
+    fn a_removed_shortcut_stays_removed() {
+        let removed = || Some(REMOVED_SHORTCUT.to_owned());
+        // It must not read as a shortcut, here or in an earlier version.
+        assert!(REMOVED_SHORTCUT.parse::<Shortcut>().is_err());
+        let settled = settle_shortcuts([None, None, None, removed(), None]);
+        assert_eq!(settled[3], None);
+        assert_eq!(settled.iter().flatten().count(), 4);
+        // Its combination is free for another action, and that choice is kept.
+        let daily = default_daily_shortcut_text();
+        let reused = settle_shortcuts([Some(daily.clone()), None, None, removed(), None]);
+        assert_eq!(reused[0], Some(daily));
+        assert_eq!(reused[3], None);
+        let none = settle_shortcuts([removed(), removed(), removed(), removed(), removed()]);
+        assert!(none.iter().all(Option::is_none));
+    }
+
+    #[test]
+    fn a_shortcut_can_be_removed_and_set_again() {
+        let shortcut = Shortcut::new(Some(Modifiers::CONTROL), Code::KeyA);
+        let registered = RefCell::new(HashSet::from([shortcut]));
+        let swap = |from, to, saved: Result<(), String>| {
+            replace_shortcut_registration(
+                from,
+                to,
+                |shortcut| {
+                    registered.borrow_mut().remove(&shortcut);
+                    Ok(())
+                },
+                |shortcut| {
+                    registered.borrow_mut().insert(shortcut);
+                    Ok(())
+                },
+                || saved,
+            )
+        };
+        // A removal that cannot be saved leaves the shortcut working.
+        assert!(swap(Some(shortcut), None, Err("could not persist".into())).is_err());
+        assert!(registered.borrow().contains(&shortcut));
+        swap(Some(shortcut), None, Ok(())).unwrap();
+        assert!(registered.borrow().is_empty());
+        swap(None, Some(shortcut), Ok(())).unwrap();
+        assert!(registered.borrow().contains(&shortcut));
     }
 
     #[test]
@@ -1759,9 +1846,8 @@ mod capture_window_tests {
         for pair in shortcuts.windows(2) {
             let previous_was_registered = registered.borrow().contains(&pair[0]);
             replace_shortcut_registration(
-                pair[0],
-                pair[1],
-                previous_was_registered,
+                previous_was_registered.then_some(pair[0]),
+                Some(pair[1]),
                 |shortcut| {
                     registered.borrow_mut().remove(&shortcut);
                     Ok(())
@@ -1785,9 +1871,8 @@ mod capture_window_tests {
         let replacement = Shortcut::new(Some(Modifiers::CONTROL), Code::KeyB);
         let registered = RefCell::new(HashSet::from([previous]));
         let result = replace_shortcut_registration(
-            previous,
-            replacement,
-            true,
+            Some(previous),
+            Some(replacement),
             |shortcut| {
                 registered.borrow_mut().remove(&shortcut);
                 Ok(())
@@ -1811,9 +1896,8 @@ mod capture_window_tests {
         let replacement = Shortcut::new(Some(Modifiers::CONTROL), Code::KeyB);
         let registered = RefCell::new(HashSet::from([previous]));
         let result = replace_shortcut_registration(
-            previous,
-            replacement,
-            true,
+            Some(previous),
+            Some(replacement),
             |shortcut| {
                 registered.borrow_mut().remove(&shortcut);
                 Ok(())
