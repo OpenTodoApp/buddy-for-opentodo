@@ -6,8 +6,8 @@ import { pathToFileURL } from "node:url";
 const TAG = /^v(\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)\.\d+)?)$/;
 
 const PLATFORMS = {
-  "macos-arm64": { name: "macOS (arm64)", runner: "macos-latest", target: "aarch64-apple-darwin", args: "--target aarch64-apple-darwin", cache: "macos-latest" },
-  "macos-x64": { name: "macOS (x64)", runner: "macos-latest", target: "x86_64-apple-darwin", args: "--target x86_64-apple-darwin", cache: "macos-latest" },
+  "macos-arm64": { name: "macOS (arm64)", runner: "macos-15-intel", target: "aarch64-apple-darwin", args: "--target aarch64-apple-darwin", cache: "macos-latest" },
+  "macos-x64": { name: "macOS (x64)", runner: "macos-15-intel", target: "x86_64-apple-darwin", args: "--target x86_64-apple-darwin", cache: "macos-latest" },
   linux: { name: "Linux (x64)", runner: "ubuntu-24.04", target: "x86_64-unknown-linux-gnu", args: "", cache: "ubuntu-24.04" },
   windows: { name: "Windows (x64)", runner: "windows-latest", target: "x86_64-pc-windows-msvc", args: "--config src-tauri/tauri.windows.release.conf.json", cache: "windows-latest" },
 };
