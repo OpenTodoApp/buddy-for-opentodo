@@ -10,13 +10,15 @@ import { invoke } from "@tauri-apps/api/core";
 import { forgetAccountChoices } from "./signOut";
 import { useEffect, useState } from "react";
 import { Choice } from "./Choice";
+import { displayShortcut, IS_LINUX, IS_MAC } from "./platform";
 import { showWhatsNew } from "./WhatsNew";
 import { readNoteView, writeNoteView, type NoteView } from "./noteSettings";
 import { DAY_HOURS, readDayHours, readFirstDay, writeDayHours, writeFirstDay, type FirstDay } from "./calendarSettings";
 import { type UpdateStatus, useUpdateStatus } from "./useUpdateStatus";
 
 type ShortcutTarget = "quick-add" | "new-note" | "daily-note" | "show-main" | "open-planner";
-type ShortcutMap = Record<ShortcutTarget, string>;
+/** Null when the user removed the shortcut. */
+type ShortcutMap = Record<ShortcutTarget, string | null>;
 type LinkTarget = { prefersApp: boolean; appFound: boolean };
 type AccountStatus = {
   serverOrigin: string;
@@ -24,30 +26,8 @@ type AccountStatus = {
   encrypted: boolean;
 };
 
-const KEY_SYMBOLS: Record<string, string> = {
-  Period: ".", Comma: ",", Slash: "/", Backslash: "\\", Semicolon: ";", Quote: "'",
-  BracketLeft: "[", BracketRight: "]", Minus: "-", Equal: "=", Backquote: "`",
-};
-
-export function displayShortcut(shortcut: string): string {
-  const order: Record<string, number> = { super: 0, ctrl: 1, control: 1, alt: 2, option: 2, shift: 3 };
-  return shortcut
-    .split("+")
-    .sort((left, right) => (order[left.trim().toLowerCase()] ?? 9) - (order[right.trim().toLowerCase()] ?? 9))
-    .map((part) => {
-      const key = part.trim();
-      if (key.toLowerCase() === "super") return "⌘";
-      if (key.toLowerCase() === "ctrl" || key.toLowerCase() === "control") return "⌃";
-      if (key.toLowerCase() === "shift") return "⇧";
-      if (key.toLowerCase() === "alt" || key.toLowerCase() === "option") return "⌥";
-      if (key.toLowerCase() === "space") return "Space";
-      return KEY_SYMBOLS[key] ?? key.replace(/^Key/, "").replace(/^Digit/, "");
-    })
-    .join(" ");
-}
-
 function acceleratorFromEvent(event: KeyboardEvent): string | null {
-  if (["Meta", "Control", "Alt", "Shift"].includes(event.key) || !event.code) return null;
+  if (["Meta", "Super", "Control", "Alt", "Shift"].includes(event.key) || !event.code) return null;
   const modifiers: string[] = [];
   if (event.metaKey) modifiers.push("Super");
   if (event.ctrlKey) modifiers.push("Ctrl");
@@ -66,7 +46,7 @@ const shortcutCommands: Record<ShortcutTarget, string> = {
 };
 
 export function DesktopPreferences({ onChangeAccount, onSignedOut }: { onChangeAccount: () => void; onSignedOut: () => void }) {
-  const modifierHint = navigator.platform.includes("Mac") ? "Command, Control, or Option" : "Control or Alt";
+  const modifierHint = IS_MAC ? "Command, Control, or Option" : IS_LINUX ? "Ctrl or Alt" : "Ctrl, Alt, or the Windows key";
   const [shortcuts, setShortcuts] = useState<ShortcutMap>({ "quick-add": "Loading…", "new-note": "Loading…", "daily-note": "Loading…", "show-main": "Loading…", "open-planner": "Loading…" });
   const [account, setAccount] = useState<AccountStatus | null>(null);
   /** Which shortcuts the system accepted; null until known. */
@@ -75,6 +55,8 @@ export function DesktopPreferences({ onChangeAccount, onSignedOut }: { onChangeA
     invoke<{ wayland: boolean; inactive: ShortcutTarget[] }>("shortcut_availability").then(setAvailability).catch(() => undefined);
   };
   const [recording, setRecording] = useState<ShortcutTarget | null>(null);
+  /** What was removed here, so that Undo can put it back. */
+  const [removed, setRemoved] = useState<Partial<ShortcutMap>>({});
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -106,11 +88,11 @@ export function DesktopPreferences({ onChangeAccount, onSignedOut }: { onChangeA
 
   useEffect(() => {
     void Promise.all([
-      invoke<string>("get_capture_shortcut"),
-      invoke<string>("get_show_main_shortcut"),
-      invoke<string>("get_note_shortcut"),
-      invoke<string>("get_daily_shortcut"),
-      invoke<string>("get_planner_shortcut"),
+      invoke<string | null>("get_capture_shortcut"),
+      invoke<string | null>("get_show_main_shortcut"),
+      invoke<string | null>("get_note_shortcut"),
+      invoke<string | null>("get_daily_shortcut"),
+      invoke<string | null>("get_planner_shortcut"),
       invoke<AccountStatus | null>("get_account_status"),
     ])
       .then(([quickAdd, showMain, newNote, dailyNote, openPlanner, currentAccount]) => {
@@ -309,7 +291,7 @@ export function DesktopPreferences({ onChangeAccount, onSignedOut }: { onChangeA
       }
       setSaving(true);
       setMessage("Checking shortcut availability…");
-      void invoke<string>(shortcutCommands[recording], { shortcut: accelerator })
+      void invoke<string | null>(shortcutCommands[recording], { shortcut: accelerator })
         .then((saved) => {
           setShortcuts((current) => ({ ...current, [recording]: saved }));
           setRecording(null);
@@ -324,6 +306,23 @@ export function DesktopPreferences({ onChangeAccount, onSignedOut }: { onChangeA
     window.addEventListener("keydown", handleKeyDown, true);
     return () => window.removeEventListener("keydown", handleKeyDown, true);
   }, [recording, saving, modifierHint]);
+
+  /** Removes a shortcut, or puts back the one that was removed. */
+  function writeShortcut(target: ShortcutTarget, shortcut: string | null) {
+    if (saving) return;
+    const before = shortcuts[target];
+    setRecording(null);
+    setSaving(true);
+    void invoke<string | null>(shortcutCommands[target], { shortcut })
+      .then((saved) => {
+        setShortcuts((current) => ({ ...current, [target]: saved }));
+        setRemoved((current) => ({ ...current, [target]: saved ? null : before }));
+        setMessage(saved ? "Global shortcut restored." : "Global shortcut removed.");
+        readAvailability();
+      })
+      .catch((error: unknown) => setMessage(typeof error === "string" ? error : "Could not change this shortcut."))
+      .finally(() => setSaving(false));
+  }
 
   const shortcutWarning = (target: ShortcutTarget) => {
     if (!availability) return null;
@@ -351,7 +350,7 @@ export function DesktopPreferences({ onChangeAccount, onSignedOut }: { onChangeA
         {shortcutWarning(target)}
       </div>
       <div className="shortcut-control">
-        <kbd>{recording === target ? "Press a shortcut…" : displayShortcut(shortcuts[target])}</kbd>
+        <kbd>{recording === target ? "Press a shortcut…" : (shortcuts[target] === null ? "None" : displayShortcut(shortcuts[target]))}</kbd>
         <button
           type="button"
           onClick={() => {
@@ -361,8 +360,20 @@ export function DesktopPreferences({ onChangeAccount, onSignedOut }: { onChangeA
           disabled={saving || shortcuts[target] === "Loading…"}
           aria-pressed={recording === target}
         >
-          {saving && recording === target ? "Saving…" : recording === target ? "Listening…" : "Change shortcut"}
+          {saving && recording === target ? "Saving…" : recording === target ? "Listening…" : shortcuts[target] === null ? "Set shortcut" : "Change shortcut"}
         </button>
+        {(shortcuts[target] !== null || removed[target]) && (
+          <button
+            type="button"
+            aria-label={shortcuts[target] === null ? `Undo removing: ${title}` : `Remove: ${title}`}
+            onClick={() => writeShortcut(target, shortcuts[target] === null ? removed[target] ?? null : null)}
+            // Not disabled while saving, which would drop the keyboard focus.
+            aria-disabled={saving}
+            disabled={shortcuts[target] === "Loading…"}
+          >
+            {shortcuts[target] === null ? "Undo" : "Remove"}
+          </button>
+        )}
       </div>
     </section>
   );
@@ -609,7 +620,7 @@ export function DesktopPreferences({ onChangeAccount, onSignedOut }: { onChangeA
         </section>
 
         <p className="preferences-status" role="status" aria-live="polite">{message}</p>
-        <footer className="preferences-footer">Shortcuts must include {modifierHint}. Conflicting system shortcuts cannot be registered. Buddy needs an internet connection to preview and add tasks.</footer>
+        <footer className="preferences-footer">Shortcuts must include {modifierHint}. {IS_MAC || IS_LINUX ? "Conflicting system shortcuts cannot be registered." : "Windows keeps many Windows key combinations for itself, and those cannot be used."} Buddy needs an internet connection to preview and add tasks.</footer>
       </section>
     </main>
   );

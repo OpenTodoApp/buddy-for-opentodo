@@ -495,6 +495,8 @@ case "fit_capture_height": (window.__fits ||= []).push(args.height); return null
 case "shortcut_availability": return { wayland: location.search.includes("wayland"), inactive: location.search.includes("inactive") ? ["daily-note"] : [] };
       case "get_note_shortcut": return "alt+super+Space";
       case "get_daily_shortcut": return "alt+super+KeyJ";
+      case "get_planner_shortcut": return "alt+super+KeyP";
+      case "set_capture_shortcut": case "set_note_shortcut": case "set_daily_shortcut": case "set_show_main_shortcut": case "set_planner_shortcut": return args.shortcut;
       case "return_to_planner_window": return false;
       case "create_note": return { id: "n-new", bodyVersion: "v1" };
       case "upload_attachment": return `srv-${Math.random().toString(36).slice(2, 8)}`;
