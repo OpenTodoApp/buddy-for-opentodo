@@ -13,6 +13,7 @@ Open Settings with `g s`, `>gs`, or the tray menu.
 | **New note shortcut** | The global shortcut that opens Quick Add on a new note |
 | **Daily note shortcut** | The global shortcut that adds a line to today's note |
 | **Open OpenTodo shortcut** | The global shortcut that opens your OpenTodo |
+| **Open Planner shortcut** | The global shortcut that opens the Planner |
 | **Open OpenTodo in** | The [installed app](#opening-opentodo), if there is one, or your default browser |
 | **Week starts on** | Monday or Sunday, for the [calendar](planner.md#calendar) |
 | **Length of a day** | The hours planned time is shown against |
