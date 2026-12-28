@@ -8,7 +8,7 @@ This changelog records user-visible changes. Releases follow [Semantic Versionin
 
 Buddy 0.13.0 brings your objectives, saved views, and Today's focus to the Planner, lets you sign in with your e-mail and password, and gives you more say over how Buddy opens on your desktop.
 
-Thanks to @mcdax, who wrote the tray click setting, Today's focus, the sidebar menu, and two Linux fixes (#301, #302, #303, #316, #318); to @Robubble, who asked for the shortcut and Quick Add position settings (#306, #307); to @teranex, who reported that reminders stayed on screen (#294); and to @simzdk, who keeps testing Buddy on Linux and Wayland.
+Thanks to @mcdax, who wrote the tray click setting, Today's focus, the sidebar menu, and two Linux fixes (#301, #302, #303, #316, #318, #323); to @Robubble, who asked for the shortcut and Quick Add position settings (#306, #307); to @teranex, who reported that reminders stayed on screen (#294); and to @simzdk, who keeps testing Buddy on Linux and Wayland.
 
 ### Added
 
@@ -16,7 +16,7 @@ Thanks to @mcdax, who wrote the tray click setting, Today's focus, the sidebar m
 
 - **Objectives.** A new page of the Planner (`g o`) keeps up to five short objectives for this quarter, this week, and next week, and the calendar's **Plan** shows them above the days. Write one after another with **Enter**, check them off, reorder them, and carry over what last week or last quarter left open; every change offers **Undo**. They are the objectives of your OpenTodo account, so the web app shows the same ones. Needs OpenTodo 0.21 or later ([#111](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/111)).
 - **Your saved views.** The list views you made in OpenTodo are in the Planner's sidebar, under **Views**. Open one with a click or with `g` **⇧V** and work on its tasks with the same keys as the other lists. The server chooses and sorts the tasks and Buddy shows them under the view's own grouping, so you see what OpenTodo shows. Press `f` to keep a view in Favourites. Needs OpenTodo 1.21.1 or newer on your server ([#84](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/84)).
-- **Today's focus.** The tasks you pick for Today's focus in the OpenTodo web app now come first in the Planner's Today, in the same order and also without a date. You still pick them in the web app ([#315](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/315)).
+- **Today's focus.** The tasks you pick for Today's focus in the OpenTodo web app now come first in the Planner's Today and in the tray panel, in the same order and also without a date. You still pick them in the web app ([#315](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/315)).
 - **A menu in the sidebar.** Right-click a project or a label, or press **⇧ F10** on it, to rename it, add it to Favourites, or delete it, and archive a project, without opening it first. A saved view offers Favourites. The list you have open stays open unless it is the one that goes away ([#305](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/305)).
 - **Archive a section.** **Rename** on a project's section now also offers **Archive**, and an archived one offers **Unarchive**, both with Undo. The tasks in it do not change. Needs OpenTodo 1.24 or later.
 

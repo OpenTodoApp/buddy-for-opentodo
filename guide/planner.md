@@ -51,7 +51,7 @@ Quick Add cannot choose a workspace: a task added without a project goes to the 
 
 ## Today's focus
 
-The tasks you pick for Today's focus in the OpenTodo web app come first in Today, in the order you picked them there, also when they have no date. They are not listed again under Earlier or Today. A task leaves the focus when it is done, and a new day starts without one. Buddy shows the focus; you pick it in the web app. In the Planner a day changes at midnight, also when your day in OpenTodo starts later, so between the two Buddy no longer shows the focus of the day before. Without a focus for today, or with an OpenTodo server that does not send it, Today starts with Earlier as before.
+The tasks you pick for Today's focus in the OpenTodo web app come first in Today, in the order you picked them there, also when they have no date. They are not listed again under Earlier or Today. A task leaves the focus when it is done, and a new day starts without one. Buddy shows the focus; you pick it in the web app. In the Planner a day changes at midnight, also when your day in OpenTodo starts later, so between the two Buddy no longer shows the focus of the day before. The [tray panel](timers-reminders-tray.md#tray-panel) starts with it too. Without a focus for today, or with an OpenTodo server that does not send it, Today starts with Earlier as before.
 
 ## Anytime
 

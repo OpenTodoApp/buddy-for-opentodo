@@ -62,7 +62,8 @@ const task = {
   description: "## Agenda\n\n- Review what shipped\n- Choose the **next** goals\n- Assign owners\n\nNotes live right here, in Markdown.",
   due: `${day(0)} 09:00`, deadline: day(10), start: null, multiDay: false, priority: 2, projectId: "p1", labelIds: ["l1", "l2"], recurrence: null, subtask: false, assigneeIds: [], manyAssignees: true,
 };
-const trayRow = ({ id, title, priority, date, time, recurring, project, projectColor }) => ({ id, title, priority, date, time, recurring, project, projectColor });
+const trayRow = ({ id, title, priority, date, time, recurring, project, projectColor }) => ({ id, title, priority, date: date === day(0) ? null : date, late: Boolean(date) && date < day(0), time, recurring, project, projectColor });
+const unfocused = (rows) => rows.filter((entry) => !focusIds.includes(entry.id));
 const chips = (line) => [["due", "friday 10:00"], ["project", "#Work"], ["label", "@team"], ["priority", "p2"]]
   .filter(([, word]) => line.includes(word))
   .map(([kind, word]) => ({ kind, text: word, start: line.indexOf(word), end: line.indexOf(word) + word.length }));
@@ -531,8 +532,9 @@ case "shortcut_availability": return { wayland: location.search.includes("waylan
       case "get_timer_in_tray": case "get_reminders_enabled": return true;
       case "tray_panel_data": return {
         enabled: true, connected: true, failed: false, updated: "09:20", shortcut: "shift+super+Space", timer,
-        overdue: planner.earlier.map(trayRow), today: planner.dueToday.map(trayRow),
-        overdueTotal: planner.earlier.length, todayTotal: planner.dueToday.length,
+        focus: focus().map(trayRow), overdue: unfocused(planner.earlier).map(trayRow), today: unfocused(planner.dueToday).map(trayRow),
+        focusTotal: focus().length, overdueTotal: unfocused(planner.earlier).length, todayTotal: unfocused(planner.dueToday).length,
+        dueTotal: planner.earlier.length + planner.dueToday.length,
       };
       case "reminder_data": return {
         waiting: 1,

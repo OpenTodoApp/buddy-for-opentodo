@@ -37,7 +37,7 @@ Know the limits:
 
 <img src="images/tray.png" alt="The tray panel" width="420">
 
-A left click on the tray icon opens overdue and today's tasks with the running timer. Complete or time a task with one click, open it, or undo a completion. If you would rather have the Planner on that click, choose it in **Settings → A click on the tray icon opens**.
+A left click on the tray icon opens [Today's focus](planner.md#todays-focus), overdue tasks, and today's tasks with the running timer. A task in the focus is not listed again below it. Complete or time a task with one click, open it, or undo a completion. If you would rather have the Planner on that click, choose it in **Settings → A click on the tray icon opens**.
 
 On Linux, a desktop that does not pass on the click opens the menu instead: choose **Show Tasks** there.
 

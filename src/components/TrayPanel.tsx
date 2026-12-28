@@ -11,7 +11,9 @@ type Row = {
   id: string;
   title: string;
   priority: number;
-  date: string;
+  /** The day it is for, unless that is today. */
+  date: string | null;
+  late: boolean;
   time: string | null;
   recurring: boolean;
   project: string | null;
@@ -21,10 +23,14 @@ type Row = {
 type PanelData = {
   enabled: boolean;
   connected: boolean;
+  focus: Row[];
   overdue: Row[];
   today: Row[];
+  focusTotal: number;
   overdueTotal: number;
   todayTotal: number;
+  /** Everything overdue or due today, the focused ones included. */
+  dueTotal: number;
   updated: string | null;
   failed: boolean;
   shortcut: string;
@@ -66,15 +72,23 @@ function Icon({ path }: { path: string }) {
   return <svg viewBox="0 0 20 20" aria-hidden="true"><path d={path} /></svg>;
 }
 
+/** Every row in the order shown, which the selection counts by. */
+function listed(data: PanelData | null): Row[] {
+  return data ? [...data.focus, ...data.overdue, ...data.today] : [];
+}
+
 export function TrayPanel() {
   useTimeFormat();
   const cardRef = useRef<HTMLDivElement>(null);
   const [data, setData] = useState<PanelData | null>(null);
+  const dataRef = useRef(data);
   // Rows being completed, then rows just completed that are still on screen.
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
   const [done, setDone] = useState<ReadonlySet<string>>(new Set());
   const doneRef = useRef(done);
   doneRef.current = done;
+  // Completed here since the list was last read.
+  const completedRef = useRef(new Set<string>());
   const [selected, setSelected] = useState(-1);
   const [toast, setToast] = useState<Toast | null>(null);
 
@@ -90,7 +104,21 @@ export function TrayPanel() {
     if (doneRef.current.size > 0) return;
     readUpdate();
     void invoke<PanelData>("tray_panel_data")
-      .then(setData)
+      .then((next) => {
+        // The selection follows its task, and passes to the next one only when
+        // the task was completed here.
+        const before = listed(dataRef.current);
+        const completed = completedRef.current;
+        completedRef.current = new Set();
+        dataRef.current = next;
+        setData(next);
+        setSelected((index) => {
+          const id = before[index]?.id;
+          if (id === undefined) return index;
+          const moved = listed(next).findIndex((row) => row.id === id);
+          return moved < 0 && completed.has(id) ? index : moved;
+        });
+      })
       .catch(() => setToast({ text: "Could not read your tasks.", undo: null, failed: true }));
   }, [readUpdate]);
 
@@ -110,6 +138,7 @@ export function TrayPanel() {
     setDone(doneRef.current);
     try {
       const result = await run({ type: "complete", id });
+      completedRef.current.add(id);
       if (result.message) setToast({ text: result.message, undo: result.undo });
       await new Promise((resolve) => window.setTimeout(resolve, DONE_MS));
     } catch (reason) {
@@ -155,7 +184,7 @@ export function TrayPanel() {
     return () => observer.disconnect();
   }, []);
 
-  const rows = data ? [...data.overdue, ...data.today] : [];
+  const rows = listed(data);
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -180,9 +209,9 @@ export function TrayPanel() {
     document.getElementById(`tray-row-${selected}`)?.scrollIntoView({ block: "nearest" });
   }, [selected]);
 
-  const total = data ? data.overdueTotal + data.todayTotal : 0;
+  const due = data?.dueTotal ?? 0;
 
-  const renderGroup = (name: string, tasks: Row[], count: number, offset: number, overdue: boolean) => tasks.length > 0 && (
+  const renderGroup = (name: string, tasks: Row[], count: number, offset: number, overdue = false) => tasks.length > 0 && (
     <section className="tray-group" aria-label={name}>
       <h2 data-overdue={overdue || undefined}>{name}<span>{count}</span></h2>
       <ul>
@@ -211,7 +240,7 @@ export function TrayPanel() {
             <button type="button" className="tray-task" onClick={() => perform({ type: "open", id: task.id })}>
               <span className="tray-title">{task.title}</span>
               <span className="tray-meta">
-                {overdue ? <em data-overdue>{formatDay(task.date)}</em> : task.time && <em>{timeText(task.time)}</em>}
+                {task.date ? <em data-overdue={task.late || undefined}>{formatDay(task.date)}</em> : task.time && <em>{timeText(task.time)}</em>}
                 {task.recurring && <span aria-label="Repeats">↻</span>}
                 {task.project && (
                   <span className="tray-project">
@@ -242,7 +271,7 @@ export function TrayPanel() {
   const empty = !data ? { title: "Loading…", text: "" }
     : !data.connected ? { title: "Not connected", text: "Connect your OpenTodo account in Settings." }
     : !data.enabled ? { title: "Task list is off", text: "Turn it on in Settings." }
-    : total > 0 ? null
+    : rows.length > 0 ? null
     : data.updated ? { title: "All clear", text: "Nothing overdue and nothing left for today." }
     : data.failed ? { title: "Could not load your tasks", text: "Check your connection and try again." }
     : { title: "Loading…", text: "" };
@@ -253,7 +282,7 @@ export function TrayPanel() {
         <header className="tray-header">
           <div>
             <h1>{new Date().toLocaleDateString("en", { weekday: "long", month: "short", day: "numeric" })}</h1>
-            <p>{total === 0 ? "No tasks due" : `${total} ${total === 1 ? "task" : "tasks"} due`}</p>
+            <p>{due === 0 ? "No tasks due" : `${due} ${due === 1 ? "task" : "tasks"} due`}</p>
           </div>
           <button type="button" className="tray-icon-button" aria-label="Refresh tasks" title="Refresh" onClick={() => perform({ type: "refresh" })}>
             <Icon path="M15.5 8A6 6 0 1 0 16 11M15.800 4v4.200h-4.200" />
@@ -277,14 +306,15 @@ export function TrayPanel() {
         <div className="tray-list">
           {empty ? (
             <div className="tray-empty">
-              {data?.updated && total === 0 && data.enabled && <span className="tray-empty-mark"><Icon path={CHECK} /></span>}
+              {data?.updated && rows.length === 0 && data.enabled && <span className="tray-empty-mark"><Icon path={CHECK} /></span>}
               <strong>{empty.title}</strong>
               {empty.text && <p>{empty.text}</p>}
             </div>
           ) : data && (
             <>
-              {renderGroup("Overdue", data.overdue, data.overdueTotal, 0, true)}
-              {renderGroup("Today", data.today, data.todayTotal, data.overdue.length, false)}
+              {renderGroup("Today's focus", data.focus, data.focusTotal, 0)}
+              {renderGroup("Overdue", data.overdue, data.overdueTotal, data.focus.length, true)}
+              {renderGroup("Today", data.today, data.todayTotal, data.focus.length + data.overdue.length)}
             </>
           )}
         </div>

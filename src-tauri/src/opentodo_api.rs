@@ -43,7 +43,7 @@ pub struct CreatedTask {
     pub body_version: String,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Default, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CaptureSuggestions {
     pub projects: Vec<CaptureProjectSuggestion>,
