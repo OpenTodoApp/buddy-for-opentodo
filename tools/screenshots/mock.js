@@ -57,7 +57,7 @@ const planner = {
 const task = {
   id: "d", title: "Plan the sprint", descriptionEditable: true, bodyVersion: "1", completed: false,
   description: "## Agenda\n\n- Review what shipped\n- Choose the **next** goals\n- Assign owners\n\nNotes live right here, in Markdown.",
-  due: `${day(0)} 09:00`, deadline: day(10), start: null, multiDay: false, priority: 2, projectId: "p1", labelIds: ["l1", "l2"], recurrence: null, subtask: false, assigneeId: null,
+  due: `${day(0)} 09:00`, deadline: day(10), start: null, multiDay: false, priority: 2, projectId: "p1", labelIds: ["l1", "l2"], recurrence: null, subtask: false, assigneeIds: [], manyAssignees: true,
 };
 const trayRow = ({ id, title, priority, date, time, recurring, project, projectColor }) => ({ id, title, priority, date, time, recurring, project, projectColor });
 const chips = (line) => [["due", "friday 10:00"], ["project", "#Work"], ["label", "@team"], ["priority", "p2"]]
@@ -203,7 +203,7 @@ const take = (id) => lists().forEach((list) => { const at = list.findIndex((entr
 const taskFor = (id) => {
   const found = find(id);
   if (!found || id === task.id) return structuredClone(task);
-  return { ...task, id, title: found.title, recurrence: found.recurrence ?? null, assigneeId: found.assigneeId ?? null, description: "", due: found.due, deadline: found.deadline, start: found.start ?? null, multiDay: found.multiDay ?? false, priority: found.priority, projectId: found.project === "Home" ? "p2" : found.project ? "p1" : null, labelIds: [] };
+  return { ...task, id, title: found.title, recurrence: found.recurrence ?? null, assigneeIds: found.assigneeIds ?? [], description: "", due: found.due, deadline: found.deadline, start: found.start ?? null, multiDay: found.multiDay ?? false, priority: found.priority, projectId: found.project === "Home" ? "p2" : found.project ? "p1" : null, labelIds: [] };
 };
 const homes = new Map();
 const complete = (id, completed) => {
@@ -229,7 +229,11 @@ const update = (id, change) => {
     if (!found || id === task.id) task.recurrence = rule;
     else found.recurrence = rule;
   }
-  if (change?.field === "assignee") { if (!found || id === task.id) task.assigneeId = change.id; else found.assigneeId = change.id; }
+  if (change?.field === "assignee") {
+    const target = !found || id === task.id ? task : found;
+    const others = (target.assigneeIds ?? []).filter((person) => person !== change.id);
+    target.assigneeIds = change.id === null ? [] : change.selected ? [...others, change.id] : others;
+  }
   if (found && change?.field === "priority") found.priority = change.value;
   if (found && change?.field === "project") {
     const project = suggestions.projects.find((entry) => entry.id === change.id);

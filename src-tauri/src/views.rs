@@ -123,7 +123,7 @@ pub fn shared_projects(response: &Value, me: &str) -> Vec<String> {
         .and_then(Value::as_array)
         .into_iter()
         .flatten()
-        .filter(|task| text(task, "assignee_id").is_some_and(|id| !id.is_empty() && id != me))
+        .filter(|task| planner::assignees(task).iter().any(|id| *id != me))
         .filter_map(|task| text(task, "project_id"))
         .filter(|project| seen.insert(project.to_owned()))
         .take(MAX_MEMBER_LISTS)
@@ -216,7 +216,8 @@ fn heading(task: &Value, view: &View, context: &Context, project: Option<&str>) 
                 .find(|label| own.contains(label.id.as_str()))
                 .map_or("none".into(), |label| label.id.clone())
         }
-        GroupBy::Assignee => match text(task, "assignee_id").filter(|id| !id.is_empty()) {
+        // Listed once, under the first of its people, as with labels.
+        GroupBy::Assignee => match planner::assignees(task).first().copied() {
             None => "person:".into(),
             Some(id) if id == context.me || context.people.iter().any(|(known, _)| known == id) => {
                 format!("person:{id}")
