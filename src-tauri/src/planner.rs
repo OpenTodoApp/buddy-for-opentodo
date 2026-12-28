@@ -366,10 +366,15 @@ fn plan(
     Ok(sections)
 }
 
+/// The day of a moment, on this computer.
+pub fn local_day(ms: i64) -> Option<NaiveDate> {
+    DateTime::from_timestamp_millis(ms).map(|at| at.with_timezone(&Local).date_naive())
+}
+
 /// The tasks picked for Today's focus in OpenTodo, in the order they were picked.
 /// They need no date and may be assigned to someone else. A repeating task leaves
 /// once today's occurrence is done, as in the web app.
-fn focus_rows(
+pub fn focus_rows(
     closed_list: &Value,
     tasks: &[Value],
     today: NaiveDate,
@@ -566,8 +571,7 @@ pub async fn planner_load(
     };
     let first_round = started.elapsed();
     let today = Local::now().date_naive();
-    let day_of =
-        |ms| DateTime::from_timestamp_millis(ms).map(|at| at.with_timezone(&Local).date_naive());
+    let day_of = local_day;
     let mut workspace_list = workspaces::parse(&workspace_list);
     let scope = workspaces::scope(&workspace_list, workspace.as_deref());
     let mut view_list = views::parse(&view_list);
