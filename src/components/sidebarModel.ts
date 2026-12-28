@@ -107,6 +107,21 @@ export function subProjects(projects: readonly CaptureProject[], id: string): Ca
   return childrenOf(projects).get(id) ?? [];
 }
 
+/** Whether an open list goes away with one that was archived or deleted: it is that one, or a project somewhere under it. */
+export function goesWith(projects: readonly CaptureProject[], open: ListRef | null, gone: ListRef): boolean {
+  if (!open || open.kind !== gone.kind) return false;
+  if (open.id === gone.id) return true;
+  return gone.kind === "project" && subProjects(projects, gone.id).some((child) => goesWith(projects, open, { kind: "project", id: child.id }));
+}
+
+export type ListAction = "rename" | "favourite" | "archive" | "delete";
+
+/** What the sidebar's menu offers on a list. A saved view is changed in OpenTodo. */
+export function listActions(kind: ListRef["kind"]): readonly ListAction[] {
+  if (kind === "view") return ["favourite"];
+  return kind === "project" ? ["rename", "favourite", "archive", "delete"] : ["rename", "favourite", "delete"];
+}
+
 /** "Work › Design". */
 export function pathText(projects: readonly CaptureProject[], id: string): string {
   const byId = new Map(projects.map((project) => [project.id, project]));

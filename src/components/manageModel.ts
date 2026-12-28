@@ -25,6 +25,8 @@ export type ListForm = {
   shelvable?: boolean;
   /** Deleting it, which the window asks about first. */
   removable?: { kind: "project" | "label" | "section"; warning: string };
+  /** What the sidebar's menu opened it for. Archiving and deleting only ask, without the name. */
+  from?: "rename" | "archive" | "delete";
   /** Names it may not take. */
   taken: string[];
   change: (name: string, color: string | undefined) => Record<string, unknown>;

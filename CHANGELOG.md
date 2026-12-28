@@ -15,6 +15,7 @@ This changelog records user-visible changes. Releases follow [Semantic Versionin
 - **Archive a section.** **Rename** on a project's section now also offers **Archive**, and an archived one offers **Unarchive**, both with Undo. The tasks in it do not change. Needs OpenTodo 1.24 or later.
 - **n** on the Notes page starts a new note, the same as **New note**, in the list and in the Journal ([#285](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/285)).
 - **Today's focus.** The tasks you pick for Today's focus in the OpenTodo web app now come first in the Planner's Today, in the same order and also without a date. You still pick them in the web app ([#315](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/315)).
+- **A menu in the sidebar.** Right-click a project or a label, or press **⇧ F10** on it, to rename it, add it to Favourites, or delete it, and archive a project, without opening it first. A saved view offers Favourites. The list you have open stays open unless it is the one that goes away ([#305](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/305)).
 
 ### Fixed
 
