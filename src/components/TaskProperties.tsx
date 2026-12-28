@@ -77,12 +77,14 @@ function Dot({ hue, color }: { hue?: string; color?: string | null }) {
 }
 
 /** Whether the task can be given to someone: its project has other members, or it is already assigned. */
-export const assignable = (people: Person[] | null, task: TaskDetail) => (people !== null && people.length > 1) || task.assigneeId !== null;
+export const assignable = (people: Person[] | null, task: TaskDetail) => (people !== null && people.length > 1) || task.assigneeIds.length > 0;
 
 const personName = (people: Person[] | null, id: string) => {
   const person = people?.find((candidate) => candidate.id === id);
   return person ? (person.you ? `${person.name} (you)` : person.name) : "Someone";
 };
+
+const peopleNames = (people: Person[] | null, ids: string[]) => ids.map((id) => personName(people, id)).join(", ");
 
 export function PropertyList({ task, change, suggestions, people, timer, onTimer, onOpen }: {
   people: Person[] | null;
@@ -120,7 +122,7 @@ export function PropertyList({ task, change, suggestions, people, timer, onTimer
         ? labels.map((label) => <span className="capture-chip" data-hue="cyan" key={label.id}>{label.name}</span>)
         : empty("None"), "⇧L")}
       {row("project", "Project", project ? <><Dot color={project.color} />{project.name}</> : empty(task.projectId ? "Unknown project" : "Inbox"), "m")}
-      {assignable(people, task) && row("assignee", "Assignee", task.assigneeId ? <b>{personName(people, task.assigneeId)}</b> : empty("Nobody"), "⇧A")}
+      {assignable(people, task) && row("assignee", "Assignee", task.assigneeIds.length > 0 ? <b>{peopleNames(people, task.assigneeIds)}</b> : empty("Nobody"), "⇧A")}
       {task.deadline && row("deadline", "Deadline", formatDay(task.deadline), "d")}
       {task.start && row("start", "Starts", <>{formatDay(task.start)}{task.multiDay && task.due ? <em> · until {formatDay(task.due.slice(0, 10))}</em> : null}</>, "⇧S")}
       {row("repeat", "Repeat", task.recurrence ? <b>{task.recurrence}</b> : empty("Never"), "r")}
@@ -173,7 +175,7 @@ export function PropertySheet({ menu, task, suggestions, people, onClose, onOpen
   const [dueDay = null, dueTime = null] = task.due?.split(" ") ?? [];
   const current = menu === "date" ? (task.due ? formatDue(task.due) : "No date")
     : menu === "repeat" ? (task.recurrence ?? "Never repeats")
-    : menu === "assignee" ? (task.assigneeId ? personName(people, task.assigneeId) : "Nobody")
+    : menu === "assignee" ? (task.assigneeIds.length > 0 ? peopleNames(people, task.assigneeIds) : "Nobody")
     : menu === "deadline" ? (task.deadline ? formatDay(task.deadline) : "No deadline")
     : menu === "start" ? (task.start ? formatDay(task.start) : "No start date")
     : null;
@@ -232,8 +234,13 @@ export function PropertySheet({ menu, task, suggestions, people, onClose, onOpen
             label="Find a person"
             items={[{ id: "", label: "Nobody", token: "", color: null }, ...(people ?? []).map((person) => ({ id: person.id, label: person.you ? `${person.name} (you)` : person.name, token: "", color: null }))]}
             empty="No one to assign to."
-            selected={(person) => (task.assigneeId ?? "") === person.id}
-            onChoose={(person) => choose({ field: "assignee", id: person.id || null })}
+            selected={(person) => (person.id ? task.assigneeIds.includes(person.id) : task.assigneeIds.length === 0)}
+            onChoose={(person) => {
+              if (!person.id) choose({ field: "assignee", id: null, selected: false });
+              // Several people are picked one after another, like labels.
+              else if (task.manyAssignees) onEdit({ field: "assignee", id: person.id, selected: !task.assigneeIds.includes(person.id) });
+              else choose({ field: "assignee", id: person.id, selected: true });
+            }}
           />
         )}
         {menu === "add" && (

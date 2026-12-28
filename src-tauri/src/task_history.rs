@@ -48,6 +48,7 @@ fn label(field: &str) -> Option<&'static str> {
         "project_id" => "Project",
         "section_id" => "Section",
         "assignee_id" => "Assignee",
+        "co_assignees" => "Other assignees",
         "parent_id" => "Parent task",
         "day" => "Day",
         "description" => "Description",
@@ -125,7 +126,9 @@ fn describe(change: &Value) -> Option<String> {
         }
         .into(),
         // Identifiers mean nothing on their own.
-        "project_id" | "section_id" | "assignee_id" | "parent_id" => format!("{name} changed"),
+        "project_id" | "section_id" | "assignee_id" | "co_assignees" | "parent_id" => {
+            format!("{name} changed")
+        }
         _ => format!("{name}: {} → {}", show(from)?, show(to)?),
     })
 }

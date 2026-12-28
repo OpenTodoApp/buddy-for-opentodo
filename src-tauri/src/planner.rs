@@ -164,11 +164,28 @@ fn parse_day(value: Option<&Value>) -> Option<NaiveDate> {
         .and_then(|date| NaiveDate::parse_from_str(date, "%Y-%m-%d").ok())
 }
 
-/// A task assigned to someone else is theirs to plan.
+/// The accounts a task is assigned to, each once: its assignee, then the others
+/// a server from OpenTodo 1.31 on lists beside it.
+pub fn assignees(task: &Value) -> Vec<&str> {
+    let mut people = Vec::new();
+    let others = task.get("co_assignees").and_then(Value::as_array);
+    for id in task
+        .get("assignee_id")
+        .into_iter()
+        .chain(others.into_iter().flatten())
+        .filter_map(Value::as_str)
+    {
+        if !id.is_empty() && !people.contains(&id) {
+            people.push(id);
+        }
+    }
+    people
+}
+
+/// A task assigned only to others is theirs to plan.
 pub fn is_mine(task: &Value, user_id: &str) -> bool {
-    task.get("assignee_id")
-        .and_then(Value::as_str)
-        .is_none_or(|assignee| assignee == user_id)
+    let people = assignees(task);
+    people.is_empty() || people.contains(&user_id)
 }
 
 pub fn row(task: &Value, suggestions: &opentodo_api::CaptureSuggestions) -> Option<Row> {
@@ -638,6 +655,19 @@ pub async fn planner_load(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_task_belongs_to_each_of_its_people() {
+        let task = json!({ "assignee_id": "ana", "co_assignees": ["me", "ana", "bob"] });
+        assert_eq!(super::assignees(&task), ["ana", "me", "bob"]);
+        assert!(super::is_mine(&task, "me"));
+        assert!(!super::is_mine(&task, "cleo"));
+        // The first person was taken off by an app that knows only one.
+        let left = json!({ "assignee_id": null, "co_assignees": ["bob"] });
+        assert!(super::is_mine(&left, "bob") && !super::is_mine(&left, "me"));
+        assert!(super::is_mine(&json!({ "assignee_id": null }), "me"));
+        assert!(!super::is_mine(&json!({ "assignee_id": "ana" }), "me"));
+    }
+
     #[test]
     fn counts_direct_subtasks_and_skips_deleted_ones() {
         let tasks = vec![

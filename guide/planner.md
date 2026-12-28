@@ -332,7 +332,7 @@ You can change the title, description, do date and time, priority, labels, proje
 
 ### Assign a task
 
-In a shared project, press **⇧ A** on the task screen, or choose **Assignee**, and pick a member of the project; **Nobody** takes the assignment off. A task in your Inbox or in a project you have not shared can only be yours, so the row appears only when there is someone else to choose. OpenTodo tells the person it was given to, and it refuses anyone who is not a member of the project. Buddy lists names only, never email addresses, and a viewer of a project cannot assign.
+In a shared project, press **⇧ A** on the task screen, or choose **Assignee**, and pick the members of the project it is for; pick one again to take them off, and **Nobody** clears everyone. A task with several people shows in the Today of each of them, and completing it once completes it for all. Before OpenTodo 1.31, and for a task people take turns on, picking someone replaces the person before. A task in your Inbox or in a project you have not shared can only be yours, so the row appears only when there is someone else to choose. OpenTodo tells the person it was given to, and it refuses anyone who is not a member of the project. Buddy lists names only, never email addresses, and a viewer of a project cannot assign.
 
 ### Writing a repeat
 

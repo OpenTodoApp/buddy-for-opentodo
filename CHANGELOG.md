@@ -14,6 +14,7 @@ This changelog records user-visible changes. Releases follow [Semantic Versionin
 
 ### Fixed
 
+- **A task for several people shows for each of them.** OpenTodo 1.31 lets a task in a shared project have more than one assignee, and Buddy looked only at the first, so your task could be missing from Today, the calendar, and the tray. Now it is listed for everyone it is assigned to; the task screen names them all, and **Assignee** (⇧ A) adds or takes off one person at a time.
 - On Linux, Quick Add, Settings, Account and the Planner page no longer leave a transparent margin around the card. A compositor that draws a focus frame behind the window, such as niri, showed it as a coloured border (#80).
 - The formatting bar now shows while you write a note beside a project's tasks, and a Journal entry, as it does on the Notes page ([#283](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/283)).
 - On Linux, a reminder and the tray's task panel have no transparent margin either, and a reminder no longer leaves an empty space below its card (#80).

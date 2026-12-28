@@ -130,10 +130,7 @@ fn group(response: &Value, user_id: &str, today: NaiveDate) -> Result<Groups, St
     for task in tasks {
         let text = |key: &str| task.get(key).and_then(Value::as_str);
         let present = |key: &str| task.get(key).is_some_and(|value| !value.is_null());
-        if present("completed_at")
-            || present("deleted_at")
-            || text("assignee_id").is_some_and(|assignee| assignee != user_id)
-        {
+        if present("completed_at") || present("deleted_at") || !planner::is_mine(task, user_id) {
             continue;
         }
         let due = task.get("due").filter(|due| due.is_object());
@@ -605,6 +602,7 @@ mod tests {
                 { "id": "future", "title": "E", "due": { "date": "2026-12-05" } },
                 { "id": "done", "title": "F", "due": { "date": "2026-12-04" }, "completed_at": 1 },
                 { "id": "theirs", "title": "G", "due": { "date": "2026-12-04" }, "assignee_id": "other" },
+                { "id": "shared", "title": "H", "due": { "date": "2026-12-04" }, "assignee_id": "other", "co_assignees": ["me"] },
                 { "id": "none", "title": "H" },
             ] }),
             "me",
@@ -612,7 +610,7 @@ mod tests {
         )
         .unwrap();
         let ids: Vec<&str> = groups.today.iter().map(|task| task.id.as_str()).collect();
-        assert_eq!(ids, ["timed", "untimed", "deadline"]);
+        assert_eq!(ids, ["timed", "untimed", "deadline", "shared"]);
         let overdue = rows(&groups.overdue, &[]);
         assert_eq!(overdue[0].id, "late");
         assert_eq!(overdue[0].date, "2026-12-01");
