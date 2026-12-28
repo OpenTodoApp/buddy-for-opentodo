@@ -12,6 +12,11 @@ updates:
     labels: [dependencies]
     commit-message:
       prefix: "chore(deps)"
+    ignore:
+      # 0.62 to 0.101 does not compile with our code (HSTRING lost Display), and a 0.x
+      # crate has no "major": every release looks like a minor one. Remove this once the
+      # code is migrated by hand.
+      - dependency-name: "windows"
     groups:
       # Tauri and its plugins must move together.
       tauri:
