@@ -1572,13 +1572,15 @@ button.reminder-text { cursor: pointer; }
 .project-note-new button:disabled { opacity: .5; cursor: default; }
 .planner-main[data-pane] { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(340px, 46%); overflow: hidden; }
 .planner-main[data-pane] .planner-content { max-width: none; min-height: 0; margin: 0; overflow: auto; }
-.project-note-pane { min-width: 0; min-height: 0; overflow: auto; padding: 0 26px 40px; border-left: 1px solid var(--border); background: var(--surface); }
-.project-note-bar { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--border); background: var(--surface); color: var(--muted); font-size: 12px; }
-.project-note-bar > span { flex: 1; }
+.project-note-pane { --note-bar: 58px; min-width: 0; min-height: 0; overflow: auto; padding: 0 26px 40px; border-left: 1px solid var(--border); background: var(--surface); }
+.project-note-bar { position: sticky; top: 0; z-index: 1; box-sizing: border-box; height: var(--note-bar); display: flex; align-items: center; gap: 8px; white-space: nowrap; border-bottom: 1px solid var(--border); background: var(--surface); color: var(--muted); font-size: 12px; }
+.project-note-bar > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .project-note-bar button { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--border); border-radius: 7px; background: none; color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
 .project-note-bar button:hover { background: var(--sunken); }
 .project-note-bar kbd { color: var(--muted); font: inherit; font-weight: 500; }
 .project-note-bar .project-note-close { padding: 2px 9px; border-color: transparent; color: var(--muted); font-size: 18px; line-height: 1.2; }
+/* The formatting bar stops under the note's own bar, not on top of it. */
+.project-note-pane .notes-formatting { top: var(--note-bar); }
 .project-note-pane h2 { margin: 20px 0 10px; font-size: 24px; letter-spacing: -.02em; }
 @media (max-width: 860px) {
   .planner-main[data-pane] { display: block; }
