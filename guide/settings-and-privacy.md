@@ -54,7 +54,7 @@ When encryption is on for your OpenTodo account, the server keeps your text only
 - dictation, which would let the server hear the recording;
 - changing a repeating task from a date on, when it has encrypted custom fields or added lines waiting to be merged.
 
-A new comment shows as edited, because its text is written in a second step. If encryption is turned on in OpenTodo while Buddy is running, Buddy notices the next time it reads encrypted text, and locks itself until you unlock it; what you write in between is not encrypted.
+A new comment shows as edited, because its text is written in a second step. Buddy asks the server whether encryption was turned on in OpenTodo when it starts and every 15 minutes while you use it, and also notices when it reads encrypted text; it then locks itself until you unlock it. What you write between turning encryption on and that moment is not encrypted.
 
 ## Opening OpenTodo
 

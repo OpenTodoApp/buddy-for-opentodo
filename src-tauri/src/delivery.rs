@@ -66,7 +66,10 @@ pub async fn deliver(
         return reply(call.transmit(request).await?, None);
     }
     match vault::session(&call.origin, token)? {
-        None => call.send_plain(request).await,
+        None => {
+            call.check_plain(request.method()).await?;
+            call.send_plain(request).await
+        }
         Some(session) => {
             call.check(&session).await?;
             call.send_sealed(&session, request, &path, reading).await
@@ -167,8 +170,30 @@ impl Call<'_> {
         self.raw(self.request(Method::GET, &path)).await
     }
 
+    /// Asks now and then whether encryption was turned on in OpenTodo, before anything
+    /// is written in plain text. Without an answer a write is not sent; a read may be,
+    /// since `send_plain` recognises encrypted text.
+    async fn check_plain(&self, method: &Method) -> Result<(), String> {
+        if !vault::plain_needs_check(&self.origin, self.token) {
+            return Ok(());
+        }
+        match read_record(&self.client, &self.origin, self.token).await {
+            Ok(None) => {
+                vault::plain_checked(&self.origin, self.token);
+                Ok(())
+            }
+            Ok(Some(_)) => {
+                vault::lock(&self.origin, self.token);
+                Err(vault::LOCKED.into())
+            }
+            Err(_) if *method == Method::GET => Ok(()),
+            Err(error) => Err(error),
+        }
+    }
+
     /// For an account that is not encrypted, as far as Buddy knows. Encryption can be
-    /// turned on in OpenTodo at any time, and shows in the first text read after it.
+    /// turned on in OpenTodo between two checks, and shows in the first text read
+    /// after it.
     async fn send_plain(&self, request: Request) -> Result<Reply, String> {
         let raw = self.transmit(request).await?;
         const MARK: &[u8] = b"\"enc:v";
@@ -654,6 +679,57 @@ mod tests {
         let path: Vec<&str> = path.split('/').collect();
         call.send_sealed(session, request, &path, Reading::Refused)
             .await
+    }
+
+    async fn deliver_plain(origin: &str, method: Method, path: &str) -> Result<Reply, String> {
+        let request = Client::new()
+            .request(method, format!("{origin}/api/v1/{path}"))
+            .json(&json!({ "title": "Dentist" }));
+        deliver(request, "ot_test", MAX_ROW_BYTES, Reading::Refused).await
+    }
+
+    /// One test, because the account in use is one for the whole process.
+    #[tokio::test]
+    async fn an_account_encrypted_since_is_noticed_before_a_write() {
+        const KEYS: &str = "GET /encryption/keys";
+        let record = json!({ "keys": { "kdf": 1, "salt": "", "iterations": 600_000,
+            "wrappedByPassphrase": "", "wrappedByRecovery": "", "createdAt": 1 } });
+        let task = json!({ "id": "t1" });
+        let routes = |asked: &Asked| -> Vec<String> {
+            let asked = asked.lock().unwrap();
+            asked.iter().map(|(route, _)| route.clone()).collect()
+        };
+
+        // Encryption was turned on while Buddy was closed: nothing is written.
+        let (origin, asked) = server(&[(KEYS, 200, record), ("POST /tasks", 201, task.clone())]);
+        vault::enter(&origin, "ot_test", false, None);
+        let sent = deliver_plain(&origin, Method::POST, "tasks").await;
+        assert_eq!(sent.err().as_deref(), Some(vault::LOCKED));
+        assert!(vault::is_locked());
+        assert_eq!(routes(&asked), [KEYS]);
+
+        // Still without encryption: asked once, not before every request.
+        let (origin, asked) = server(&[(KEYS, 404, json!({})), ("POST /tasks", 201, task.clone())]);
+        vault::enter(&origin, "ot_test", false, None);
+        for _ in 0..2 {
+            deliver_plain(&origin, Method::POST, "tasks").await.unwrap();
+        }
+        assert_eq!(routes(&asked), [KEYS, "POST /tasks", "POST /tasks"]);
+
+        // No answer: a read goes on, a write does not.
+        let (origin, asked) = server(&[
+            (KEYS, 500, json!({})),
+            ("GET /tasks/t1", 200, task.clone()),
+            ("POST /tasks", 201, task),
+        ]);
+        vault::enter(&origin, "ot_test", false, None);
+        deliver_plain(&origin, Method::GET, "tasks/t1")
+            .await
+            .unwrap();
+        assert!(deliver_plain(&origin, Method::POST, "tasks").await.is_err());
+        assert!(!vault::is_locked());
+        assert_eq!(routes(&asked), [KEYS, "GET /tasks/t1", KEYS]);
+        vault::leave();
     }
 
     #[tokio::test]

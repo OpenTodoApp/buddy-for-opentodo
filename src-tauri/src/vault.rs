@@ -23,7 +23,8 @@ use crate::{name_cache, sealed};
 
 pub const LOCKED: &str =
     "This account is end-to-end encrypted. Unlock it in Settings, under Account.";
-/// How long an unlocked key is trusted to be the account's current one.
+/// How long an unlocked key is trusted to be the account's current one, and an
+/// account to be still without encryption.
 const CHECK_AFTER: Duration = Duration::from_secs(15 * 60);
 /// The same, once a value did not open.
 const CHECK_DOUBTED_AFTER: Duration = Duration::from_secs(60);
@@ -31,7 +32,10 @@ const CHECK_DOUBTED_AFTER: Duration = Duration::from_secs(60);
 enum Mode {
     /// No account, or one not looked at yet.
     Closed,
-    Plain,
+    /// Not encrypted, when the server was last asked.
+    Plain {
+        checked: Option<Instant>,
+    },
     Locked,
     Open(Arc<Session>),
 }
@@ -111,7 +115,7 @@ pub struct Record {
 /// Starts working with an account. Without its key an encrypted one stays locked.
 pub fn enter(server_origin: &str, token: &str, encrypted: bool, key: Option<Unlocked>) {
     let mode = match (encrypted, key) {
-        (false, _) => Mode::Plain,
+        (false, _) => Mode::Plain { checked: None },
         (true, None) => Mode::Locked,
         (true, Some(unlocked)) => Mode::Open(Arc::new(Session::new(unlocked))),
     };
@@ -134,6 +138,27 @@ pub fn lock(server_origin: &str, token: &str) {
     let mut state = state();
     if state.account == name_cache::account(server_origin, token) {
         state.mode = Mode::Locked;
+    }
+}
+
+/// Whether the server must be asked if an account without encryption has it by now:
+/// at the first request after Buddy starts, and now and then.
+pub fn plain_needs_check(server_origin: &str, token: &str) -> bool {
+    let state = state();
+    state.account == name_cache::account(server_origin, token)
+        && match state.mode {
+            Mode::Plain { checked } => checked.is_none_or(|at| at.elapsed() >= CHECK_AFTER),
+            _ => false,
+        }
+}
+
+/// Remembers that the server has just said the account is not encrypted.
+pub fn plain_checked(server_origin: &str, token: &str) {
+    let mut state = state();
+    if state.account == name_cache::account(server_origin, token) {
+        if let Mode::Plain { checked } = &mut state.mode {
+            *checked = Some(Instant::now());
+        }
     }
 }
 
@@ -164,7 +189,7 @@ pub fn session(server_origin: &str, token: &str) -> Result<Option<Arc<Session>>,
     }
     match &state.mode {
         Mode::Closed => Err("Connect an OpenTodo account first.".into()),
-        Mode::Plain => Ok(None),
+        Mode::Plain { .. } => Ok(None),
         Mode::Locked => Err(LOCKED.into()),
         Mode::Open(session) => Ok(Some(session.clone())),
     }
