@@ -151,7 +151,7 @@ export function NoteComposer({ initialTitle, initialBody = "", onSwitchToTask, o
   async function save(openAfterSave: boolean) {
     if (saving) return;
     if (!accountConnected) {
-      setStatus("Connect your OpenTodo account before saving notes.");
+      setStatus("Connect or unlock your OpenTodo account before saving notes.");
       return;
     }
     if (isEmpty) {

@@ -58,7 +58,7 @@ export function SearchPanel({ initialQuery, accountConnected, suggestions, timed
   useEffect(() => {
     inputRef.current?.focus();
     if (!accountConnected) {
-      setError("Connect your OpenTodo account before searching.");
+      setError("Connect or unlock your OpenTodo account before searching.");
       return;
     }
     // Tasks are fetched each time search opens.

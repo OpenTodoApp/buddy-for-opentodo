@@ -4,7 +4,7 @@ import { useState } from "react";
 type Saved = { fileName: string; folder: string };
 
 /** A full export of the account, saved to the Downloads folder after a confirmation. */
-export function ExportSettings() {
+export function ExportSettings({ encrypted }: { encrypted: boolean }) {
   const [step, setStep] = useState<"idle" | "confirm" | "saving">("idle");
   const [saved, setSaved] = useState<Saved | null>(null);
   const [error, setError] = useState("");
@@ -29,7 +29,9 @@ export function ExportSettings() {
         <p>Saves OpenTodo's full export of your account as one JSON file in your Downloads folder: tasks, projects, labels, sections, comments, reminders, and time entries. Attached files themselves stay in OpenTodo.</p>
         {step === "confirm" && (
           <p role="alert">
-            OpenTodo records each export in your server's security log, and the file is not encrypted. Save it?
+            OpenTodo records each export in your server's security log, {encrypted
+              ? "and the file is not encrypted as a whole. Your own text in it stays encrypted, so reading it needs your passphrase; shared projects are readable."
+              : "and the file is not encrypted."} Save it?
           </p>
         )}
         {saved && <p role="status">Saved {saved.fileName} in your Downloads folder.</p>}
