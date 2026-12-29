@@ -2,6 +2,8 @@ use std::time::Duration;
 
 use opentodo_core::{AccountInfo, ServerOrigin};
 
+use crate::vault::Unlocked;
+
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ConnectionResult {
@@ -96,12 +98,6 @@ pub async fn connect(
         ));
     }
     let account = AccountInfo::from_json(&body).map_err(str::to_owned)?;
-    if account.encryption.enabled {
-        return Err(
-            "End-to-end encrypted accounts are not supported by Buddy yet. Use the OpenTodo PWA."
-                .into(),
-        );
-    }
     if account.auth.scope != "full" {
         return Err(
             "Buddy needs an API token with full access. Create one in OpenTodo settings and try again.".into(),
@@ -116,11 +112,15 @@ pub async fn connect(
         encrypted: Some(account.encryption.enabled),
     };
     save_locator(&locator)?;
-    // Another account's token has no further use on this computer.
+    if !account.encryption.enabled {
+        let _ = delete_key(origin.as_str(), &account.user.id);
+    }
+    // Another account's token and key have no further use on this computer.
     if let Some(old) = previous
         .filter(|old| old.server_url != locator.server_url || old.user_id != locator.user_id)
     {
         let _ = delete_token(&old.server_url, &old.user_id);
+        let _ = delete_key(&old.server_url, &old.user_id);
     }
     Ok(ConnectionResult {
         server_url: origin.as_str().to_owned(),
@@ -166,15 +166,11 @@ pub fn restore_account() -> AccountRestoreResult {
             };
         }
     };
-    if scope != "full" || encrypted {
+    if scope != "full" {
         return AccountRestoreResult::NeedsReconnect {
             server_url: origin.as_str().to_owned(),
-            message: if encrypted {
-                "Buddy does not support end-to-end encrypted accounts yet. Use the OpenTodo PWA."
-                    .into()
-            } else {
-                "Buddy needs a full-access API token. Reconnect with a full-access token.".into()
-            },
+            message: "Buddy needs a full-access API token. Reconnect with a full-access token."
+                .into(),
         };
     }
     AccountRestoreResult::Restored {
@@ -192,8 +188,43 @@ pub fn restore_account() -> AccountRestoreResult {
 pub fn forget() -> Result<(), String> {
     if let Ok(Some(locator)) = load_locator() {
         delete_token(&locator.server_url, &locator.user_id)?;
+        delete_key(&locator.server_url, &locator.user_id)?;
     }
     delete_locator()
+}
+
+/// Remembers that the account is encrypted, when that was turned on after connecting,
+/// so that it is locked from the start next time.
+pub fn note_encrypted() -> Result<(), String> {
+    match load_locator()? {
+        Some(mut locator) if locator.encrypted != Some(true) => {
+            locator.encrypted = Some(true);
+            save_locator(&locator)
+        }
+        _ => Ok(()),
+    }
+}
+
+/// Keeps the key of an encrypted account beside its token, in the system's store.
+pub fn save_key(origin: &str, user_id: &str, key: &Unlocked) -> Result<(), String> {
+    save_secret(&key_account(origin, user_id), &key.to_text())
+        .map_err(|_| "Could not save the key in the system credential store".to_owned())
+}
+
+/// The key kept for an account. One that cannot be read is asked for again.
+pub fn load_key(origin: &str, user_id: &str) -> Option<Unlocked> {
+    Unlocked::from_text(&load_secret(&key_account(origin, user_id)).ok()?)
+}
+
+pub fn delete_key(origin: &str, user_id: &str) -> Result<(), String> {
+    delete_item("io.github.giba0.buddy", &key_account(origin, user_id))
+}
+
+fn key_account(origin: &str, user_id: &str) -> String {
+    format!(
+        "{}\nencryption-key",
+        token_keychain_account(origin, user_id)
+    )
 }
 
 pub fn token_for_api(origin: &str, user_id: &str) -> Result<String, String> {
@@ -264,23 +295,24 @@ fn account_request(
 }
 
 #[cfg(target_os = "macos")]
-fn save_token(origin: &str, user_id: &str, token: &str) -> Result<(), String> {
+fn save_secret(account: &str, secret: &str) -> Result<(), String> {
     security_framework::passwords::set_generic_password(
         TOKEN_KEYCHAIN_SERVICE,
-        &token_keychain_account(origin, user_id),
-        token.as_bytes(),
+        account,
+        secret.as_bytes(),
     )
     .map_err(|_| "Could not save the token in the system keychain".to_owned())
 }
 
 #[cfg(not(target_os = "macos"))]
+fn save_secret(account: &str, secret: &str) -> Result<(), String> {
+    credential_entry("io.github.giba0.buddy", account)?
+        .set_password(secret)
+        .map_err(|_| "Could not save the token in the system credential store".into())
+}
+
 fn save_token(origin: &str, user_id: &str, token: &str) -> Result<(), String> {
-    credential_entry(
-        "io.github.giba0.buddy",
-        &token_keychain_account(origin, user_id),
-    )?
-    .set_password(token)
-    .map_err(|_| "Could not save the token in the system credential store".into())
+    save_secret(&token_keychain_account(origin, user_id), token)
 }
 
 #[cfg(target_os = "macos")]
@@ -368,31 +400,31 @@ fn load_locator() -> Result<Option<AccountLocator>, String> {
 }
 
 #[cfg(target_os = "macos")]
-fn load_token(origin: &str, user_id: &str) -> Result<String, String> {
-    let bytes = security_framework::passwords::get_generic_password(
-        TOKEN_KEYCHAIN_SERVICE,
-        &token_keychain_account(origin, user_id),
-    )
-    .map_err(|error| {
-        if error.code() == ERR_SEC_ITEM_NOT_FOUND {
-            "No saved token exists for this server account; enter it again to reconnect".into()
-        } else {
-            "Could not access the saved token in the system keychain".to_owned()
-        }
-    })?;
+fn load_secret(account: &str) -> Result<String, String> {
+    let bytes =
+        security_framework::passwords::get_generic_password(TOKEN_KEYCHAIN_SERVICE, account)
+            .map_err(|error| {
+                if error.code() == ERR_SEC_ITEM_NOT_FOUND {
+                    "No saved token exists for this server account; enter it again to reconnect"
+                        .into()
+                } else {
+                    "Could not access the saved token in the system keychain".to_owned()
+                }
+            })?;
     String::from_utf8(bytes)
         .map_err(|_| "The saved credential is invalid. Reconnect this account.".into())
 }
 
 #[cfg(not(target_os = "macos"))]
-fn load_token(origin: &str, user_id: &str) -> Result<String, String> {
+fn load_secret(account: &str) -> Result<String, String> {
     // Read it the way it was saved: Windows stores a password as UTF-16.
-    credential_entry(
-        "io.github.giba0.buddy",
-        &token_keychain_account(origin, user_id),
-    )?
-    .get_password()
-    .map_err(|_| "Could not access the saved token in the system credential store".into())
+    credential_entry("io.github.giba0.buddy", account)?
+        .get_password()
+        .map_err(|_| "Could not access the saved token in the system credential store".into())
+}
+
+fn load_token(origin: &str, user_id: &str) -> Result<String, String> {
+    load_secret(&token_keychain_account(origin, user_id))
 }
 
 #[cfg(not(target_os = "macos"))]

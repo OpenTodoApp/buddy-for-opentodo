@@ -21,7 +21,8 @@ Another application probably owns it, or it reads **None** in Settings because i
 | The token is rejected (HTTP 401) | The token is complete and not revoked. A proxy or login page in front of your server can also cause this |
 | Signing in with a password is refused | With single sign-on or a passkey, use an API token. If the server requires two-factor authentication, set it up in OpenTodo first |
 | Full access is required | Create a new token with full access |
-| The account is encrypted | End-to-end encrypted accounts are not supported |
+| **Unlock your account** appears | The account is [end-to-end encrypted](settings-and-privacy.md#end-to-end-encrypted-accounts). Enter the encryption passphrase or recovery key, not the password you sign in with |
+| Text shows as **[Cannot decrypt]** | It was encrypted with another key, or changed since. Open it in OpenTodo |
 | The token cannot be saved | On Linux, make sure a keyring or secret service is running |
 
 ## macOS asks for my password again after an update

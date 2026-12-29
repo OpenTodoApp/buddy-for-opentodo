@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tauri::{AppHandle, Manager, WebviewWindow};
 
-use crate::{account, desktop, opentodo_api, tray_tasks, AppState};
+use crate::{account, desktop, opentodo_api, tray_tasks, vault, AppState};
 
 /// Each listed habit costs one more request for its days.
 const MAX_HABITS: usize = 40;
@@ -210,6 +210,17 @@ fn body(day: &str, entry: &Entry, note: Option<&str>) -> Result<Value, String> {
     Ok(body)
 }
 
+/// Takes the words of a habit from its task: of an encrypted account, the habits
+/// routes can say only that there are some.
+pub(crate) fn read_words(habit: &mut Habit, task: &Value) {
+    let text = |key: &str| task.get(key).and_then(Value::as_str).map(str::to_owned);
+    let words = |key: &str| text(key).filter(|words| !words.is_empty());
+    habit.title = text("title").unwrap_or_default();
+    habit.unit = text("habit_unit").unwrap_or_default();
+    habit.tiny = words("habit_tiny");
+    habit.anchor = words("habit_anchor");
+}
+
 /// The own colour of each habit that has one, by id.
 fn habit_colors(tasks: &Value) -> std::collections::HashMap<String, String> {
     tasks
@@ -267,6 +278,17 @@ pub async fn habit_board(app: AppHandle, window: WebviewWindow) -> Result<Board,
         let colors = habit_colors(&tasks);
         for habit in habits.iter_mut().chain(graduated.iter_mut()) {
             habit.color = colors.get(&habit.id).cloned().unwrap_or_default();
+        }
+        if vault::is_encrypted() {
+            let tasks = tasks.get("tasks").and_then(Value::as_array);
+            for task in tasks.into_iter().flatten() {
+                let id = task.get("id").and_then(Value::as_str);
+                for habit in habits.iter_mut().chain(graduated.iter_mut()) {
+                    if id == Some(habit.id.as_str()) {
+                        read_words(habit, task);
+                    }
+                }
+            }
         }
     }
     let from = date(&today)?

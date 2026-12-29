@@ -7,7 +7,7 @@
 You need:
 
 - an OpenTodo server reachable over **HTTPS**, or over plain HTTP [on your own network](#plain-http-on-your-own-network);
-- an account that does **not** use end-to-end encryption;
+- for an [end-to-end encrypted account](settings-and-privacy.md#end-to-end-encrypted-accounts), its encryption passphrase or recovery key;
 - an internet connection.
 
 ## Install

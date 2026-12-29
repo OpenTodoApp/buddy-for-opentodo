@@ -15,7 +15,7 @@ use tokio::sync::Notify;
 
 use crate::{
     account, desktop, habits, lists, opentodo_api, opentodo_api::Owner, planner, search, task_view,
-    time_format, timer, tray_panel, ActiveAccount, AppState,
+    time_format, timer, tray_panel, vault, ActiveAccount, AppState,
 };
 
 const REFRESH_FILE: &str = "tray-refresh.txt";
@@ -94,6 +94,8 @@ struct TrayTask {
 pub struct PanelData {
     enabled: bool,
     connected: bool,
+    /// End-to-end encrypted, and waiting for its passphrase.
+    locked: bool,
     focus: Vec<Row>,
     overdue: Vec<Row>,
     today: Vec<Row>,
@@ -565,6 +567,7 @@ pub fn tray_panel_data(app: AppHandle, window: WebviewWindow) -> Result<PanelDat
     Ok(PanelData {
         enabled: refresh_minutes(&app) > 0,
         connected: account.is_some(),
+        locked: vault::is_locked(),
         focus,
         overdue,
         today,

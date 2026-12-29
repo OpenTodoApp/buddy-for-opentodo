@@ -9,6 +9,7 @@ mod capture_position;
 mod channels;
 mod connected_apps;
 mod daily;
+mod delivery;
 mod desktop;
 mod digest;
 mod dock_icon;
@@ -33,8 +34,10 @@ mod planner_window;
 mod pointer;
 mod portable;
 mod profile;
+mod quick_line;
 mod reminders;
 mod reposition;
+mod sealed;
 mod search;
 mod server_status;
 mod sign_in;
@@ -51,6 +54,7 @@ mod trash;
 mod tray_panel;
 mod tray_tasks;
 mod updates;
+mod vault;
 mod views;
 mod whats_new;
 mod workspaces;
@@ -69,7 +73,6 @@ pub(crate) struct ActiveAccount {
     pub(crate) server_origin: String,
     pub(crate) user_id: String,
     scope: String,
-    encrypted: bool,
 }
 
 #[derive(Serialize)]
@@ -78,7 +81,14 @@ struct AccountStatus {
     server_origin: String,
     scope: String,
     encrypted: bool,
+    /// Encrypted, and waiting for the passphrase.
+    locked: bool,
+    /// Whether the server may read Quick Add lines of an encrypted account.
+    server_reads_lines: bool,
 }
+
+/// Kept on this computer: whether the server reads Quick Add lines of an encrypted account.
+const LINE_READING_FILE: &str = "quick-add-server-reading.txt";
 
 #[derive(Default)]
 pub(crate) struct AppState {
@@ -151,17 +161,19 @@ impl AppState {
         Ok(())
     }
 
-    pub(crate) fn require_active_account(&self) -> Result<ActiveAccount, String> {
-        let account = self
-            .active_account
+    /// The account of this computer, also while it is locked.
+    fn connected_account(&self) -> Result<ActiveAccount, String> {
+        self.active_account
             .lock()
             .map_err(|_| "Could not read the connected account")?
             .clone()
-            .ok_or_else(|| "Connect an OpenTodo account before using Quick Add.".to_owned())?;
-        if account.encrypted {
-            return Err(
-                "End-to-end encrypted accounts are not supported by Buddy yet. Use the OpenTodo PWA.".into(),
-            );
+            .ok_or_else(|| "Connect an OpenTodo account before using Quick Add.".to_owned())
+    }
+
+    pub(crate) fn require_active_account(&self) -> Result<ActiveAccount, String> {
+        let account = self.connected_account()?;
+        if vault::is_locked() {
+            return Err(vault::LOCKED.into());
         }
         if account.scope != "full" {
             return Err(
@@ -186,8 +198,98 @@ fn get_account_status(
     Ok(account.map(|account| AccountStatus {
         server_origin: account.server_origin,
         scope: account.scope,
-        encrypted: account.encrypted,
+        encrypted: vault::is_encrypted(),
+        locked: vault::is_locked(),
+        server_reads_lines: vault::server_reads_lines(),
     }))
+}
+
+/// Opens an encrypted account with its passphrase or recovery key, which goes no
+/// further than this process.
+#[tauri::command]
+async fn unlock_account(
+    app: AppHandle,
+    window: WebviewWindow,
+    state: State<'_, AppState>,
+    secret: String,
+    remember: bool,
+    server_reads_lines: bool,
+) -> Result<(), String> {
+    desktop::require_capture_window(&window)?;
+    if secret.is_empty() || secret.len() > 1024 {
+        return Err("Enter your encryption passphrase or recovery key.".into());
+    }
+    let account = state.connected_account()?;
+    let (origin, user_id) = (&account.server_origin, &account.user_id);
+    let token = account::token_for_api(origin, user_id)?;
+    let record = opentodo_api::encryption_record(origin, &token)
+        .await?
+        .ok_or("Encryption was turned off for this account. Sign out and connect it again.")?;
+    let key = tauri::async_runtime::spawn_blocking(move || vault::Unlocked::open(&record, &secret))
+        .await
+        .map_err(|_| "Could not unlock the account.")??;
+    account::note_encrypted()?;
+    if remember {
+        account::save_key(origin, user_id, &key)?;
+    } else {
+        account::delete_key(origin, user_id)?;
+    }
+    save_line_reading(&app, server_reads_lines)?;
+    release_account_data(&app);
+    vault::enter(origin, &token, true, Some(key));
+    wake_all(&app);
+    Ok(())
+}
+
+/// Forgets the key of an encrypted account, on this computer and in memory.
+#[tauri::command]
+fn lock_account(
+    app: AppHandle,
+    window: WebviewWindow,
+    state: State<'_, AppState>,
+) -> Result<(), String> {
+    desktop::require_capture_window(&window)?;
+    let account = state.connected_account()?;
+    if !vault::is_encrypted() {
+        return Err("This account is not end-to-end encrypted.".into());
+    }
+    if planner_window::hold_for_unsaved(&app) {
+        return Err("Save or discard your work in the Planner window, then lock.".into());
+    }
+    account::delete_key(&account.server_origin, &account.user_id)?;
+    let token = account::token_for_api(&account.server_origin, &account.user_id)?;
+    vault::enter(&account.server_origin, &token, true, None);
+    release_account_data(&app);
+    wake_all(&app);
+    Ok(())
+}
+
+#[tauri::command]
+fn set_server_reads_lines(
+    app: AppHandle,
+    window: WebviewWindow,
+    allowed: bool,
+) -> Result<(), String> {
+    desktop::require_capture_window(&window)?;
+    save_line_reading(&app, allowed)
+}
+
+fn save_line_reading(app: &AppHandle, allowed: bool) -> Result<(), String> {
+    desktop::write_setting(app, LINE_READING_FILE, if allowed { "on" } else { "off" })?;
+    vault::let_server_read_lines(allowed);
+    Ok(())
+}
+
+/// Gives the vault the account's key, when this computer keeps it.
+fn enter_vault(account: &account::ConnectionResult) -> Result<(), String> {
+    let (origin, user_id) = (&account.server_url, &account.account_id);
+    let token = account::token_for_api(origin, user_id)?;
+    let key = account
+        .encrypted
+        .then(|| account::load_key(origin, user_id))
+        .flatten();
+    vault::enter(origin, &token, account.encrypted, key);
+    Ok(())
 }
 
 #[tauri::command]
@@ -204,11 +306,19 @@ fn sign_out(
     }
     account::forget()?;
     state.set_active_account(None)?;
-    // Nothing read for the account stays in memory.
-    state.forget_created();
-    planner_window::close_if_saved(&app);
-    search::clear(&app);
-    planner::release(&app);
+    vault::leave();
+    release_account_data(&app);
+    wake_all(&app);
+    desktop::clear_server_origin(&app, &desktop_state)
+}
+
+/// Nothing read for the account stays in memory.
+fn release_account_data(app: &AppHandle) {
+    app.state::<AppState>().forget_created();
+    planner_window::close_if_saved(app);
+    search::clear(app);
+    lookup::release();
+    planner::release(app);
     notes::forget();
     time_log::forget();
     notifications::forget();
@@ -220,10 +330,12 @@ fn sign_out(
     habit_board::forget();
     trash::forget();
     objectives::forget();
-    tray_tasks::wake(&app);
-    timer::wake(&app);
-    reminders::wake(&app);
-    desktop::clear_server_origin(&app, &desktop_state)
+}
+
+fn wake_all(app: &AppHandle) {
+    tray_tasks::wake(app);
+    timer::wake(app);
+    reminders::wake(app);
 }
 
 #[tauri::command]
@@ -283,15 +395,13 @@ fn activate_account(
     account: &account::ConnectionResult,
 ) -> Result<(), String> {
     desktop::set_server_origin(app, desktop_state, &account.server_url)?;
+    enter_vault(account)?;
     state.set_active_account(Some(ActiveAccount {
         server_origin: account.server_url.clone(),
         user_id: account.account_id.clone(),
         scope: account.scope.clone(),
-        encrypted: account.encrypted,
     }))?;
-    tray_tasks::wake(app);
-    timer::wake(app);
-    reminders::wake(app);
+    wake_all(app);
     // A Planner window of the previous account is not kept.
     planner_window::close_if_saved(app);
     Ok(())
@@ -302,13 +412,20 @@ async fn preview_quick_add(
     window: WebviewWindow,
     state: State<'_, AppState>,
     line: String,
+    chosen: Option<Vec<String>>,
 ) -> Result<serde_json::Value, String> {
     if window.label() != "capture" {
         return Err("Quick Add previews are available only in the capture window.".into());
     }
     let account = state.require_active_account()?;
     let token = account::token_for_api(&account.server_origin, &account.user_id)?;
-    opentodo_api::parse_quick_add(&account.server_origin, &token, line.trim()).await
+    opentodo_api::read_line(
+        &account.server_origin,
+        &token,
+        line.trim(),
+        &chosen.unwrap_or_default(),
+    )
+    .await
 }
 
 #[tauri::command]
@@ -340,6 +457,7 @@ async fn create_quick_add(
     window: WebviewWindow,
     state: State<'_, AppState>,
     line: String,
+    chosen: Option<Vec<String>>,
     idempotency_key: String,
     selected_labels: Vec<opentodo_api::SelectedCaptureLabel>,
     description: Option<String>,
@@ -353,6 +471,7 @@ async fn create_quick_add(
         &account.server_origin,
         &token,
         line.trim(),
+        &chosen.unwrap_or_default(),
         &idempotency_key,
         &selected_labels,
         description.as_deref(),
@@ -540,11 +659,7 @@ fn opened_again(app: &tauri::AppHandle, args: &[String]) {
     let mode = desktop::mode_from_args(args);
     // Off the plugin's handler: creating a window there can deadlock on Windows.
     tauri::async_runtime::spawn(async move {
-        let connected = app
-            .state::<AppState>()
-            .active_account
-            .lock()
-            .is_ok_and(|account| account.is_some());
+        let connected = app.state::<AppState>().require_active_account().is_ok();
         if !connected {
             desktop::show_page(&app, desktop::Page::Account);
         } else if let Some(mode) = mode {
@@ -629,11 +744,14 @@ pub fn run() {
             let has_saved_account = account.is_some();
             if let Some(account) = account {
                 let state = app.state::<AppState>();
+                vault::let_server_read_lines(
+                    desktop::read_setting(app.handle(), LINE_READING_FILE).as_deref() == Some("on"),
+                );
+                enter_vault(&account)?;
                 state.set_active_account(Some(ActiveAccount {
                     server_origin: account.server_url.clone(),
                     user_id: account.account_id.clone(),
                     scope: account.scope.clone(),
-                    encrypted: account.encrypted,
                 }))?;
                 let desktop_state = app.state::<desktop::DesktopState>();
                 desktop::set_server_origin(app.handle(), &desktop_state, &account.server_url)
@@ -646,7 +764,7 @@ pub fn run() {
                 whats_new::mark_seen(app.handle());
             }
             let asked = desktop::mode_from_args(&std::env::args().collect::<Vec<_>>());
-            if !has_saved_account {
+            if !has_saved_account || vault::is_locked() {
                 desktop::show_page(app.handle(), desktop::Page::Account);
             } else if let Some(mode) = asked {
                 desktop::show_capture_for(app.handle(), mode);
@@ -666,6 +784,9 @@ pub fn run() {
             sign_in,
             sign_in_code,
             sign_out,
+            unlock_account,
+            lock_account,
+            set_server_reads_lines,
             preview_quick_add,
             capture_account_connected,
             capture_suggestions,
@@ -902,7 +1023,6 @@ mod tests {
             server_origin: "https://todo.example.com".into(),
             user_id: user_id.into(),
             scope: "full".into(),
-            encrypted: false,
         }
     }
 }
