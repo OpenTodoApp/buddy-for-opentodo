@@ -19,8 +19,8 @@ use tauri::{
 use tokio::sync::Notify;
 
 use crate::{
-    account, desktop, habits, opentodo_api, opentodo_api::Owner, search, task_view, timer,
-    tray_tasks, ActiveAccount, AppState,
+    account, desktop, habits, interface_size, opentodo_api, opentodo_api::Owner, search, task_view,
+    timer, tray_tasks, ActiveAccount, AppState,
 };
 
 pub const LABEL: &str = "reminder";
@@ -452,7 +452,10 @@ fn render(app: &AppHandle) {
 fn create(app: &AppHandle) -> Result<(), String> {
     let builder = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("index.html".into()))
         .title("OpenTodo Reminder")
-        .inner_size(WIDTH, 200.0)
+        .inner_size(
+            WIDTH * interface_size::factor(app),
+            200.0 * interface_size::factor(app),
+        )
         // GTK cannot resize a fixed window; without a frame there is no handle anyway.
         .resizable(cfg!(target_os = "linux"))
         .decorations(false)
@@ -470,6 +473,7 @@ fn create(app: &AppHandle) -> Result<(), String> {
     let window = builder
         .build()
         .map_err(|_| "Could not create the reminder window")?;
+    interface_size::apply(&window);
     #[cfg(target_os = "macos")]
     desktop::configure_floating_panel(&window)?;
     #[cfg(not(target_os = "macos"))]
@@ -490,7 +494,9 @@ fn corner(work: (f64, f64, f64, f64), size: (f64, f64), bottom: bool) -> (f64, f
 }
 
 fn arrange(app: &AppHandle, window: &WebviewWindow, height: f64) {
-    let _ = window.set_size(LogicalSize::new(WIDTH, height));
+    let zoom = interface_size::factor(app);
+    let (width, height) = (WIDTH * zoom, height * zoom);
+    let _ = window.set_size(LogicalSize::new(width, height));
     // Once visible it stays put; otherwise it appears on the screen in use.
     let monitor = if window.is_visible().unwrap_or(false) {
         window.current_monitor().ok().flatten()
@@ -512,7 +518,7 @@ fn arrange(app: &AppHandle, window: &WebviewWindow, height: f64) {
             f64::from(area.size.width),
             f64::from(area.size.height),
         ),
-        (WIDTH * scale, height * scale),
+        (width * scale, height * scale),
         cfg!(target_os = "windows"),
     );
     let _ = window.set_position(PhysicalPosition::new(x, y));
@@ -567,6 +573,19 @@ pub fn reminder_data(app: AppHandle, window: WebviewWindow) -> Result<ReminderDa
         card: inner.cards.first().cloned(),
         waiting: inner.cards.len().saturating_sub(1),
     })
+}
+
+/// Sizes the card's window again after the interface changed size.
+pub(crate) fn refit(app: &AppHandle) {
+    let height = app
+        .state::<Reminders>()
+        .inner
+        .lock()
+        .ok()
+        .and_then(|inner| inner.height);
+    if let (Some(window), Some(height)) = (app.get_webview_window(LABEL), height) {
+        arrange(app, &window, height);
+    }
 }
 
 /// Fits the window to the card drawn and shows it, without taking the keyboard.
