@@ -12,6 +12,7 @@ This changelog records user-visible changes. Releases follow [Semantic Versionin
 
 ### Fixed
 
+- In a long note beside a project's tasks, the formatting bar no longer covers **Open in Notes** and the close button when you scroll.
 - In a small window, the Planner's sidebar scrolls instead of cutting its last entries, Notes keeps the note readable beside its calendar, and the calendar's days, subtitle, and key hints are no longer cut off.
 
 ## [0.13.0] - 2026-12-30
