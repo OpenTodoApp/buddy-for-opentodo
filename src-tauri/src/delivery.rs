@@ -15,8 +15,11 @@ use crate::{
 /// A task or note comes with its whole text.
 const MAX_ROW_BYTES: usize = 4 * 1024 * 1024;
 /// Stands in for a name OpenTodo requires, until the encrypted one can be written:
-/// the server chooses the identifier that the encryption is bound to.
-const PLACEHOLDER: &str = "Encrypted item";
+/// the server chooses the identifier that the encryption is bound to. It has the form
+/// of an encrypted value and opens with no key, because OpenTodo's web app encrypts
+/// readable text as soon as it sees it, and could write a readable placeholder over
+/// the name. It never changes: a repeated request must have the same content.
+const PLACEHOLDER: &str = "enc:v1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
 const REFUSED: &str =
     "Buddy cannot send this for an end-to-end encrypted account. Do it in OpenTodo.";
 const NO_FILES: &str = "OpenTodo does not take encrypted files or links from other apps yet. \
@@ -768,7 +771,12 @@ mod tests {
             .unwrap();
         let asked = asked.lock().unwrap();
         assert_eq!(asked[0].1, json!({ "name": PLACEHOLDER }));
-        assert!(is_envelope(asked[1].1["name"].as_str().unwrap()));
+        // Readable text here would be encrypted, and written again, by the web app.
+        assert!(is_envelope(PLACEHOLDER));
+        let key = &session().key;
+        assert!(key.open("label", "l1", "name", PLACEHOLDER).is_err());
+        let sealed = asked[1].1["name"].as_str().unwrap();
+        assert_eq!(key.open("label", "l1", "name", sealed).unwrap(), "Errand");
     }
 
     #[tokio::test]
