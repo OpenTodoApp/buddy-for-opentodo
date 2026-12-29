@@ -43,6 +43,9 @@ pub struct View {
     /// None for the default workspace.
     #[serde(skip)]
     pub workspace_id: Option<String>,
+    /// Whether OpenTodo shows it among the favourites.
+    #[serde(skip)]
+    pinned: bool,
     #[serde(skip)]
     undated_first: bool,
     #[serde(skip)]
@@ -92,6 +95,7 @@ pub fn parse(response: &Value) -> Vec<View> {
                     workspace_id: text(view, "workspace_id")
                         .filter(|id| opentodo_api::valid_path_id(id))
                         .map(str::to_owned),
+                    pinned: view.get("pinned") == Some(&Value::Bool(true)),
                     undated_first: text(view, "undated") == Some("first"),
                     nested: text(view, "subtasks") == Some("nested"),
                 },
@@ -105,6 +109,35 @@ pub fn parse(response: &Value) -> Vec<View> {
     });
     found.truncate(MAX_VIEWS);
     found.into_iter().map(|(_, _, view)| view).collect()
+}
+
+/// The account's favourites as the sidebar of the web app lists them: the stored entries
+/// in their order, then the pinned views they do not name. Whether a pinned view is one
+/// is up to the view, not to the entry. None from a server that does not send the field.
+pub fn favourites(stored: &Value, views: &[View]) -> Vec<String> {
+    let Some(stored) = stored.as_array() else {
+        return Vec::new();
+    };
+    let pinned = views.iter().filter(|view| view.pinned);
+    let unpinned: HashSet<String> = views
+        .iter()
+        .filter(|view| !view.pinned)
+        .map(|view| format!("view:{}", view.id))
+        .collect();
+    let mut seen = HashSet::new();
+    stored
+        .iter()
+        .filter_map(Value::as_str)
+        .filter(|entry| {
+            // Notes and OpenTodo's own lists can be favourites too, but not here.
+            entry.split_once(':').is_some_and(|(kind, id)| {
+                matches!(kind, "project" | "label" | "view") && opentodo_api::valid_path_id(id)
+            })
+        })
+        .map(str::to_owned)
+        .chain(pinned.map(|view| format!("view:{}", view.id)))
+        .filter(|entry| !unpinned.contains(entry) && seen.insert(entry.clone()))
+        .collect()
 }
 
 /// What to say when the server does not give the tasks of a view that exists.
@@ -381,7 +414,7 @@ mod tests {
     use chrono::NaiveDate;
     use serde_json::{json, Value};
 
-    use super::{list, parse, refusal, shared_projects, Context};
+    use super::{favourites, list, parse, refusal, shared_projects, Context};
     use crate::{
         opentodo_api::{CaptureLabelSuggestion, CaptureProjectSuggestion, CaptureSuggestions},
         workspaces,
@@ -480,6 +513,42 @@ mod tests {
         assert_eq!(names, ["First", "Tie, later", "Second"]);
         assert_eq!(found[0].color, None);
         assert!(parse(&Value::Null).is_empty());
+    }
+
+    #[test]
+    fn lists_the_favourites_of_the_account_as_the_web_app_does() {
+        let views = parse(&json!({ "views": [
+            { "id": "late", "name": "Late", "position": 3, "pinned": true },
+            { "id": "early", "name": "Early", "position": 1, "pinned": true },
+            { "id": "named", "name": "Named", "position": 2, "pinned": true },
+            { "id": "off", "name": "Off", "position": 4, "pinned": false },
+            { "id": "never", "name": "Never", "position": 5 },
+        ] }));
+        let stored = json!([
+            "label:call",
+            "view:named",
+            "view:off",
+            "note:n",
+            "list:waiting",
+            "project:work",
+            "label:call",
+            "project:../x",
+            "project",
+            "",
+            7,
+        ]);
+        assert_eq!(
+            favourites(&stored, &views),
+            [
+                "label:call",
+                "view:named",
+                "project:work",
+                "view:early",
+                "view:late"
+            ]
+        );
+        assert_eq!(favourites(&json!([]), &views).len(), 3);
+        assert!(favourites(&Value::Null, &views).is_empty());
     }
 
     #[test]

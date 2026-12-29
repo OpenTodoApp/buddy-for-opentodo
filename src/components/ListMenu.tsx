@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import { listActions, type ListAction, type ListRef } from "./sidebarModel";
+import { favouriteText, listActions, type FavouriteIn, type ListAction, type ListRef } from "./sidebarModel";
 import { useDismiss } from "./useDismiss";
 
 /** A list of the sidebar whose menu is open, and where. */
@@ -9,7 +9,7 @@ export type ListMenuAt = { list: ListRef; left: number; top: number };
 export function ListMenu({ at, name, favourite, onChoose, onClose }: {
   at: ListMenuAt;
   name: string;
-  favourite: boolean;
+  favourite: FavouriteIn;
   onChoose: (action: ListAction) => void;
   onClose: () => void;
 }) {
@@ -18,7 +18,7 @@ export function ListMenu({ at, name, favourite, onChoose, onClose }: {
   latest.current = onClose;
   const texts: Record<ListAction, string> = {
     rename: "Rename…",
-    favourite: favourite ? "Remove from Favourites" : "Add to Favourites",
+    favourite: favouriteText(favourite),
     archive: "Archive…",
     delete: "Delete…",
   };

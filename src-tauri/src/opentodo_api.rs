@@ -232,20 +232,17 @@ fn keeps_open_subtasks_of(me: &Value) -> bool {
     me.get("keep_open_subtasks") == Some(&Value::Bool(true))
 }
 
-/// The `closed_list` of `GET /api/v1/me`, which names the tasks in Today's focus.
-/// Null from a server that does not send it.
-pub async fn closed_list(server_origin: &str, token: &str) -> Result<Value, String> {
-    let (mut me, _) = send_json(
+/// The account as `GET /api/v1/me` describes it. The Planner reads Today's focus and
+/// the account's favourites from it; a server may send neither.
+pub async fn me(server_origin: &str, token: &str) -> Result<Value, String> {
+    let (me, _) = send_json(
         shared_client(server_origin)?
             .get(endpoint(server_origin, "/me")?)
             .bearer_auth(token),
         token,
     )
     .await?;
-    Ok(me
-        .get_mut("closed_list")
-        .map(Value::take)
-        .unwrap_or_default())
+    Ok(me)
 }
 
 /// The health answer of the server. Since OpenTodo 1.21.1 it carries the version only

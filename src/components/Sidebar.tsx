@@ -89,9 +89,11 @@ function Finder({ suggestions, views, finding, onOpen, onClose }: {
   );
 }
 
-export function Sidebar({ suggestions, views, counts, current, choices, finding, onChoose, onOpen, onFinding, onNew, onMenu, onPlaceLabel, onPlaceProject, children }: {
+export function Sidebar({ suggestions, views, favourites: account, counts, current, choices, finding, onChoose, onOpen, onFinding, onNew, onMenu, onPlaceLabel, onPlaceProject, children }: {
   suggestions: CaptureSuggestions | null;
   views: readonly SavedView[];
+  /** The account's own favourites, from OpenTodo. */
+  favourites: readonly string[];
   counts: ListCounts | null;
   current: ListRef | null;
   choices: SidebarChoices;
@@ -146,7 +148,7 @@ export function Sidebar({ suggestions, views, counts, current, choices, finding,
     };
   };
 
-  const favourites = suggestions ? favouriteLists(suggestions, views, choices) : [];
+  const favourites = suggestions ? favouriteLists(suggestions, views, choices, account) : [];
 
   return (
     <>

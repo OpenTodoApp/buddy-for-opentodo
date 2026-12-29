@@ -154,6 +154,8 @@ pub struct PlannerData {
     list: Option<lists::List>,
     /// The saved views of the workspace shown.
     views: Vec<views::View>,
+    /// The account's own favourites as `kind:id`. Empty from a server that does not send them.
+    favourites: Vec<String>,
     schedule: calendar::Today,
     /// Empty when the account has no second workspace.
     workspaces: Vec<workspaces::Workspace>,
@@ -644,11 +646,12 @@ pub async fn planner_load(
             None => None,
         }
     };
-    let closed_list = opentodo_api::closed_list(&account.server_origin, &token);
-    let (schedule, calendar, closed_list) = tokio::join!(schedule, ranged, closed_list);
+    let me = opentodo_api::me(&account.server_origin, &token);
+    let (schedule, calendar, me) = tokio::join!(schedule, ranged, me);
+    // Without it, Today has no focus and the sidebar only the favourites marked in Buddy.
+    let me = me.unwrap_or_default();
     sections.focus = focus_rows(
-        // Without the focus, Today is the list it always was.
-        &closed_list.unwrap_or_default(),
+        &me["closed_list"],
         lists::tasks(&tasks)?,
         today,
         &suggestions,
@@ -711,6 +714,7 @@ pub async fn planner_load(
         calendar,
         counts,
         list,
+        favourites: views::favourites(&me["favourites"], &view_list),
         views: view_list,
         schedule,
         workspaces: workspace_list,
