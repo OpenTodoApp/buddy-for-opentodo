@@ -1,6 +1,7 @@
 // Stands in for the native side while documentation screenshots are rendered.
 // Every task, project, and address below is invented.
 const scene = location.hash.slice(1);
+const encryption = () => (window.__encryption ??= { encrypted: scene === "unlock" || scene === "encrypted", locked: scene === "unlock", serverReadsLines: false });
 const video = scene.startsWith("video-") ? scene.slice(6) : null;
 if (scene === "tray" || scene === "trayupdate") window.__BUDDY_TRAY__ = true;
 else if (scene === "reminder") window.__BUDDY_REMINDER__ = true;
@@ -439,7 +440,7 @@ window.__TAURI_INTERNALS__ = {
       case "read_note": return { ...demoNotes().find((note) => note.id === args.noteId), ...written.get(args.noteId), version: "1:demo", locked: null };
       case "save_note": written.set(args.noteId, { text: args.text }); return { applied: true, version: "2:demo" };
       case "note_attachments": return args.noteId === "n1" ? [{ id: "a1", name: "Site map.excalidraw.png", size: 24576, drawing: true }, { id: "a2", name: "Brief.pdf", size: 183000, drawing: false }, ...(window.__added ?? [])] : [];
-      case "capture_account_connected": return scene !== "connect" && scene !== "clip-signin";
+      case "capture_account_connected": return scene !== "connect" && scene !== "clip-signin" && !encryption().locked;
       case "sign_in": return null;
       case "sign_in_code": return { serverOrigin: "https://todo.example.com", scope: "full", encrypted: false };
       case "capture_suggestions": return structuredClone(suggestions);
@@ -500,7 +501,10 @@ window.__TAURI_INTERNALS__ = {
         { id: "o", title: "Record a short demo video", completed: false, due: day(6), priority: 2, projectId: "p1" },
         { id: "q", title: "Send the demo link to the team", completed: false, due: null, priority: 3, projectId: "p1" },
       ];
-      case "get_account_status": return { serverOrigin: "https://todo.example.com", scope: "full", encrypted: false };
+      case "get_account_status": return scene === "connect" || scene === "clip-signin" ? null : { serverOrigin: "https://todo.example.com", scope: "full", ...encryption() };
+      case "unlock_account": window.__sent = args; if (args.secret === "wrong") throw "That passphrase or recovery key is not right."; Object.assign(encryption(), { locked: false, serverReadsLines: args.serverReadsLines }); return null;
+      case "lock_account": encryption().locked = true; return null;
+      case "set_server_reads_lines": encryption().serverReadsLines = args.allowed; return null;
       case "get_saved_server_url": return "";
       case "get_capture_shortcut": return navigator.platform.includes("Mac") ? "shift+super+Space" : "shift+control+Space";
       case "get_show_main_shortcut": return "alt+super+KeyO";

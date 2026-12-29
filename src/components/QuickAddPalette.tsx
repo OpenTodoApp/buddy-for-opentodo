@@ -12,7 +12,7 @@ import {
 } from "./captureSuggestions";
 import { isCommandLine, matchingCommands, typedCommand, type PaletteCommand } from "./commands";
 import { loadMarkdownEditor, MarkdownEditor } from "./LazyMarkdownEditor";
-import { hasToken, setDue, setPriority, setProject, toggleToken } from "./lineTokens";
+import { contextWords, dueWords, hasToken, keepChosen, setDue, setPriority, setProject, toggleToken } from "./lineTokens";
 import type { MarkdownEditorHandle } from "./MarkdownEditor";
 import { imageEmbed, referencedAttachmentIds, resolveEmbeds } from "./noteAttachments";
 import { DailyComposer } from "./DailyComposer";
@@ -29,6 +29,7 @@ import { type Running, RunningLine } from "./RunningTimer";
 import { TIMER_MATCHES_ID, TimerMatches, useTimerMatches } from "./TimerMatches";
 import { duration } from "./timerText";
 import { QuickToolbar, type DueChange, type ToolbarMenu } from "./QuickToolbar";
+import { keepsLines, type AccountStatus } from "./accountStatus";
 import { AppendPanel } from "./AppendPanel";
 import { SearchPanel } from "./SearchPanel";
 import { SettingsPage } from "./SettingsPage";
@@ -228,6 +229,9 @@ export function QuickAddPalette() {
   const [status, setStatus] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [accountConnected, setAccountConnected] = useState<boolean | null>(null);
+  const [account, setAccount] = useState<AccountStatus | null>(null);
+  // Words written by the toolbar or the Planner, such as a date.
+  const chosenRef = useRef<string[]>([]);
   const [caret, setCaret] = useState<number | null>(null);
   const [previewRetry, setPreviewRetry] = useState(0);
   // Null while capturing a task; a note keeps its own draft until it is saved or left.
@@ -314,7 +318,8 @@ export function QuickAddPalette() {
       if (page !== null || noteTitle !== null || searchStart !== null || trayTask !== null || locked) return;
       if (!(event.metaKey || event.ctrlKey) || !event.shiftKey || event.key.toLowerCase() !== "d") return;
       event.preventDefault();
-      dictation.toggle();
+      if (account?.encrypted) setStatus("Dictation is off for an encrypted account, because the server would hear the recording.");
+      else dictation.toggle();
     };
     const drop = (event: globalThis.KeyboardEvent) => {
       if (event.key !== "Escape" || dictation.state === "idle") return;
@@ -328,7 +333,7 @@ export function QuickAddPalette() {
       window.removeEventListener("keydown", dictate, true);
       window.removeEventListener("keydown", drop, true);
     };
-  }, [dictation, locked, noteTitle, page, searchStart, trayTask]);
+  }, [account, dictation, locked, noteTitle, page, searchStart, trayTask]);
 
   useEffect(() => {
     const togglePin = (event: globalThis.KeyboardEvent) => {
@@ -369,6 +374,7 @@ export function QuickAddPalette() {
   const checkAccount = useCallback(async (forceSuggestions = false) => {
     try {
       const connected = await invoke<boolean>("capture_account_connected");
+      setAccount(await invoke<AccountStatus | null>("get_account_status"));
       setAccountConnected(connected);
       if (connected) {
         void refreshSuggestions(forceSuggestions);
@@ -519,7 +525,7 @@ export function QuickAddPalette() {
 
     const timer = window.setTimeout(() => {
       previewBudget.current.record(Date.now());
-      void invoke<QuickAddPreview>("preview_quick_add", { line: trimmed })
+      void invoke<QuickAddPreview>("preview_quick_add", { line: trimmed, chosen: chosenRef.current })
         .then((result) => {
           if (requestId === latestPreviewRequest.current) {
             setPreview(result);
@@ -545,6 +551,7 @@ export function QuickAddPalette() {
 
   const finishTask = useCallback(async (task: CreatedTask, openAfterCreate: boolean) => {
     pendingRequest.current = null;
+    chosenRef.current = [];
     setLine("");
     setCaret(0);
     setSuggestionsClosedAt(null);
@@ -583,7 +590,7 @@ export function QuickAddPalette() {
       return;
     }
     if (accountConnected !== true) {
-      setStatus("Connect your OpenTodo account before adding tasks.");
+      setStatus("Connect or unlock your OpenTodo account before adding tasks.");
       return;
     }
 
@@ -599,6 +606,7 @@ export function QuickAddPalette() {
       setMenu(null);
       let task = savedTask ?? await invoke<CreatedTask>("create_quick_add", {
         line: taskLine,
+        chosen: chosenRef.current,
         idempotencyKey,
         selectedLabels,
         // Pictures are added to the text once the server has them.
@@ -646,8 +654,9 @@ export function QuickAddPalette() {
     }
   }, [accountConnected, attachments, description, finishTask, line, savedTask, selectedLabels, submitting, timed, upload]);
 
-  function applyLine(nextLine: string) {
+  function applyLine(nextLine: string, chosen = "") {
     if (nextLine.length > 2000) return;
+    chosenRef.current = keepChosen(nextLine, [...chosenRef.current, chosen]);
     const trimmed = nextLine.trim();
     pendingRequest.current = trimmed ? { line: trimmed, key: crypto.randomUUID() } : null;
     setLine(nextLine);
@@ -702,6 +711,7 @@ export function QuickAddPalette() {
 
   const resetTask = useCallback(() => {
     pendingRequest.current = null;
+    chosenRef.current = [];
     setLine("");
     setCaret(0);
     setSuggestionsClosedAt(null);
@@ -753,7 +763,7 @@ export function QuickAddPalette() {
   /** Back to the bar, with a day or a list already on an empty line. */
   function addOn(context?: string) {
     if (context && !line.trim()) {
-      applyLine(` ${context}`);
+      applyLine(` ${context}`, contextWords(context));
       setCaret(0);
       caretAtStart.current = true;
     }
@@ -837,6 +847,11 @@ export function QuickAddPalette() {
     if (caretAtStart.current) inputRef.current?.setSelectionRange(0, 0);
     caretAtStart.current = false;
   }, [noteTitle, page, searchStart, trayTask]);
+
+  // The account may have been locked, or its choices changed, on the page just left.
+  useEffect(() => {
+    if (page === null) void checkAccount();
+  }, [checkAccount, page]);
 
   useEffect(() => {
     if (page !== "account") return;
@@ -1113,6 +1128,7 @@ export function QuickAddPalette() {
   // While a newer preview is pending, keep what the latest edit did not touch so
   // the chips do not blink on every keystroke.
   const visibleChips = preview ? retainPreviewChips(previewLine, line.trim(), preview.chips) : [];
+  const typedDates = keepsLines(account) && Boolean(line.trim()) && !isCommandLine(line) && !visibleChips.some((chip) => chip.kind === "due");
   const tintSegments = useMemo(
     () => getQuickAddTintSegments(line, previewLine, preview),
     [line, preview, previewLine],
@@ -1209,10 +1225,10 @@ export function QuickAddPalette() {
                 goPage("account");
               }}
               onGo={(to) => (to === "settings" ? undefined : openPlanner(to))}
-              onConnected={() => {
+              onConnected={(message) => {
                 void checkAccount(true);
                 goPage(null);
-                setStatus("Account connected.");
+                setStatus(message);
               }}
               onBack={() => {
                 if (page === "account" && accountConnected === true) goPage("settings");
@@ -1261,14 +1277,14 @@ export function QuickAddPalette() {
       >
         {accountConnected === false && (
           <div className="capture-account-prompt" role="status">
-            <span>Connect your OpenTodo account to preview and add tasks.</span>
+            <span>{account?.locked ? "Unlock your encrypted OpenTodo account to preview and add tasks." : "Connect your OpenTodo account to preview and add tasks."}</span>
             <button
               type="button"
               onClick={() => {
                 goPage("account");
               }}
             >
-              Connect account
+              {account?.locked ? "Unlock" : "Connect account"}
             </button>
           </div>
         )}
@@ -1378,6 +1394,7 @@ export function QuickAddPalette() {
                   );
                   setSelectedLabels((current) => current.filter((label) => tokens.has(label.token.toLowerCase())));
                   setMenu(null);
+                  chosenRef.current = keepChosen(nextLine, chosenRef.current);
                   setLine(nextLine);
                   setCaret(event.currentTarget.selectionStart);
                   setSuggestionsClosedAt(null);
@@ -1458,10 +1475,10 @@ export function QuickAddPalette() {
                   offset += segment.text.length;
                   return segment.kind === "due" ? [{ start, end: offset }] : [];
                 });
-                applyLine(setDue(line, due, change));
+                applyLine(setDue(line, due, change), dueWords(line, due, change));
                 if (close) closeMenu();
               }}
-              onPriority={(priority) => { applyLine(setPriority(line, priority)); closeMenu(); }}
+              onPriority={(priority) => { applyLine(setPriority(line, priority), priority); closeMenu(); }}
               onProject={(project) => { applyLine(setProject(line, project.token)); closeMenu(); }}
               onLabel={(label) => {
                 const next = toggleToken(line, label.token);
@@ -1477,11 +1494,11 @@ export function QuickAddPalette() {
               type="button"
               data-listening={dictation.state === "listening" || undefined}
               data-busy={dictation.state === "sending" || undefined}
-              disabled={locked || dictation.state === "sending" || accountConnected !== true}
+              disabled={locked || dictation.state === "sending" || accountConnected !== true || account?.encrypted}
               aria-pressed={dictation.state === "listening"}
               onClick={() => dictation.toggle()}
               aria-label={dictation.state === "listening" ? "Stop dictating" : "Dictate a task"}
-              title={dictation.state === "listening" ? `Stop and write it (${MOD_KEY} ⇧ D, Esc drops it)` : `Dictate a task (${MOD_KEY} ⇧ D)`}
+              title={account?.encrypted ? "Dictation is off for an encrypted account: the server would hear the recording" : dictation.state === "listening" ? `Stop and write it (${MOD_KEY} ⇧ D, Esc drops it)` : `Dictate a task (${MOD_KEY} ⇧ D)`}
             >
               <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 12.500a2.500 2.500 0 0 0 2.500-2.500V5.500a2.500 2.500 0 0 0-5 0V10a2.500 2.500 0 0 0 2.500 2.500ZM5.500 9.500a4.500 4.500 0 0 0 9 0M10 14v3" /></svg>
             </button>
@@ -1554,7 +1571,7 @@ export function QuickAddPalette() {
         <div className={`capture-preview${attachments.length > 0 ? " note-details" : ""}`} aria-live="polite">
           {previewError ? <p className="capture-inline-error">{previewError}</p>
             : shownStatus && <p className={savedTask ? "capture-inline-error" : "capture-status"} role="status">{shownStatus}</p>}
-          {((!previewError && !shownStatus && (visibleChips.length > 0 || workspaceNote)) || attachments.length > 0) && (
+          {((!previewError && !shownStatus && (visibleChips.length > 0 || workspaceNote || typedDates)) || attachments.length > 0) && (
             <div className="capture-chips" aria-label="Task details">
               {!previewError && !shownStatus && visibleChips.slice(0, 8).map((chip, index) => (
                 <span className="capture-chip" data-hue={chipHue(chip.kind, chip.text)} key={`${chip.kind}-${index}`}>
@@ -1563,6 +1580,9 @@ export function QuickAddPalette() {
               ))}
               {!previewError && !shownStatus && workspaceNote && (
                 <span className="capture-chip" data-hue="slate" title="A task without a project goes to the Inbox of your default workspace.">{workspaceNote}</span>
+              )}
+              {!previewError && !shownStatus && typedDates && (
+                <span className="capture-chip" data-hue="slate" title="This account is encrypted, so the server does not read what you type. Choose a date with the buttons, or let the server read lines in Settings.">Typed dates stay in the title</span>
               )}
               <AttachmentChips
                 attachments={attachments}

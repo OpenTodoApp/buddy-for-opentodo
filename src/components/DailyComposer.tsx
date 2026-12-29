@@ -122,7 +122,7 @@ export function DailyComposer({ accountConnected, onExit, onDismiss, pinned, onT
   async function add(closeAfter: boolean) {
     if (saving) return;
     if (!accountConnected) {
-      setStatus("Connect your OpenTodo account before adding to today's note.");
+      setStatus("Connect or unlock your OpenTodo account before adding to today's note.");
       return;
     }
     if (!line.trim() && attachments.length === 0) {

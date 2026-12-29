@@ -32,14 +32,17 @@ fn number(value: f64) -> String {
     format!("{}", (value * 100.0).round() / 100.0)
 }
 
-fn progress(response: &Value) -> String {
+fn progress(response: &Value, task: &Value) -> String {
     let habit = response.get("habit");
     let count = |key: &str| habit.and_then(|habit| habit.get(key)?.as_f64());
     let (Some(today), Some(goal)) = (count("today_amount"), count("amount")) else {
         return "added to today".into();
     };
-    let unit: String = habit
-        .and_then(|habit| habit.get("untrusted_text")?.get("unit")?.as_str())
+    // Of an encrypted account, only the task has the unit's name.
+    let unit: String = task
+        .get("habit_unit")
+        .or_else(|| habit?.get("untrusted_text")?.get("unit"))
+        .and_then(Value::as_str)
         .unwrap_or_default()
         .trim()
         .chars()
@@ -85,7 +88,7 @@ pub async fn complete(
     Ok(Completion {
         task,
         subtasks: 0,
-        progress: Some(progress(&logged)),
+        progress: Some(progress(&logged, current)),
     })
 }
 
@@ -114,9 +117,16 @@ mod tests {
         let glasses = json!({ "habit": {
             "amount": 8, "today_amount": 3, "untrusted_text": { "unit": "glasses" }
         } });
-        assert_eq!(progress(&glasses), "3 of 8 glasses");
+        assert_eq!(progress(&glasses, &json!({})), "3 of 8 glasses");
+        let encrypted = json!({ "habit": {
+            "amount": 8, "today_amount": 3, "untrusted_text": { "unit": "[encrypted]" }
+        } });
+        assert_eq!(
+            progress(&encrypted, &json!({ "habit_unit": "cups" })),
+            "3 of 8 cups"
+        );
         let plain = json!({ "habit": { "amount": 1.5, "today_amount": 0.30000000000000004 } });
-        assert_eq!(progress(&plain), "0.3 of 1.5");
-        assert_eq!(progress(&json!({})), "added to today");
+        assert_eq!(progress(&plain, &json!({})), "0.3 of 1.5");
+        assert_eq!(progress(&json!({}), &json!({})), "added to today");
     }
 }

@@ -341,7 +341,8 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 .search-result small { max-width: 45%; overflow: hidden; color: var(--muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
 .search-result[data-completed] span { color: var(--muted); text-decoration: line-through; }
 .settings-check { display: flex; align-items: center; gap: 8px; font-size: 13px; white-space: nowrap; }
-.settings-check input { width: 16px; height: 16px; accent-color: var(--accent); }
+.settings-check-long { align-items: flex-start; margin-top: 10px; font-size: 12px; line-height: 1.5; white-space: normal; }
+.settings-check input { flex: none; width: 16px; height: 16px; accent-color: var(--accent); }
 .task-view { outline: 0; }
 .task-view-title { flex: 1; max-height: 66px; margin: 0; padding: 0; overflow: auto; border: 0; outline: 0; resize: none; background: transparent; color: var(--text); font: inherit; font-size: 15px; font-weight: 650; line-height: 22px; overflow-wrap: anywhere; }
 .task-view-title[data-completed] { color: var(--muted); text-decoration: line-through; }

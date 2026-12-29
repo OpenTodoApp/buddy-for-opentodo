@@ -1,7 +1,7 @@
 import { useEffect } from "react";
+import { AccountPage } from "./AccountPage";
 import { DesktopPreferences } from "./DesktopPreferences";
 import { PageButtons } from "./PageBar";
-import { ServerConnection } from "./ServerConnection";
 import { GoCard, useGoChord } from "./ShortcutHelp";
 import { isTyping, type Destination } from "./shortcuts";
 import { WhatsNew } from "./WhatsNew";
@@ -15,7 +15,7 @@ export function SettingsPage({ account, backTo, pinned, onTogglePin, onChangeAcc
   onTogglePin: () => void;
   onChangeAccount: () => void;
   onSignedOut: () => void;
-  onConnected: () => void;
+  onConnected: (message: string) => void;
   onGo: (to: Destination) => void;
   onBack: () => void;
   onClose: () => void;
@@ -48,7 +48,7 @@ export function SettingsPage({ account, backTo, pinned, onTogglePin, onChangeAcc
         <PageButtons pinned={pinned} onTogglePin={account ? undefined : onTogglePin} onClose={onClose} />
       </header>
       <div className="settings-body">
-        {account ? <ServerConnection onConnected={onConnected} /> : <DesktopPreferences onChangeAccount={onChangeAccount} onSignedOut={onSignedOut} />}
+        {account ? <AccountPage onConnected={onConnected} /> : <DesktopPreferences onChangeAccount={onChangeAccount} onSignedOut={onSignedOut} />}
       </div>
       {chord.pending && <GoCard onChoose={go} />}
       {!account && <WhatsNew />}

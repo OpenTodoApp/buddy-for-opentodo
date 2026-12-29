@@ -10,7 +10,7 @@ use tauri::{AppHandle, Manager, WebviewWindow};
 use crate::{
     account, desktop,
     habit_board::{self, Day, Habit},
-    opentodo_api, tray_tasks, AppState,
+    opentodo_api, tray_tasks, vault, AppState,
 };
 
 /// A year of days and a little ahead, within the 400 days the server allows.
@@ -119,7 +119,10 @@ pub async fn habit_page(
     .await?;
     let task = opentodo_api::get_task(&account.server_origin, &token, &habit_id).await?;
     let raw = read.get("habit").unwrap_or(&read);
-    let habit = habit_board::habit(raw).ok_or("The server sent no such habit.")?;
+    let mut habit = habit_board::habit(raw).ok_or("The server sent no such habit.")?;
+    if vault::is_encrypted() {
+        habit_board::read_words(&mut habit, &task);
+    }
     Ok(Page {
         habit,
         days: habit_board::days(&read, MAX_DAYS),

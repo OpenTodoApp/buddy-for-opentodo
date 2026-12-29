@@ -41,7 +41,7 @@ fn cache() -> MutexGuard<'static, Cache> {
 }
 
 /// Tells one account from another without keeping its token.
-fn account(server_origin: &str, token: &str) -> u64 {
+pub(crate) fn account(server_origin: &str, token: &str) -> u64 {
     let mut hasher = DefaultHasher::new();
     (server_origin, token).hash(&mut hasher);
     hasher.finish()

@@ -1,5 +1,7 @@
 //! Application core, independent of the desktop runtime.
 
+pub mod e2ee;
+
 /// A validated origin for an OpenTodo server: HTTPS, or plain HTTP on the user's own network.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ServerOrigin(String);

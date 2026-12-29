@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isoDate, monthGrid, setDue, setPriority, setProject, toggleToken } from "../src/components/lineTokens.ts";
+import { contextWords, dueWords, isoDate, keepChosen, monthGrid, setDue, setPriority, setProject, toggleToken } from "../src/components/lineTokens.ts";
 
 const range = (line, text) => ({ start: line.indexOf(text), end: line.indexOf(text) + text.length });
 
@@ -26,4 +26,16 @@ test("toggles a label and builds a calendar month", () => {
   const days = monthGrid(2026, 11);
   assert.equal(isoDate(days[0]), "2026-11-29");
   assert.equal(days.length, 42);
+});
+
+test("knows the words a button wrote, for as long as the line has them", () => {
+  const line = "Call Ana tomorrow 17:00";
+  const due = [range(line, "tomorrow"), range(line, "17:00")];
+  assert.equal(dueWords(line, due, { date: "2026-12-10" }), "2026-12-10 17:00");
+  assert.equal(dueWords(line, due, { date: null, time: null }), "");
+  assert.equal(contextWords("2026-12-10 09:00 #Home"), "2026-12-10 09:00");
+  assert.equal(contextWords("@errand"), "");
+  assert.deepEqual(keepChosen("Call Ana 2026-12-10  17:00 p1", ["2026-12-10 17:00", "p1", "p1", ""]), ["2026-12-10 17:00", "p1"]);
+  // Changed by typing, so it is not what was chosen.
+  assert.deepEqual(keepChosen("Call Ana 2026-12-101 p12", ["2026-12-10", "p1"]), []);
 });
