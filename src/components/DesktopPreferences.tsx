@@ -225,6 +225,23 @@ export function DesktopPreferences({ onChangeAccount, onSignedOut }: { onChangeA
       .catch((error: unknown) => setMessage(typeof error === "string" ? error : "Could not save the Planner setting."));
   }
 
+  const [interfaceSize, setInterfaceSize] = useState<number | null>(null);
+
+  useEffect(() => {
+    void invoke<number>("get_interface_size")
+      .then(setInterfaceSize)
+      .catch(() => setMessage("Could not load the interface size."));
+  }, []);
+
+  function changeInterfaceSize(percent: number) {
+    void invoke<number>("set_interface_size", { percent })
+      .then((saved) => {
+        setInterfaceSize(saved);
+        setMessage("Interface size saved.");
+      })
+      .catch((error: unknown) => setMessage(typeof error === "string" ? error : "Could not save the interface size."));
+  }
+
   const [capturePosition, setCapturePosition] = useState<CapturePositionSetting | null>(null);
 
   useEffect(() => {
@@ -475,6 +492,20 @@ export function DesktopPreferences({ onChangeAccount, onSignedOut }: { onChangeA
         {renderShortcut("daily-note", "Daily note shortcut", "Add a line to today's note from any app. Each press adds an entry with its time to a note named Daily · date, so the day ends in one place.")}
         {renderShortcut("show-main", "Open OpenTodo shortcut", "Open your OpenTodo from any app.")}
         {renderShortcut("open-planner", "Open Planner shortcut", "Open the Planner from any app, as the tray's Open Planner does.")}
+
+        <section className="shortcut-setting" aria-labelledby="size-setting-title">
+          <div>
+            <h2 id="size-setting-title">Interface size</h2>
+            <p>Larger text and controls, in every Buddy window on this computer.</p>
+          </div>
+          <Choice
+            labelledBy="size-setting-title"
+            value={interfaceSize ?? 100}
+            options={[[100, "Standard"], [115, "Large (115%)"], [125, "Larger (125%)"]]}
+            disabled={interfaceSize === null}
+            onChange={changeInterfaceSize}
+          />
+        </section>
 
         <section className="shortcut-setting" aria-labelledby="position-setting-title">
           <div>
