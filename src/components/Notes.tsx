@@ -1,4 +1,4 @@
-import { forwardRef, Suspense, useCallback, useEffect, useImperativeHandle, useReducer, useRef, useState, type ReactNode } from "react";
+import { forwardRef, Suspense, useCallback, useEffect, useImperativeHandle, useReducer, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { dayLabel } from "./calendarModel";
 import { DailyCalendar } from "./DailyCalendar";
@@ -81,6 +81,17 @@ const save = saveNoteText;
 const readAgain = readNoteAgain;
 const peek = peekNote;
 
+/** Where a list, a note, and the calendar do not fit side by side; the same width as in styles.css. */
+const NARROW = "(max-width: 1079px)";
+
+function useNarrow(): boolean {
+  return useSyncExternalStore((changed) => {
+    const media = window.matchMedia(NARROW);
+    media.addEventListener("change", changed);
+    return () => media.removeEventListener("change", changed);
+  }, () => window.matchMedia(NARROW).matches);
+}
+
 function localDay(): string {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
@@ -107,7 +118,10 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
   const [sketch, setSketch] = useState<Sketch | null>(null);
   const reading = useRef<HTMLElement>(null);
   const sequence = useRef(0);
-  const [calendar, setCalendar] = useState(() => localStorage.getItem(CALENDAR_KEY) !== "hidden");
+  const [calendarKept, setCalendarKept] = useState(() => localStorage.getItem(CALENDAR_KEY) !== "hidden");
+  /** On a narrow list the calendar takes the list's place, so it opens only on request. */
+  const [calendarAsked, setCalendarAsked] = useState(false);
+  const narrow = useNarrow();
   /** A day without a note, asked for in the calendar. */
   const [emptyDay, setEmptyDay] = useState<string | null>(null);
   /** The notes as a list with one open, or as the Journal of days. */
@@ -115,6 +129,8 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
   /** The day the Journal's keys act on. */
   const [journalDay, setJournalDay] = useState(localDay);
   const journal = useRef<JournalHandle | null>(null);
+  const overList = narrow && view === "list";
+  const calendar = overList ? calendarAsked : calendarKept;
   const making = useRef<string | null>(null);
 
   const read = useCallback(async () => {
@@ -469,8 +485,9 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
   };
 
   const toggleCalendar = () => {
+    if (overList) return setCalendarAsked(!calendar);
     localStorage.setItem(CALENDAR_KEY, calendar ? "hidden" : "shown");
-    setCalendar(!calendar);
+    setCalendarKept(!calendar);
   };
 
   /** Makes the note of a day in OpenTodo and opens it here; a server without the route gets the web page. */
