@@ -23,6 +23,7 @@ type Row = {
 type PanelData = {
   enabled: boolean;
   connected: boolean;
+  locked?: boolean;
   focus: Row[];
   overdue: Row[];
   today: Row[];
@@ -269,6 +270,7 @@ export function TrayPanel() {
   );
 
   const empty = !data ? { title: "Loading…", text: "" }
+    : data.locked ? { title: "Account locked", text: "Unlock it in Settings to see your tasks." }
     : !data.connected ? { title: "Not connected", text: "Connect your OpenTodo account in Settings." }
     : !data.enabled ? { title: "Task list is off", text: "Turn it on in Settings." }
     : rows.length > 0 ? null

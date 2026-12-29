@@ -86,7 +86,7 @@ Capture a task from any app, plan your day, and get back to work.
 - Your OpenTodo e-mail and password, or a full-access API token.
 - An internet connection. Nothing is queued while you are offline.
 
-End-to-end encrypted accounts are not supported. Use the OpenTodo PWA for those.
+[End-to-end encrypted accounts](guide/settings-and-privacy.md#end-to-end-encrypted-accounts) work once you unlock them with your passphrase or recovery key, with a few limits.
 
 ## Companion or web app?
 
@@ -148,4 +148,4 @@ Built with [Tauri 2](https://tauri.app), Rust, React, and TypeScript. See [Contr
 
 Buddy's own code and documentation are released under the [MIT licence](LICENSE). Drawings use [Excalidraw](https://github.com/excalidraw/excalidraw), under [its MIT licence](licenses/excalidraw.txt).
 
-The application and menu bar icons are modified versions of the OpenTodo mark and are **not** covered by it: they stay under AGPL-3.0, with [their own notice](src-tauri/icons/LICENSE-OpenTodo.txt). Earlier previews (`v0.1.0-alpha.9` and before) bundled the OpenTodo web client; that source, under AGPL-3.0-only with its notices, remains in the [`v0.1.0-alpha.9` tag](https://github.com/OpenTodoApp/buddy-for-opentodo/tree/v0.1.0-alpha.9). Buddy does not contain it.
+The application and menu bar icons are modified versions of the OpenTodo mark and are **not** covered by it: they stay under AGPL-3.0, with [their own notice](src-tauri/icons/LICENSE-OpenTodo.txt). Earlier previews (`v0.1.0-alpha.9` and before) bundled the OpenTodo web client; that source, under AGPL-3.0-only with its notices, remains in the [`v0.1.0-alpha.9` tag](https://github.com/OpenTodoApp/buddy-for-opentodo/tree/v0.1.0-alpha.9). Buddy does not contain it. The known answers that check Buddy's encryption, [`e2ee.vectors.json`](crates/core/tests/e2ee.vectors.json), are OpenTodo's and stay under AGPL-3.0 too; they are used by a test and are not in the app.

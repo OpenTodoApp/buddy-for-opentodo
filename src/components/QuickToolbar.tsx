@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { foldName, type CaptureSuggestion } from "./captureSuggestions";
-import { isoDate, monthGrid } from "./lineTokens";
+import { isoDate, monthGrid, type DateChange } from "./lineTokens";
 import { arrowFocus } from "./ShortcutHelp";
 
 export type ToolbarMenu = "date" | "priority" | "project" | "label";
 
-export type DueChange = { date?: string | null; time?: string | null };
+export type DueChange = DateChange;
 
 type Props = {
   open: ToolbarMenu | null;

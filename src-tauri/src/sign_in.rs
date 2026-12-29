@@ -163,22 +163,6 @@ fn code_body(challenge: &str, code: &str) -> Value {
 }
 
 async fn create_token(client: &Client, base: &str, cookie: &str) -> Result<NewToken, String> {
-    // Checked first, so that no token is created for an account Buddy refuses.
-    let me = read(
-        send(
-            client
-                .get(format!("{base}/api/v1/me"))
-                .header(header::COOKIE, cookie_header(cookie)?),
-        )
-        .await?,
-    )
-    .await?;
-    if me["encryption"]["enabled"] == true {
-        return Err(
-            "End-to-end encrypted accounts are not supported by Buddy yet. Use the OpenTodo PWA."
-                .into(),
-        );
-    }
     let body = read(
         send(
             client

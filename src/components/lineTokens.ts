@@ -2,6 +2,7 @@
 // person would type; OpenTodo's parser remains the one that reads them.
 
 export type Range = { start: number; end: number };
+export type DateChange = { date?: string | null; time?: string | null };
 
 const TIME = /(?:\bat\s+)?\b(?:\d{1,2}:\d{2}(?:\s*[ap]m\b)?|\d{1,2}\s*[ap]m\b|noon\b|midnight\b)|\bat\s+\d{1,2}\b/i;
 const PRIORITY = /^p[1-4]$/i;
@@ -26,11 +27,12 @@ function words(line: string): string[] {
  * Replaces the date the line already has. A part left `undefined` is kept from that
  * date; `null` removes it.
  */
-export function setDue(
-  line: string,
-  dueRanges: readonly Range[],
-  change: { date?: string | null; time?: string | null },
-): string {
+export function setDue(line: string, dueRanges: readonly Range[], change: DateChange): string {
+  return join(without(line, dueRanges), dueWords(line, dueRanges, change));
+}
+
+/** The words `setDue` writes. */
+export function dueWords(line: string, dueRanges: readonly Range[], change: DateChange): string {
   const current = [...dueRanges]
     .sort((left, right) => left.start - right.start)
     .map(({ start, end }) => line.slice(start, end))
@@ -39,13 +41,27 @@ export function setDue(
   const currentDate = current.replace(TIME, " ").replace(/\s+/g, " ").trim() || null;
   const date = change.date === undefined ? currentDate : change.date;
   const time = change.time === undefined ? currentTime : change.time;
-  return join(without(line, dueRanges), [date, time].filter(Boolean).join(" "));
+  return [date, time].filter(Boolean).join(" ").replace(/\s+/g, " ").trim();
 }
 
 export function setPriority(line: string, priority: string): string {
   const kept = words(line).filter((word) => !PRIORITY.test(word)).join(" ");
   // p4 is the default, so choosing it only removes another priority.
   return join(kept, priority === "p4" ? "" : priority);
+}
+
+/** The words of a context, such as a day of the Planner, that are not a project or label. */
+export function contextWords(context: string): string {
+  return words(context).filter((word) => !/^[#@]/.test(word)).join(" ");
+}
+
+/**
+ * The words chosen with a button that the line still has. An encrypted account's
+ * server reads these, and not what was typed.
+ */
+export function keepChosen(line: string, chosen: readonly string[]): string[] {
+  const spaced = ` ${words(line).join(" ")} `;
+  return [...new Set(chosen)].filter((text) => text && spaced.includes(` ${text} `));
 }
 
 export function setProject(line: string, token: string): string {

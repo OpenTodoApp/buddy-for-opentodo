@@ -14,7 +14,10 @@ use reqwest::{
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 
-use crate::name_cache;
+use crate::{
+    delivery::{deliver, Reading},
+    name_cache, quick_line, vault,
+};
 
 const MAX_RESPONSE_BYTES: usize = 512 * 1024;
 const MAX_SUGGESTION_RESPONSE_BYTES: usize = 4 * 1024 * 1024;
@@ -209,7 +212,7 @@ pub async fn write_occurrence(
         OccurrenceWrite::Change(fields) => client.patch(url).json(fields),
     };
     let (task, _) = send_json(request.bearer_auth(token), token).await?;
-    Ok(task)
+    Ok(with_series_title(server_origin, token, task).await)
 }
 
 /// Whether the account keeps the open subtasks of a task that is completed,
@@ -374,6 +377,15 @@ pub async fn revoke_token(server_origin: &str, token: &str, id: &str) -> Result<
     .map(|_| ())
 }
 
+/// The wrapped keys of an end-to-end encrypted account; `None` when it is not one.
+pub async fn encryption_record(
+    server_origin: &str,
+    token: &str,
+) -> Result<Option<vault::Record>, String> {
+    let client = shared_client(server_origin)?;
+    crate::delivery::read_record(&client, server_origin, token).await
+}
+
 /// The account's time format from `GET /api/v1/me`.
 pub async fn time_format(server_origin: &str, token: &str) -> Result<&'static str, String> {
     let client = shared_client(server_origin)?;
@@ -416,6 +428,11 @@ fn task_endpoint(server_origin: &str, task_id: &str) -> Result<String, String> {
 }
 
 pub async fn get_task(server_origin: &str, token: &str, task_id: &str) -> Result<Value, String> {
+    let task = read_task(server_origin, token, task_id).await?;
+    Ok(with_series_title(server_origin, token, task).await)
+}
+
+async fn read_task(server_origin: &str, token: &str, task_id: &str) -> Result<Value, String> {
     let client = shared_client(server_origin)?;
     let (task, _) = send_json(
         client
@@ -425,6 +442,27 @@ pub async fn get_task(server_origin: &str, token: &str, task_id: &str) -> Result
     )
     .await?;
     Ok(task)
+}
+
+/// The server cannot title the record of a date of an encrypted series; a device
+/// does it later. Until then the record goes by its series' title.
+async fn with_series_title(server_origin: &str, token: &str, mut task: Value) -> Value {
+    let named = task
+        .get("title")
+        .and_then(Value::as_str)
+        .is_some_and(|title| !title.is_empty());
+    if named || !task.is_object() || !vault::is_encrypted() {
+        return task;
+    }
+    let mut title = Value::String(String::new());
+    if let Some(series) = task.get("series_id").and_then(Value::as_str) {
+        // Only for showing: what was just written stands without it.
+        if let Ok(series) = read_task(server_origin, token, series).await {
+            title = series.get("title").cloned().unwrap_or(title);
+        }
+    }
+    task["title"] = title;
+    task
 }
 
 /// Writes only the given fields. With a text version, a description edited
@@ -448,7 +486,7 @@ pub async fn patch_task(
         request = request.header("If-Match", format!("\"{version}\""));
     }
     let (task, _) = send_json(request, token).await?;
-    Ok(task)
+    Ok(with_series_title(server_origin, token, task).await)
 }
 
 pub async fn add_task_link(
@@ -950,30 +988,28 @@ pub async fn write_note_text(
     if !valid_body_version(version) {
         return Err("The text version is invalid.".into());
     }
-    let response = shared_client(server_origin)?
+    let request = shared_client(server_origin)?
         .patch(endpoint(server_origin, &format!("/notes/{note_id}"))?)
         .bearer_auth(token)
         .header("If-Match", format!("\"{version}\""))
-        .json(&json!({ "description": text }))
-        .send()
-        .await
-        .map_err(|error| describe_transport_error(error, token))?;
-    let status = response.status();
-    let body = read_response_with_limit(response, MAX_SUGGESTION_RESPONSE_BYTES).await?;
-    if status.is_success() {
-        return serde_json::from_slice(&body)
-            .map(Some)
-            .map_err(|_| "OpenTodo sent an answer that could not be read.".into());
+        .json(&json!({ "description": text }));
+    let reply = deliver(
+        request,
+        token,
+        MAX_SUGGESTION_RESPONSE_BYTES,
+        Reading::Refused,
+    )
+    .await?;
+    if reply.status.is_success() {
+        return Ok(Some(reply.value));
     }
-    let code = serde_json::from_slice::<Value>(&body)
-        .ok()
-        .and_then(|value| value.get("error")?.get("code")?.as_str().map(str::to_owned));
+    let code = error_code(&reply.body);
     match code.as_deref() {
         Some("body_changed") => Ok(None),
         Some("note_ahead") => {
             Err("This note holds newer text than the API shows. Edit it in OpenTodo.".into())
         }
-        _ => Err(describe_api_error(status, &body, token)),
+        _ => Err(describe_api_error(reply.status, &reply.body, token)),
     }
 }
 
@@ -988,25 +1024,24 @@ pub async fn patch_note(
     if !valid_path_id(note_id) {
         return Err("The note identifier is invalid.".into());
     }
-    let response = shared_client(server_origin)?
+    let request = shared_client(server_origin)?
         .patch(endpoint(server_origin, &format!("/notes/{note_id}"))?)
         .bearer_auth(token)
-        .json(change)
-        .send()
-        .await
-        .map_err(|error| describe_transport_error(error, token))?;
-    let status = response.status();
-    if status.is_success() {
+        .json(change);
+    let reply = deliver(
+        request,
+        token,
+        MAX_SUGGESTION_RESPONSE_BYTES,
+        Reading::Refused,
+    )
+    .await?;
+    if reply.status.is_success() {
         return Ok(());
     }
-    let body = read_response_with_limit(response, MAX_RESPONSE_BYTES).await?;
-    let code = serde_json::from_slice::<Value>(&body)
-        .ok()
-        .and_then(|value| value.get("error")?.get("code")?.as_str().map(str::to_owned));
-    if code.as_deref() == Some("scope_change") {
+    if error_code(&reply.body).as_deref() == Some("scope_change") {
         return Err("OpenTodo does not move a note between projects shared differently.".into());
     }
-    Err(describe_api_error(status, &body, token))
+    Err(describe_api_error(reply.status, &reply.body, token))
 }
 
 /// Moves a note to the Trash.
@@ -1130,7 +1165,10 @@ pub async fn attachment_content(
     if !status.is_success() {
         return Err(describe_api_error(status, &body, token));
     }
-    Ok(body)
+    match vault::session(server_origin, token)? {
+        Some(session) => session.open_file(attachment_id, body),
+        None => Ok(body),
+    }
 }
 
 /// The open habits with their numbers, or the graduated ones.
@@ -1797,8 +1835,18 @@ pub async fn list_view_tasks(
     let request = shared_client(server_origin)?
         .get(endpoint(server_origin, &format!("/views/{view_id}/tasks"))?)
         .bearer_auth(token);
-    let (tasks, _) = send_json_with_limit(request, token, MAX_TASK_LIST_BYTES).await?;
-    Ok(tasks)
+    send_json_with_limit(request, token, MAX_TASK_LIST_BYTES)
+        .await
+        .map(|(tasks, _)| tasks)
+        .map_err(|error| {
+            if vault::is_encrypted() && is_conflict(&error) {
+                "The server cannot read the filter of an encrypted account's view. \
+                 Open this view in OpenTodo."
+                    .into()
+            } else {
+                error
+            }
+        })
 }
 
 /// The account's workspaces, or nothing when the server or the token has none to show.
@@ -1853,33 +1901,63 @@ fn safe_suggestion_color(value: &Value) -> Option<String> {
     }
 }
 
+/// Reads words about a date or a repeat, such as "every weekday", with OpenTodo's own
+/// parser. What they say is not encrypted in any account.
 pub async fn parse_quick_add(
     server_origin: &str,
     token: &str,
     line: &str,
 ) -> Result<Value, String> {
     validate_line(line)?;
-    let client = shared_client(server_origin)?;
     let now = Local::now();
     let body = json!({
         "line": line,
         "today": now.format("%Y-%m-%d").to_string(),
         "now": now.format("%H:%M").to_string(),
     });
-    let (parsed, _) = send_json(
-        client
-            .post(endpoint(server_origin, "/quick-add/parse")?)
-            .bearer_auth(token)
-            .json(&body),
-        token,
-    )
-    .await?;
+    let request = shared_client(server_origin)?
+        .post(endpoint(server_origin, "/quick-add/parse")?)
+        .bearer_auth(token)
+        .json(&body);
+    let reply = deliver(request, token, MAX_RESPONSE_BYTES, Reading::Agreed).await?;
+    if !reply.status.is_success() {
+        return Err(describe_api_error(reply.status, &reply.body, token));
+    }
+    let parsed = reply.value;
     if parsed.get("title").and_then(Value::as_str).is_none()
         || !parsed.get("fields").is_some_and(Value::is_object)
         || !parsed.get("chips").is_some_and(Value::is_array)
     {
         return Err("The OpenTodo server returned an invalid Quick Add preview.".into());
     }
+    Ok(parsed)
+}
+
+/// Reads a Quick Add line. For an end-to-end encrypted account the names in it are
+/// matched here, and the server reads the rest only when the user allows it. Otherwise
+/// it reads the words `chosen` with a button, such as a date, and nothing typed.
+pub async fn read_line(
+    server_origin: &str,
+    token: &str,
+    line: &str,
+    chosen: &[String],
+) -> Result<Value, String> {
+    validate_line(line)?;
+    if !vault::is_encrypted() {
+        return parse_quick_add(server_origin, token, line).await;
+    }
+    let names = list_capture_suggestions(server_origin, token).await?;
+    let line = quick_line::take_names(line, &names);
+    let mut parsed = if vault::server_reads_lines() && !line.rest.trim().is_empty() {
+        parse_quick_add(server_origin, token, &line.rest).await?
+    } else if let Some(taken) = line.take_chosen(chosen) {
+        let mut parsed = parse_quick_add(server_origin, token, &taken.only).await?;
+        taken.put_title(&mut parsed);
+        parsed
+    } else {
+        line.as_typed()
+    };
+    line.add_names(&mut parsed);
     Ok(parsed)
 }
 
@@ -2009,6 +2087,12 @@ pub async fn transcribe_voice(
     content_type: &str,
     seconds: u64,
 ) -> Result<String, String> {
+    if vault::is_encrypted() {
+        return Err(
+            "Dictation is off for an end-to-end encrypted account: the server would hear it."
+                .into(),
+        );
+    }
     let content_type = voice_content_type(content_type)
         .ok_or_else(|| "This recording's format is not supported.".to_owned())?;
     if audio.is_empty() || audio.len() > MAX_VOICE_BYTES {
@@ -2249,6 +2333,10 @@ pub fn not_found(error: &str) -> bool {
     error.ends_with("(HTTP 404).") || error.ends_with("(HTTP 404)")
 }
 
+fn is_conflict(error: &str) -> bool {
+    error.ends_with("(HTTP 409).") || error.ends_with("(HTTP 409)")
+}
+
 /// Whether a server answered that it has no such route, as one before OpenTodo's
 /// `PUT /daily-notes/{day}` does.
 fn lacks_route(error: &str) -> bool {
@@ -2274,7 +2362,10 @@ pub async fn put_daily_note(
             .filter(|id| valid_path_id(id))
             .map(|id| Some(id.to_owned()))
             .ok_or_else(|| "OpenTodo returned an invalid note ID.".to_owned()),
-        Err(error) if lacks_route(&error) => Ok(None),
+        // The server cannot make a note it cannot encrypt, only find one that exists.
+        Err(error) if lacks_route(&error) || (vault::is_encrypted() && is_conflict(&error)) => {
+            Ok(None)
+        }
         Err(error) => Err(error),
     }
 }
@@ -2314,6 +2405,7 @@ pub async fn create_quick_add(
     server_origin: &str,
     token: &str,
     line: &str,
+    chosen: &[String],
     idempotency_key: &str,
     selected_labels: &[SelectedCaptureLabel],
     description: Option<&str>,
@@ -2325,16 +2417,23 @@ pub async fn create_quick_add(
 
     let client = shared_client(server_origin)?;
     // Parse again at submission so relative dates reflect the moment the task is created.
-    let parsed = parse_with_client(&client, server_origin, token, line).await?;
+    let parsed = read_line(server_origin, token, line, chosen).await?;
     let (title, mut task_body) = task_create_body(&parsed)?;
-    if let Some(description) = description.filter(|text| !text.trim().is_empty()) {
-        validate_description(description)?;
-        task_body.insert("description".into(), json!(description));
-    }
     let fields = parsed
         .get("fields")
         .and_then(Value::as_object)
         .ok_or_else(|| "The OpenTodo server returned invalid Quick Add fields.".to_owned())?;
+    // A link attached through the API is stored in plain text, so it goes in the
+    // encrypted description instead.
+    let links_in_text = vault::is_encrypted();
+    let mut description = description.unwrap_or_default().to_owned();
+    if links_in_text {
+        add_links(&mut description, fields);
+    }
+    if !description.trim().is_empty() {
+        validate_description(&description)?;
+        task_body.insert("description".into(), json!(description));
+    }
 
     let selected_labels =
         validate_selected_labels(&client, server_origin, token, line, selected_labels).await?;
@@ -2417,7 +2516,11 @@ pub async fn create_quick_add(
         }
     }
 
-    if let Some(links) = fields.get("links").and_then(Value::as_array) {
+    if let Some(links) = fields
+        .get("links")
+        .and_then(Value::as_array)
+        .filter(|_| !links_in_text)
+    {
         for (index, link) in links.iter().enumerate() {
             if let Err(error) = attach_link(
                 &client,
@@ -2447,6 +2550,17 @@ pub async fn create_quick_add(
         // A missing version only prevents a later text update; the task itself exists.
         body_version: body_version_of(&task).unwrap_or_default(),
     })
+}
+
+/// Adds the links of a line to a description, each on its own line.
+fn add_links(description: &mut String, fields: &Map<String, Value>) {
+    let links = fields.get("links").and_then(Value::as_array);
+    for link in links.into_iter().flatten().filter_map(Value::as_str) {
+        if !description.is_empty() {
+            description.push_str("\n\n");
+        }
+        description.push_str(link);
+    }
 }
 
 async fn validate_selected_labels(
@@ -2510,30 +2624,6 @@ fn line_contains_token(line: &str, token: &str) -> bool {
     let token = token.to_lowercase();
     line.split_whitespace()
         .any(|word| word.trim_end_matches([',', ';']).to_lowercase() == token)
-}
-
-async fn parse_with_client(
-    client: &Client,
-    server_origin: &str,
-    token: &str,
-    line: &str,
-) -> Result<Value, String> {
-    let now = Local::now();
-    let body = json!({
-        "line": line,
-        "today": now.format("%Y-%m-%d").to_string(),
-        "now": now.format("%H:%M").to_string(),
-    });
-    let (parsed, _) = send_json(
-        client
-            .post(endpoint(server_origin, "/quick-add/parse")?)
-            .bearer_auth(token)
-            .json(&body),
-        token,
-    )
-    .await?;
-    validate_parsed_task(&parsed)?;
-    Ok(parsed)
 }
 
 fn validate_parsed_task(parsed: &Value) -> Result<(), String> {
@@ -2826,9 +2916,8 @@ pub fn timing_enabled() -> bool {
     *ON.get_or_init(|| std::env::var_os("BUDDY_TIMING").is_some_and(|value| value == "1"))
 }
 
-fn route_shape(request: &reqwest::RequestBuilder) -> Option<String> {
-    let built = request.try_clone()?.build().ok()?;
-    let path: Vec<&str> = built
+fn route_shape(request: &reqwest::Request) -> String {
+    let path: Vec<&str> = request
         .url()
         .path()
         .split('/')
@@ -2843,7 +2932,7 @@ fn route_shape(request: &reqwest::RequestBuilder) -> Option<String> {
             }
         })
         .collect();
-    Some(format!("{} {}", built.method(), path.join("/")))
+    format!("{} {}", request.method(), path.join("/"))
 }
 
 fn endpoint(server_origin: &str, path: &str) -> Result<String, String> {
@@ -2860,13 +2949,35 @@ async fn send_json_with_limit(
     token: &str,
     max_bytes: usize,
 ) -> Result<(Value, bool), String> {
+    let reply = deliver(request, token, max_bytes, Reading::Refused).await?;
+    if !reply.status.is_success() {
+        return Err(describe_api_error(reply.status, &reply.body, token));
+    }
+    Ok((reply.value, reply.replayed))
+}
+
+/// An answer as it came from the server.
+pub(crate) struct Raw {
+    pub status: StatusCode,
+    pub body: Vec<u8>,
+    pub replayed: bool,
+}
+
+/// Sends a request as it is. Only `delivery` calls this: it decides what a
+/// request may carry.
+pub(crate) async fn transmit(
+    client: &Client,
+    request: reqwest::Request,
+    token: &str,
+    max_bytes: usize,
+) -> Result<Raw, String> {
     let started = Instant::now();
-    let label = timing_enabled().then(|| route_shape(&request)).flatten();
-    let response = request
-        .send()
+    let label = timing_enabled().then(|| route_shape(&request));
+    let response = client
+        .execute(request)
         .await
         .map_err(|error| describe_transport_error(error, token))?;
-    let idempotent_replay = response
+    let replayed = response
         .headers()
         .get("Idempotent-Replayed")
         .is_some_and(|value| value == "true");
@@ -2883,15 +2994,11 @@ async fn send_json_with_limit(
             started.elapsed().as_millis()
         );
     }
-    if !status.is_success() {
-        return Err(describe_api_error(status, &body, token));
-    }
-    if body.is_empty() {
-        return Ok((Value::Null, idempotent_replay));
-    }
-    let value = serde_json::from_slice(&body)
-        .map_err(|_| "OpenTodo returned an invalid JSON response.".to_owned())?;
-    Ok((value, idempotent_replay))
+    Ok(Raw {
+        status,
+        body,
+        replayed,
+    })
 }
 
 async fn read_response_with_limit(
@@ -2912,7 +3019,13 @@ async fn read_response_with_limit(
     Ok(body)
 }
 
-fn describe_api_error(status: StatusCode, body: &[u8], token: &str) -> String {
+fn error_code(body: &[u8]) -> Option<String> {
+    serde_json::from_slice::<Value>(body)
+        .ok()
+        .and_then(|value| value.get("error")?.get("code")?.as_str().map(str::to_owned))
+}
+
+pub(crate) fn describe_api_error(status: StatusCode, body: &[u8], token: &str) -> String {
     let message = serde_json::from_slice::<Value>(body)
         .ok()
         .and_then(|value| {
@@ -3056,13 +3169,13 @@ mod tests {
             "https://todo.example/api/v1/tasks/9f3a0c12-aaaa/occurrences/2026-12-06?q=secret&x=1",
         );
         assert_eq!(
-            route_shape(&request).as_deref(),
-            Some("GET /api/v1/tasks/:id/occurrences/:id")
+            route_shape(&request.build().unwrap()),
+            "GET /api/v1/tasks/:id/occurrences/:id"
         );
         let plain = client.get("https://todo.example/api/v1/calendar-feeds/events?from=2026-12-01");
         assert_eq!(
-            route_shape(&plain).as_deref(),
-            Some("GET /api/v1/calendar-feeds/events")
+            route_shape(&plain.build().unwrap()),
+            "GET /api/v1/calendar-feeds/events"
         );
     }
 

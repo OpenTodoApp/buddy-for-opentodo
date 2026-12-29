@@ -9,6 +9,7 @@ Open Settings with `g s`, `>gs`, or the tray menu.
 | Setting | What it does |
 | --- | --- |
 | **OpenTodo account** | Shows the connected server and whether it answers, with its version; open OpenTodo or change the account |
+| **End-to-end encryption** | Only for an [encrypted account](#end-to-end-encrypted-accounts): lock or unlock it, and choose whether the server reads Quick Add lines |
 | **New task shortcut** | The global shortcut for Quick Add |
 | **New note shortcut** | The global shortcut that opens Quick Add on a new note |
 | **Daily note shortcut** | The global shortcut that adds a line to today's note |
@@ -35,6 +36,26 @@ Open Settings with `g s`, `>gs`, or the tray menu.
 To record a shortcut, choose **Change shortcut** and press it. It must include a modifier key other than Shift alone. On Windows the Windows key counts too, though Windows keeps many of its combinations for itself.
 
 To have no shortcut for an action, choose **Remove**. It takes effect at once, frees the combination for other apps, and stays that way after a restart. **Undo** brings it back while Settings is open, and **Set shortcut** records another.
+
+## End-to-end encrypted accounts
+
+When encryption is on for your OpenTodo account, the server keeps your text only in encrypted form. Buddy asks for your **encryption passphrase or recovery key** after you connect, and then encrypts and decrypts on your computer, in the format OpenTodo's own apps use. The passphrase is never sent or stored.
+
+**Stay unlocked on this computer** keeps the account's key in your system's credential manager, next to the API token, so that Buddy does not ask again. Without it Buddy asks each time it starts. **Lock** in Settings forgets the key at once; signing out does too. Buddy cannot turn encryption on or off or change the passphrase; do that in OpenTodo.
+
+**What the server still sees** is what OpenTodo does not encrypt: dates, times, repeats, priorities, estimates, numbers, what belongs to what, and everything in projects shared with other people, which stays readable for them.
+
+**Dates in Quick Add.** OpenTodo reads a line such as `Call Ana tomorrow 9am` on the server, which an encrypted account should not have to show it. So Buddy keeps the line to itself: `#project` and `@label` still work, words such as `tomorrow` stay in the title, and you choose the date and priority with the buttons beside the line. Only what you choose there is sent to be read. If you prefer typing dates, turn on **Let the server read what I type in Quick Add**, when you unlock or in Settings. The server then sees each line as you type it, without its known projects and labels, before the task is saved encrypted. Words you type for a date in the task screen, or for a repeat, are always read by the server, without the task's text.
+
+**Not available for an encrypted account**, because OpenTodo does not let other apps do it:
+
+- attaching files, pictures, drawings, and links to your own tasks and notes (a link in a line you let the server read goes into the description);
+- opening saved views, and creating OpenTodo's own daily note (Buddy uses its note named `Daily · YYYY-MM-DD` instead);
+- a note on a day of a habit, and custom fields that are dates, choices, or links;
+- dictation, which would let the server hear the recording;
+- changing a repeating task from a date on, when it has encrypted custom fields or added lines waiting to be merged.
+
+A new comment shows as edited, because its text is written in a second step. Buddy asks the server whether encryption was turned on in OpenTodo when it starts and every 15 minutes while you use it, and also notices when it reads encrypted text; it then locks itself until you unlock it. What you write between turning encryption on and that moment is not encrypted.
 
 ## Opening OpenTodo
 
@@ -72,7 +93,7 @@ The request carries no token, server address, or task data. As with any web requ
 
 ## Export your data
 
-**Export your data** saves OpenTodo's full export of your account as one JSON file named `opentodo-export-YYYY-MM-DD.json` in your Downloads folder (a second one the same day gets `(2)`, and none replaces another). It asks first, because OpenTodo records every export in your server's security log and the file is not encrypted: keep it somewhere safe. The data goes from your server straight to the file; it never passes through Buddy's window. **Show in folder** opens the folder with the file selected. Attached files themselves stay in OpenTodo. If the export fails or is larger than 512 MB, no file is left behind.
+**Export your data** saves OpenTodo's full export of your account as one JSON file named `opentodo-export-YYYY-MM-DD.json` in your Downloads folder (a second one the same day gets `(2)`, and none replaces another). It asks first, because OpenTodo records every export in your server's security log and the file is not encrypted: keep it somewhere safe. For an [encrypted account](#end-to-end-encrypted-accounts) your own text in the file stays encrypted. The data goes from your server straight to the file; it never passes through Buddy's window. **Show in folder** opens the folder with the file selected. Attached files themselves stay in OpenTodo. If the export fails or is larger than 512 MB, no file is left behind.
 
 ## Notification channels
 
@@ -105,6 +126,8 @@ After an update, Buddy shows once what changed, with a short silent clip for eac
 | --- | --- |
 | API token | Your operating system's credential store |
 | Password and two-factor code | Not stored; used once to create the token |
+| Encryption passphrase or recovery key | Not stored; used once to unlock the account |
+| Key of an encrypted account | Your operating system's credential store if you chose **Stay unlocked on this computer**, otherwise in memory only |
 | Server address and settings | Small files in the app's configuration folder |
 | Calendar choices: last view, hidden calendars, what is shown and its colours, length of the Plan, week start, length of a day | The app's web view storage |
 | Workspace choice: the one last shown, or All workspaces | The app's web view storage |

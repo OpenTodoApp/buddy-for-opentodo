@@ -120,7 +120,7 @@ export function AppendPanel({ initialQuery, accountConnected, suggestions, onExi
     }
   }
 
-  const hint = error || notice || (target ? "" : !accountConnected ? "Connect your account first."
+  const hint = error || notice || (target ? "" : !accountConnected ? "Connect or unlock your account first."
     : !query.trim() ? "Type the name of a note or task." : !found ? "Searching…" : rows.length === 0 ? "No open task or note matches." : "");
 
   return (

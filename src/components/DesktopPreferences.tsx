@@ -5,10 +5,12 @@ import { ExportSettings } from "./ExportSettings";
 import { CalendarSubscriptions } from "./CalendarSubscriptions";
 import { DigestSettings } from "./DigestSettings";
 import { EmailInboxSettings } from "./EmailInboxSettings";
+import { EncryptionSettings } from "./EncryptionSettings";
 import { ConnectedApps } from "./ConnectedApps";
 import { invoke } from "@tauri-apps/api/core";
 import { forgetAccountChoices } from "./signOut";
 import { useEffect, useState } from "react";
+import type { AccountStatus } from "./accountStatus";
 import { Choice } from "./Choice";
 import { displayShortcut, IS_LINUX, IS_MAC } from "./platform";
 import { showWhatsNew } from "./WhatsNew";
@@ -20,11 +22,6 @@ type ShortcutTarget = "quick-add" | "new-note" | "daily-note" | "show-main" | "o
 /** Null when the user removed the shortcut. */
 type ShortcutMap = Record<ShortcutTarget, string | null>;
 type LinkTarget = { prefersApp: boolean; appFound: boolean };
-type AccountStatus = {
-  serverOrigin: string;
-  scope: string;
-  encrypted: boolean;
-};
 
 function acceleratorFromEvent(event: KeyboardEvent): string | null {
   if (["Meta", "Super", "Control", "Alt", "Shift"].includes(event.key) || !event.code) return null;
@@ -72,6 +69,10 @@ export function DesktopPreferences({ onChangeAccount, onSignedOut }: { onChangeA
       .catch(() => setServer("unreachable"));
   };
   const connected = account !== null;
+  const usable = account !== null && !account.locked;
+  const readAccount = () => {
+    invoke<AccountStatus | null>("get_account_status").then(setAccount).catch(() => undefined);
+  };
   useEffect(() => {
     if (connected) checkServer();
   }, [connected]);
@@ -466,23 +467,25 @@ export function DesktopPreferences({ onChangeAccount, onSignedOut }: { onChangeA
           ) : (
             <div className="settings-actions">
               <button type="button" onClick={() => void invoke("open_configured_pwa")}>Open OpenTodo</button>
-              <button type="button" onClick={onChangeAccount}>{account ? "Change account" : "Connect account"}</button>
+              {!account?.locked && <button type="button" onClick={onChangeAccount}>{account ? "Change account" : "Connect account"}</button>}
               {account && <button type="button" onClick={() => setLeaving(true)}>Sign out…</button>}
             </div>
           )}
         </section>
 
-        {account && <ProfileSettings />}
+        {account?.encrypted && <EncryptionSettings account={account} onChanged={readAccount} onUnlock={onChangeAccount} />}
 
-        {account && <ApiTokens />}
+        {usable && <ProfileSettings />}
 
-        {account && <CalendarSubscriptions />}
-        {account && <ChannelSettings />}
-        {account && <DigestSettings />}
-        {account && <EmailInboxSettings />}
-        {account && <ConnectedApps />}
+        {usable && <ApiTokens />}
 
-        {account && <ExportSettings />}
+        {usable && <CalendarSubscriptions />}
+        {usable && <ChannelSettings />}
+        {usable && <DigestSettings />}
+        {usable && <EmailInboxSettings />}
+        {usable && <ConnectedApps />}
+
+        {usable && <ExportSettings encrypted={account.encrypted} />}
 
         {renderShortcut("quick-add", "New task shortcut", "Open the floating task capture palette from any app. The OpenTodo server parses the task as you type.")}
         {renderShortcut("new-note", "New note shortcut", "Open a new note from any app. The first line is the title; paste or drop files to attach them.")}
