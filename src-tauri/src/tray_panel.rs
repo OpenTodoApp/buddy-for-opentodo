@@ -11,7 +11,7 @@ use tauri::{
     WebviewWindowBuilder,
 };
 
-use crate::{desktop, planner_window, timer, tray_tasks};
+use crate::{desktop, interface_size, planner_window, timer, tray_tasks};
 
 pub const LABEL: &str = "tray-panel";
 const WIDTH: f64 = 420.0;
@@ -79,7 +79,10 @@ fn place(icon: Option<Area>, size: (f64, f64), work: Area) -> (f64, f64) {
 pub fn create(app: &AppHandle) -> Result<(), String> {
     let window = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("index.html".into()))
         .title("OpenTodo Tasks")
-        .inner_size(WIDTH, 480.0)
+        .inner_size(
+            WIDTH * interface_size::factor(app),
+            480.0 * interface_size::factor(app),
+        )
         // GTK cannot resize a fixed window; without a frame there is no handle anyway.
         .resizable(cfg!(target_os = "linux"))
         .decorations(false)
@@ -91,6 +94,7 @@ pub fn create(app: &AppHandle) -> Result<(), String> {
         .initialization_script("window.__BUDDY_TRAY__ = true;")
         .build()
         .map_err(|_| "Could not create the tray panel")?;
+    interface_size::apply(&window);
     #[cfg(target_os = "macos")]
     desktop::configure_floating_panel(&window)?;
     #[cfg(not(target_os = "macos"))]
@@ -108,8 +112,10 @@ fn arrange(app: &AppHandle, window: &WebviewWindow) {
     let monitor = icon
         .and_then(|icon| app.monitor_from_point(icon.x, icon.y).ok().flatten())
         .or_else(|| app.primary_monitor().ok().flatten());
-    let _ = window.set_size(LogicalSize::new(WIDTH, height));
+    let zoom = interface_size::factor(app);
+    let (width, mut height) = (WIDTH * zoom, height * zoom);
     let Some(monitor) = monitor else {
+        let _ = window.set_size(LogicalSize::new(width, height));
         return;
     };
     let scale = monitor.scale_factor();
@@ -120,8 +126,17 @@ fn arrange(app: &AppHandle, window: &WebviewWindow) {
         width: f64::from(area.size.width),
         height: f64::from(area.size.height),
     };
-    let (x, y) = place(icon, (WIDTH * scale, height * scale), work);
+    height = height.min(work.height / scale - 2.0 * MARGIN);
+    let _ = window.set_size(LogicalSize::new(width, height));
+    let (x, y) = place(icon, (width * scale, height * scale), work);
     let _ = window.set_position(PhysicalPosition::new(x, y));
+}
+
+/// Sizes the panel again after the interface changed size.
+pub(crate) fn refit(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window(LABEL) {
+        arrange(app, &window);
+    }
 }
 
 pub fn show(app: &AppHandle) {

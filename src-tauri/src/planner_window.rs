@@ -8,11 +8,11 @@ use std::sync::{
 
 use serde::{Deserialize, Serialize};
 use tauri::{
-    AppHandle, Manager, PhysicalPosition, PhysicalSize, RunEvent, State, WebviewUrl, WebviewWindow,
-    WebviewWindowBuilder, Window, WindowEvent,
+    AppHandle, LogicalSize, Manager, Monitor, PhysicalPosition, PhysicalSize, RunEvent, State,
+    WebviewUrl, WebviewWindow, WebviewWindowBuilder, Window, WindowEvent,
 };
 
-use crate::{desktop, planner};
+use crate::{desktop, interface_size, planner};
 
 pub const LABEL: &str = "planner";
 const SETTING: &str = "planner-opens-in.txt";
@@ -139,29 +139,59 @@ pub fn open(app: &AppHandle, view: Option<&str>) -> Result<(), String> {
         return Ok(());
     }
     state.unsaved.store(false, Ordering::Release);
-    let (mut width, mut height) = SIZE;
-    if let Ok(Some(monitor)) = app.primary_monitor() {
-        let area = monitor
-            .work_area()
-            .size
-            .to_logical::<f64>(monitor.scale_factor());
-        width = width.min(area.width - 40.0);
-        height = height.min(area.height - 40.0);
-    }
+    let zoom = interface_size::factor(app);
+    let monitor = app.primary_monitor().ok().flatten();
+    let (width, height) = within(SIZE, zoom, monitor.as_ref());
+    let (min_width, min_height) = within(SMALLEST, zoom, monitor.as_ref());
     let window = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::App("index.html".into()))
         .title("Buddy for OpenTodo")
         .inner_size(width, height)
-        .min_inner_size(SMALLEST.0.min(width), SMALLEST.1.min(height))
+        .min_inner_size(min_width, min_height)
         .center()
         .visible(false)
         .initialization_script("window.__BUDDY_PLANNER__ = true;")
         .build()
         .map_err(|_| "Could not create the Planner window.".to_owned())?;
+    interface_size::apply(&window);
     restore(app, &window);
     window
         .show()
         .and_then(|_| window.set_focus())
         .map_err(|_| "Could not show the Planner window.".to_owned())
+}
+
+/// A size of the page as a window at this zoom, no larger than the screen allows.
+fn within(size: (f64, f64), zoom: f64, monitor: Option<&Monitor>) -> (f64, f64) {
+    let (width, height) = (size.0 * zoom, size.1 * zoom);
+    let Some(monitor) = monitor else {
+        return (width, height);
+    };
+    let area = monitor
+        .work_area()
+        .size
+        .to_logical::<f64>(monitor.scale_factor());
+    (width.min(area.width - 40.0), height.min(area.height - 40.0))
+}
+
+/// Keeps the window large enough for its page after the interface changed size.
+pub(crate) fn refit(app: &AppHandle) {
+    let Some(window) = app.get_webview_window(LABEL) else {
+        return;
+    };
+    let monitor = window.current_monitor().ok().flatten();
+    let (width, height) = within(SMALLEST, interface_size::factor(app), monitor.as_ref());
+    let _ = window.set_min_size(Some(LogicalSize::new(width, height)));
+    // A new minimum does not by itself enlarge a window already smaller than it.
+    let (Ok(size), Ok(scale)) = (window.inner_size(), window.scale_factor()) else {
+        return;
+    };
+    let size = size.to_logical::<f64>(scale);
+    if size.width < width || size.height < height {
+        let _ = window.set_size(LogicalSize::new(
+            size.width.max(width),
+            size.height.max(height),
+        ));
+    }
 }
 
 /// Puts the window where it was, if a screen still shows that spot.

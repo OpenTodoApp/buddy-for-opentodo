@@ -11,8 +11,8 @@ use std::{
 
 use crate::capture_position::{self, CapturePosition, CapturePositionSetting};
 use crate::{
-    browser, help, installed_app, planner, planner_window, reminders, search, timer, tray_panel,
-    tray_tasks, updates,
+    browser, help, installed_app, interface_size, planner, planner_window, reminders, search,
+    timer, tray_panel, tray_tasks, updates,
 };
 use opentodo_core::ServerOrigin;
 use reqwest::Url;
@@ -879,15 +879,16 @@ fn fit_page(window: &WebviewWindow, page: Page, opening: Option<CapturePosition>
     if let Ok(mut current) = state.page.lock() {
         *current = page;
     }
-    let (mut width, mut height) = page.size();
+    let (width, height) = page.size();
     // Where a compositor draws an outline or a shadow, the window is as tall as what it shows.
     #[cfg(target_os = "linux")]
-    if page == Page::Capture {
-        if let Ok(fitted) = state.capture_height.lock() {
-            height = *fitted;
-        }
-    }
+    let height = match state.capture_height.lock() {
+        Ok(fitted) if page == Page::Capture => *fitted,
+        _ => height,
+    };
     let app = window.app_handle();
+    let zoom = interface_size::factor(app);
+    let (mut width, mut height) = (width * zoom, height * zoom);
     let pointer = match opening {
         Some(CapturePosition::Pointer | CapturePosition::PointerCenter) => {
             capture_position::pointer(app)
@@ -931,7 +932,7 @@ fn fit_page(window: &WebviewWindow, page: Page, opening: Option<CapturePosition>
     let (x, y) = place(
         anchor.chosen,
         size,
-        units(PAGE_LIMIT.1.min(logical.height - 24.0)),
+        units((PAGE_LIMIT.1 * zoom).min(logical.height - 24.0)),
         capture_position::desktop_rect(
             (area.position.x, area.position.y),
             (area.size.width, area.size.height),
@@ -948,9 +949,29 @@ fn fit_page(window: &WebviewWindow, page: Page, opening: Option<CapturePosition>
     let _ = window.set_size(LogicalSize::new(width, height));
     capture_position::move_to(window, (x, y));
     before.map_or_else(Shift::default, |before| Shift {
-        dx: f64::from(before.0 - after.0) / unit,
-        dy: f64::from(before.1 - after.1) / unit,
+        dx: f64::from(before.0 - after.0) / unit / zoom,
+        dy: f64::from(before.1 - after.1) / unit / zoom,
     })
+}
+
+/// The bounds of the floating window at a size of the interface.
+fn capture_limits(zoom: f64) -> (LogicalSize<f64>, LogicalSize<f64>) {
+    (
+        LogicalSize::new(680.0 * zoom, CAPTURE_MIN_HEIGHT * zoom),
+        LogicalSize::new(PAGE_LIMIT.0 * zoom, PAGE_LIMIT.1 * zoom),
+    )
+}
+
+/// Sizes the floating window again after the interface changed size.
+pub(crate) fn refit_capture_window(app: &AppHandle) {
+    let Some(window) = app.get_webview_window(CAPTURE_WINDOW) else {
+        return;
+    };
+    let (smallest, largest) = capture_limits(interface_size::factor(app));
+    // The bounds first, or the new size is cut to the old ones.
+    let _ = window.set_min_size(Some(smallest));
+    let _ = window.set_max_size(Some(largest));
+    fit_page(&window, current_page(&app.state::<DesktopState>()), None);
 }
 
 /// Fits the window to what it was asked to show, before it appears. The page
@@ -990,8 +1011,9 @@ pub fn fit_capture_height(
     if let Ok(mut fitted) = state.capture_height.lock() {
         *fitted = height;
     }
+    let zoom = interface_size::factor(window.app_handle());
     window
-        .set_size(LogicalSize::new(CAPTURE_WIDTH, height))
+        .set_size(LogicalSize::new(CAPTURE_WIDTH * zoom, height * zoom))
         .map_err(|_| "Could not size Quick Add".to_owned())
 }
 
@@ -1085,12 +1107,14 @@ pub fn show_capture_window(app: &AppHandle) {
         .capture_panel_configured
         .store(false, Ordering::Release);
 
+    let zoom = interface_size::factor(app);
+    let (smallest, largest) = capture_limits(zoom);
     let result =
         WebviewWindowBuilder::new(app, CAPTURE_WINDOW, WebviewUrl::App("index.html".into()))
             .title("OpenTodo Quick Add")
-            .inner_size(CAPTURE_WIDTH, CAPTURE_HEIGHT)
-            .min_inner_size(680.0, CAPTURE_MIN_HEIGHT)
-            .max_inner_size(PAGE_LIMIT.0, PAGE_LIMIT.1)
+            .inner_size(CAPTURE_WIDTH * zoom, CAPTURE_HEIGHT * zoom)
+            .min_inner_size(smallest.width, smallest.height)
+            .max_inner_size(largest.width, largest.height)
             // On Linux, GTK turns a non-resizable window into one whose minimum and maximum
             // size hints both equal its current size, and window managers (openbox, AwesomeWM,
             // sway) then ignore every later `set_size`, so Quick Add could never shrink to its
@@ -1110,6 +1134,7 @@ pub fn show_capture_window(app: &AppHandle) {
 
     match result {
         Ok(window) => {
+            interface_size::apply(&window);
             if let Err(error) = configure_capture_panel(app, &window) {
                 eprintln!("Could not configure Quick Add: {error}");
             }

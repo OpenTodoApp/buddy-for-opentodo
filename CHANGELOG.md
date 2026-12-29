@@ -4,6 +4,10 @@ This changelog records user-visible changes. Releases follow [Semantic Versionin
 
 ## [Unreleased]
 
+### Added
+
+- **Interface size.** Settings offers Standard, 115%, and 125%, which make the text and controls of every Buddy window larger, on this computer. The windows grow with them, as far as the screen allows ([#326](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/326)).
+
 ## [0.13.0] - 2026-12-30
 
 Buddy 0.13.0 brings your objectives, saved views, and Today's focus to the Planner, starts the tray panel with that focus, lets you sign in with your e-mail and password, and gives you more say over how Buddy opens on your desktop.

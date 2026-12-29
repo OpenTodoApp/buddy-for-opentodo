@@ -20,6 +20,7 @@ mod habit_page;
 mod habits;
 mod help;
 mod installed_app;
+mod interface_size;
 mod lists;
 mod lookup;
 mod manage;
@@ -845,6 +846,8 @@ pub fn run() {
             desktop::return_to_planner_window,
             desktop::get_capture_position,
             desktop::set_capture_position,
+            interface_size::get_interface_size,
+            interface_size::set_interface_size,
             desktop::set_daily_shortcut,
             desktop::get_planner_shortcut,
             desktop::set_planner_shortcut,
