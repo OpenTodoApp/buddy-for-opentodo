@@ -127,7 +127,7 @@ The sidebar lists your projects, as a tree, and your labels, in the order OpenTo
 
 To keep a project or a label at the top of the sidebar, open it and press `f`, or choose the star beside its name; the same again removes it, and so does its menu in the sidebar. These **Favourites** are kept on this computer and do not change the ones in OpenTodo.
 
-The projects, labels, and list views that are favourites in the OpenTodo web app are shown too, first and in the order they have there, if your OpenTodo is newer than 1.32 and your token is not limited to some workspaces. Buddy cannot remove one of those yet: its star says **Favourite in OpenTodo**, and you remove it in the web app. One you marked in Buddy too is listed once, and stays as Buddy's own when you remove it there.
+The projects, labels, and list views that are favourites in the OpenTodo web app are shown too, first and in the order they have there, if your server runs OpenTodo 1.33 or newer and your token is not limited to some workspaces. Buddy cannot remove one of those yet: its star says **Favourite in OpenTodo**, and you remove it in the web app. One you marked in Buddy too is listed once, and stays as Buddy's own when you remove it there.
 
 | Key | Does |
 | --- | --- |
