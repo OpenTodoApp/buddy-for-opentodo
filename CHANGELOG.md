@@ -12,7 +12,7 @@ This changelog records user-visible changes. Releases follow [Semantic Versionin
 
 **Planner**
 
-- **Your favourites from OpenTodo.** The projects, labels, and list views you marked as favourites in the OpenTodo web app now come first under Favourites in the Planner's sidebar, in the same order. The ones you marked in Buddy stay below them. You still add and remove OpenTodo's own in the web app. Needs OpenTodo 1.33 or newer on your server ([#304](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/304)).
+- **One list of favourites.** Favourites in the Planner's sidebar are now those of your OpenTodo account, in the same order as in the web app. The star, `f`, and the sidebar's menu add and remove them there, so a change shows in both. The ones you had marked in Buddy move to your account. With an older server, or a token limited to some workspaces, they stay on this computer as before. Needs OpenTodo 1.33 or newer on your server ([#304](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/304)).
 
 **Desktop**
 

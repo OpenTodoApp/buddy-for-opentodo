@@ -418,6 +418,7 @@ dependencies = [
  "tauri-plugin-updater",
  "tokio",
  "unicode-normalization",
+ "uuid",
  "windows",
 ]
 

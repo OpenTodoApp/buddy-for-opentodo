@@ -213,6 +213,8 @@ pub enum Route<'a> {
     ToTask(&'a str),
     Split(&'a str),
     HabitLog,
+    /// Favourites, which are only identifiers. The sync protocol could carry any text.
+    Sync,
     /// A file or link for this row.
     Attach(&'static str, &'a str),
     /// A whole line or recording, read by the server.
@@ -266,6 +268,7 @@ pub fn route<'a>(method: &Method, path: &[&'a str]) -> Route<'a> {
         ["notes", id, "to-task"] if posts => Route::ToTask(id),
         ["tasks", id, "split"] if posts => Route::Split(id),
         ["habits", _, "log"] if posts => Route::HabitLog,
+        ["sync"] if posts => Route::Sync,
         ["tasks", id, "attachments"] if posts => Route::Attach("task", id),
         ["notes", id, "attachments"] if posts => Route::Attach("note", id),
         ["quick-add", "parse"] | ["voice", ..] => Route::ReadByServer,
@@ -443,7 +446,8 @@ mod tests {
         ] {
             assert_eq!(routed(method, path), Route::Clear, "{method} {path}");
         }
-        for (method, path) in [("POST", "views"), ("PUT", "notes/n1"), ("POST", "sync")] {
+        assert_eq!(routed("POST", "sync"), Route::Sync);
+        for (method, path) in [("POST", "views"), ("PUT", "notes/n1"), ("PUT", "sync")] {
             assert_eq!(routed(method, path), Route::Unknown, "{method} {path}");
         }
     }
