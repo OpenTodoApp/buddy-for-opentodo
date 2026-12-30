@@ -608,13 +608,8 @@ pub fn initialize(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>
         show_main_shortcut.as_deref(),
     )?;
 
-    let capture_item = MenuItem::with_id(
-        app,
-        "quick-capture",
-        "Quick Add",
-        true,
-        stored_shortcut.as_deref(),
-    )?;
+    // The shortcut is added once the menu exists: see `show_accelerator`.
+    let capture_item = MenuItem::with_id(app, "quick-capture", "Quick Add", true, None::<&str>)?;
     *state
         .capture_menu_item
         .lock()
@@ -651,6 +646,9 @@ pub fn initialize(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>
             &quit_item,
         ],
     )?;
+    show_accelerator(stored_shortcut.as_deref(), |shortcut| {
+        capture_item.set_accelerator(shortcut)
+    });
 
     let tray = TrayIconBuilder::with_id("main-tray")
         .tooltip("Buddy for OpenTodo (Unofficial)")
@@ -1719,12 +1717,28 @@ fn replace_shortcut(
             .ok()
             .and_then(|item| item.clone());
         if let Some(item) = item {
-            if let Err(error) = item.set_accelerator(normalized.as_deref()) {
-                eprintln!("Could not update the Quick Add tray accelerator: {error}");
-            }
+            show_accelerator(normalized.as_deref(), |shortcut| {
+                item.set_accelerator(shortcut)
+            });
         }
     }
     Ok(normalized)
+}
+
+/// Writes a shortcut beside a menu item. A menu cannot show every shortcut that
+/// can be registered (on Windows, none with the Windows key), so a refusal leaves
+/// the item without one. It must never reach `setup`, where it would stop Buddy
+/// from starting, and it must not leave the previous shortcut written there.
+fn show_accelerator<E: std::fmt::Display>(
+    shortcut: Option<&str>,
+    mut set: impl FnMut(Option<&str>) -> Result<(), E>,
+) {
+    if let Err(error) = set(shortcut) {
+        eprintln!("Could not show the Quick Add shortcut in the tray menu: {error}");
+        if let Err(error) = set(None) {
+            eprintln!("Could not clear the Quick Add shortcut in the tray menu: {error}");
+        }
+    }
 }
 
 fn parsed_shortcut(shortcut: &Mutex<Option<String>>) -> Result<Option<Shortcut>, String> {
@@ -1799,8 +1813,24 @@ mod capture_window_tests {
     use super::{
         default_capture_shortcut_text, default_daily_shortcut_text, default_note_shortcut_text,
         default_planner_shortcut_text, default_show_main_shortcut_text,
-        replace_shortcut_registration, settle_shortcuts, REMOVED_SHORTCUT,
+        replace_shortcut_registration, settle_shortcuts, show_accelerator, REMOVED_SHORTCUT,
     };
+
+    #[test]
+    fn a_shortcut_the_menu_cannot_show_leaves_none_written() {
+        let written = RefCell::new(Some("Ctrl+Shift+Space".to_owned()));
+        let set = |shortcut: Option<&str>| {
+            if shortcut.is_some_and(|text| text.starts_with("super+")) {
+                return Err("unsupported modifier");
+            }
+            *written.borrow_mut() = shortcut.map(str::to_owned);
+            Ok(())
+        };
+        show_accelerator(Some("super+F12"), set);
+        assert_eq!(*written.borrow(), None);
+        show_accelerator(Some("control+F12"), set);
+        assert_eq!(written.borrow().as_deref(), Some("control+F12"));
+    }
 
     #[test]
     fn default_shortcuts_are_distinct() {
