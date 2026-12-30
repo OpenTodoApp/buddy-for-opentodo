@@ -49,6 +49,8 @@ Choose the microphone, or press **⌘⇧D**, and say the task as you would type 
 
 The first time, your system asks to let Buddy use the microphone; Linux does not ask. The recording goes from Buddy to your OpenTodo server to be turned into text, which that server may do with a speech service it is set up with; Buddy keeps nothing. If your server has no speech to text, Buddy says so.
 
+**Known limitation on Ubuntu 24.04:** recording starts, but can still end with "Nothing was recorded." The system's web engine (WebKitGTK) only records MP4 there, and a GStreamer element it needs for that is missing.
+
 ## Pin
 
 The pin keeps the window open while you use other apps, for example to copy text. **⌘⇧P** toggles it. On macOS and Windows the window also stays while you drag a file towards it.
