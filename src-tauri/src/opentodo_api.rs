@@ -1810,6 +1810,26 @@ pub async fn list_views(server_origin: &str, token: &str) -> Result<Value, Strin
     Ok(views)
 }
 
+/// Writes changes as a device of the sync protocol that reads nothing back. Only for
+/// what no REST route writes.
+pub async fn push(
+    server_origin: &str,
+    token: &str,
+    device: &str,
+    ops: &[Value],
+) -> Result<Value, String> {
+    let request = shared_client(server_origin)?
+        .post(endpoint(server_origin, "/sync")?)
+        .bearer_auth(token)
+        .json(&json!({
+            "device": device,
+            "cursor": 0,
+            "ops": ops,
+            "features": ["push_only", "clock_skew"],
+        }));
+    Ok(send_json(request, token).await?.0)
+}
+
 /// The account's objectives, of every period.
 pub async fn list_objectives(server_origin: &str, token: &str) -> Result<Value, String> {
     let request = shared_client(server_origin)?

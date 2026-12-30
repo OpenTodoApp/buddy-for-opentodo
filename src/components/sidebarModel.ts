@@ -18,7 +18,7 @@ export type SidebarChoices = {
   /** Projects whose sub-projects are folded away. */
   folded: string[];
   favouritesOpen: boolean;
-  /** "project:<id>", "label:<id>", and "view:<id>", in the order they were added. Kept on this computer only. */
+  /** "project:<id>", "label:<id>", and "view:<id>" marked here because the server does not share the account's favourites. Moved there once it does. */
   favourites: string[];
 };
 
@@ -51,32 +51,31 @@ export function writeSidebar(choices: SidebarChoices): void {
 
 const favourite = (list: ListRef) => `${list.kind}:${list.id}`;
 
-export const isFavourite = (choices: SidebarChoices, list: ListRef) => choices.favourites.includes(favourite(list));
-
-export function toggleFavourite(choices: SidebarChoices, list: ListRef): SidebarChoices {
-  const entry = favourite(list);
-  const favourites = choices.favourites.includes(entry)
-    ? choices.favourites.filter((other) => other !== entry)
-    : [...choices.favourites, entry];
-  return { ...choices, favourites };
-}
-
-/** Where a list is a favourite. OpenTodo's come first: Buddy shows those and cannot remove them. */
-export type FavouriteIn = "opentodo" | "buddy" | null;
-
-export const favouriteIn = (choices: SidebarChoices, account: readonly string[], list: ListRef): FavouriteIn =>
-  (account.includes(favourite(list)) ? "opentodo" : isFavourite(choices, list) ? "buddy" : null);
+/** Whether a list is among the favourites, wherever it is marked. `account` is null when OpenTodo does not share its own. */
+export const isFavourite = (choices: SidebarChoices, account: readonly string[] | null, list: ListRef) =>
+  (account?.includes(favourite(list)) ?? false) || choices.favourites.includes(favourite(list));
 
 /**
- * The choices after the star, its key, or the menu: null for a favourite of the account, which only OpenTodo removes.
- * A mark made in Buddy as well stays, for when it is no longer one there.
+ * The favourites after the star, its key, or the menu. They are the account's;
+ * marks are kept on this computer only while the server does not share its own.
  */
-export const pressFavourite = (choices: SidebarChoices, account: readonly string[], list: ListRef): SidebarChoices | null =>
-  (favouriteIn(choices, account, list) === "opentodo" ? null : toggleFavourite(choices, list));
+export function pressFavourite(choices: SidebarChoices, account: readonly string[] | null, list: ListRef): { on: boolean; choices: SidebarChoices; account: string[] | null } {
+  const entry = favourite(list);
+  const on = !isFavourite(choices, account, list);
+  const without = (entries: readonly string[]) => entries.filter((other) => other !== entry);
+  const marks = on && !account ? [...choices.favourites, entry] : without(choices.favourites);
+  return { on, choices: { ...choices, favourites: marks }, account: account && (on ? [...account, entry] : without(account)) };
+}
+
+/**
+ * Marks of this computer that belong in the account. Only those of lists that are here:
+ * the others are of another workspace, whose turn comes when it is shown, or are gone.
+ */
+export const marksToMove = (suggestions: CaptureSuggestions, views: readonly SavedView[], choices: SidebarChoices): string[] =>
+  favouriteLists(suggestions, views, choices, null).map(favourite);
 
 /** What the star and the menu say they do. */
-export const favouriteText = (where: FavouriteIn) =>
-  (where === "opentodo" ? "Favourite in OpenTodo" : where === "buddy" ? "Remove from Favourites" : "Add to Favourites");
+export const favouriteText = (on: boolean) => (on ? "Remove from Favourites" : "Add to Favourites");
 
 export type TreeRow = {
   project: CaptureProject;
@@ -163,11 +162,11 @@ const listsOf = (suggestions: CaptureSuggestions, views: readonly SavedView[], k
   (kind === "project" ? suggestions.projects : kind === "label" ? suggestions.labels : views);
 
 /**
- * The favourites that exist here: the account's own, in OpenTodo's order, then those marked in Buddy.
+ * The favourites that exist here: the account's, in OpenTodo's order, then marks not moved there yet.
  * One that is missing, such as another workspace's, stays stored.
  */
-export function favouriteLists(suggestions: CaptureSuggestions, views: readonly SavedView[], choices: SidebarChoices, account: readonly string[]): Found[] {
-  return [...new Set([...account, ...choices.favourites])].flatMap((entry) => {
+export function favouriteLists(suggestions: CaptureSuggestions, views: readonly SavedView[], choices: SidebarChoices, account: readonly string[] | null): Found[] {
+  return [...new Set([...(account ?? []), ...choices.favourites])].flatMap((entry) => {
     const [kind, id] = [entry.slice(0, entry.indexOf(":")), entry.slice(entry.indexOf(":") + 1)];
     if (kind !== "project" && kind !== "label" && kind !== "view") return [];
     const item = listsOf(suggestions, views, kind).find((other) => other.id === id);

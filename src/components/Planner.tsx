@@ -36,7 +36,8 @@ import type { ObjectiveChange } from "./objectivesModel";
 import { useSectionDrag } from "./useSectionDrag";
 import { manualOrder, slotForStep, slotNear, type Slot, type Step } from "./reorderModel";
 import { editList, newLabel, newProject, newSection, renameSection, type ListForm as Form } from "./manageModel";
-import { favouriteIn, favouriteText, goesWith, listToken, pathText, pressFavourite, readSidebar, subProjects, writeSidebar, type Finding, type ListAction, type ListCounts, type ListRef, type SavedView, type SidebarChoices } from "./sidebarModel";
+import { deviceId } from "./deviceId";
+import { favouriteText, goesWith, isFavourite, listToken, marksToMove, pathText, pressFavourite, readSidebar, subProjects, writeSidebar, type Finding, type ListAction, type ListCounts, type ListRef, type SavedView, type SidebarChoices } from "./sidebarModel";
 import { formatDay, type TaskMenu } from "./TaskProperties";
 import { NotificationBell } from "./NotificationBell";
 import { TaskView } from "./TaskView";
@@ -63,8 +64,10 @@ type PlannerData = {
   list: TaskList | null;
   /** The saved views of the workspace shown. */
   views: SavedView[];
-  /** The account's own favourites, as "kind:id". */
-  favourites: string[];
+  /** The account's favourites, as "kind:id"; null when OpenTodo does not share them. */
+  favourites: string[] | null;
+  /** Whether the account could be read; without it, `favourites` says nothing. */
+  accountRead: boolean;
   schedule: Schedule;
   /** Empty when the account has no second workspace. */
   workspaces: WorkspaceInfo[];
@@ -303,6 +306,7 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
     setSidebar(next);
     writeSidebar(next);
   };
+  const showFavourites = (favourites: string[] | null) => setData((now) => now && { ...now, favourites });
   const [finding, setFinding] = useState<Finding | null>(isFinding(initialView) ? initialView : null);
   const [toggled, setToggled] = useState<ReadonlySet<string>>(readFolded);
   const [selected, setSelected] = useState<string | null>(null);
@@ -383,7 +387,7 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
         writeWorkspace(next.workspace);
       }
       rememberWorkspaces(next.workspaces, next.workspace);
-      setData(next);
+      setData((before) => (next.accountRead ? next : { ...next, favourites: before?.favourites ?? null }));
       lastRead.current = Date.now();
       setError("");
     } catch (reason) {
@@ -902,12 +906,41 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
   const editOpenList = () => {
     if (data && list && list.kind !== "view") setForm(editList(data.suggestions, list.kind, list.id));
   };
-  const starOf = (target: ListRef) => favouriteIn(sidebar, data?.favourites ?? [], target);
+  const starOf = (target: ListRef) => isFavourite(sidebar, data?.favourites ?? null, target);
   const star = (target: ListRef) => {
-    const next = pressFavourite(sidebar, data?.favourites ?? [], target);
-    if (next) chooseSidebar(next);
-    else setToast({ text: "This is a favourite of your OpenTodo account. Remove it in the web app." });
+    const entry = `${target.kind}:${target.id}`;
+    const key = `favourite:${entry}`;
+    if (!data || busy.has(key)) return;
+    const before = data.favourites;
+    const next = pressFavourite(sidebar, before, target);
+    chooseSidebar(next.choices);
+    if (!next.account) return;
+    showFavourites(next.account);
+    void act(key, async () => {
+      try {
+        await invoke("set_favourites", { entries: [entry], on: next.on, device: deviceId() });
+      } catch (reason) {
+        showFavourites(before);
+        throw reason;
+      }
+      return null;
+    }, "Could not change your favourites.");
   };
+  // Marks made here before OpenTodo shared its favourites become the account's. They are
+  // forgotten only once they are there; after a failure, the next Planner tries again.
+  const movingMarks = useRef(false);
+  useEffect(() => {
+    if (!data?.favourites || movingMarks.current) return;
+    const entries = marksToMove(data.suggestions, data.views, sidebar);
+    if (entries.length === 0) return;
+    movingMarks.current = true;
+    invoke("set_favourites", { entries, on: true, device: deviceId() }).then(async () => {
+      await load();
+      const now = readSidebar();
+      chooseSidebar({ ...now, favourites: now.favourites.filter((entry) => !entries.includes(entry)) });
+      movingMarks.current = false;
+    }).catch(() => undefined);
+  }, [data, sidebar, load]);
   const chooseFromMenu = (target: ListRef, action: ListAction) => {
     setListMenu(null);
     if (action === "favourite") star(target);
@@ -1426,7 +1459,7 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
           suggestions={everywhere ? null : data?.suggestions ?? null}
           counts={everywhere ? null : data?.counts ?? null}
           views={everywhere ? [] : data?.views ?? []}
-          favourites={data?.favourites ?? []}
+          favourites={data?.favourites ?? null}
           current={list}
           choices={sidebar}
           finding={finding}
@@ -1594,7 +1627,7 @@ export function Planner({ initialView, windowed = false, request = null, pinned,
                   <button
                     type="button"
                     className="planner-favourite"
-                    aria-pressed={starOf(list) !== null}
+                    aria-pressed={starOf(list)}
                     aria-label="Favourite"
                     title={`${favouriteText(starOf(list))} (f)`}
                     onClick={() => star(list)}

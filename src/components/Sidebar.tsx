@@ -92,8 +92,8 @@ function Finder({ suggestions, views, finding, onOpen, onClose }: {
 export function Sidebar({ suggestions, views, favourites: account, counts, current, choices, finding, onChoose, onOpen, onFinding, onNew, onMenu, onPlaceLabel, onPlaceProject, children }: {
   suggestions: CaptureSuggestions | null;
   views: readonly SavedView[];
-  /** The account's own favourites, from OpenTodo. */
-  favourites: readonly string[];
+  /** The account's favourites; null when OpenTodo does not share them. */
+  favourites: readonly string[] | null;
   counts: ListCounts | null;
   current: ListRef | null;
   choices: SidebarChoices;
