@@ -39,7 +39,7 @@ To have no shortcut for an action, choose **Remove**. It takes effect at once, f
 
 ## End-to-end encrypted accounts
 
-When encryption is on for your OpenTodo account, the server keeps your text only in encrypted form. Buddy asks for your **encryption passphrase or recovery key** after you connect, and then encrypts and decrypts on your computer, in the format OpenTodo's own apps use. The passphrase is never sent or stored.
+When encryption is on for your OpenTodo account, the server keeps your text only in encrypted form. Buddy asks for your **encryption passphrase or recovery key** after you connect, and then encrypts and decrypts on your computer, in the format OpenTodo's own apps use. The passphrase is never sent or stored. Changing an encrypted account from Buddy needs OpenTodo 1.13.0 or newer. Buddy stamps each encrypted text with the time it is written, so keep this computer's clock right.
 
 **Stay unlocked on this computer** keeps the account's key in your system's credential manager, next to the API token, so that Buddy does not ask again. Without it Buddy asks each time it starts. **Lock** in Settings forgets the key at once; signing out does too. Buddy cannot turn encryption on or off or change the passphrase; do that in OpenTodo.
 

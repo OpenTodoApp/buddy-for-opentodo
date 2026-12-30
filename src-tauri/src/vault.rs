@@ -65,6 +65,7 @@ pub struct Session {
 
 #[derive(Default)]
 struct Seen {
+    reads_v2: bool,
     /// Whether each project is the account's own, and so encrypted.
     projects: HashMap<String, bool>,
     /// The task of each comment and time entry listed.
@@ -284,6 +285,15 @@ impl Session {
 
     fn seen(&self) -> MutexGuard<'_, Seen> {
         self.seen.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Whether the server is known to be new enough for what Buddy writes.
+    pub fn reads_v2(&self) -> bool {
+        self.seen().reads_v2
+    }
+
+    pub fn learn_reads_v2(&self) {
+        self.seen().reads_v2 = true;
     }
 
     /// Whether the key must be compared with the account's record before it is used

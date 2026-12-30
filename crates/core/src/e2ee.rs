@@ -10,7 +10,9 @@
 //!
 //! The account key is random. The server holds it only wrapped (AES-KW), once under
 //! the passphrase and once under the recovery key. OpenTodo's clients read both
-//! formats and still write v1, so this does the same.
+//! formats and write v2, so this does too. From 1.34.1 their server refuses v1.
+//! The stamp is when the value is written, in Unix milliseconds: the server takes
+//! it as the time of that change.
 
 use std::fmt;
 
@@ -52,6 +54,8 @@ pub enum Error {
     /// The server's key record asks for something OpenTodo's clients refuse too.
     KeyRecord,
     TooLong,
+    /// The time to seal a value for is not one the format holds.
+    Stamp,
     /// The system gave no random numbers.
     Random,
 }
@@ -66,6 +70,7 @@ impl fmt::Display for Error {
                 "The server sent an encryption key record that Buddy does not accept."
             }
             Self::TooLong => "This text is too long to encrypt. Shorten it and try again.",
+            Self::Stamp => "This computer's date is not one OpenTodo accepts. Check the clock.",
             Self::Random => "The system could not provide the random numbers encryption needs.",
         })
     }
@@ -111,37 +116,50 @@ impl AccountKey {
         Aes256Gcm::new(&self.0.into())
     }
 
-    /// Encrypts one text for the one field that may hold it.
-    pub fn seal(&self, entity: &str, id: &str, field: &str, text: &str) -> Result<String, Error> {
-        if text.len() > MAX_TEXT_BYTES {
-            return Err(Error::TooLong);
-        }
-        let mut nonce = [0; NONCE_BYTES];
-        getrandom::fill(&mut nonce).map_err(|_| Error::Random)?;
-        self.seal_with_nonce(nonce, entity, id, field, text)
-    }
-
-    fn seal_with_nonce(
+    /// Encrypts one text for the one field that may hold it, as written at `stamp`.
+    pub fn seal(
         &self,
-        nonce: [u8; NONCE_BYTES],
+        stamp: u64,
         entity: &str,
         id: &str,
         field: &str,
         text: &str,
     ) -> Result<String, Error> {
+        if text.len() > MAX_TEXT_BYTES {
+            return Err(Error::TooLong);
+        }
+        let mut nonce = [0; NONCE_BYTES];
+        getrandom::fill(&mut nonce).map_err(|_| Error::Random)?;
+        self.seal_with_nonce(nonce, stamp, entity, id, field, text)
+    }
+
+    fn seal_with_nonce(
+        &self,
+        nonce: [u8; NONCE_BYTES],
+        stamp: u64,
+        entity: &str,
+        id: &str,
+        field: &str,
+        text: &str,
+    ) -> Result<String, Error> {
+        if !(1..=MAX_STAMP).contains(&stamp) {
+            return Err(Error::Stamp);
+        }
+        let stamp = stamp.to_be_bytes();
         let sealed = self
             .cipher()
             .encrypt(
                 &nonce.into(),
                 Payload {
                     msg: text.as_bytes(),
-                    aad: &place(entity, id, field),
+                    aad: &stamped_place(entity, id, field, &stamp),
                 },
             )
             .map_err(|_| Error::TooLong)?;
-        let mut body = nonce.to_vec();
+        let mut body = stamp.to_vec();
+        body.extend(nonce);
         body.extend(sealed);
-        Ok(format!("{PREFIX_V1}{}", URL_SAFE_NO_PAD.encode(body)))
+        Ok(format!("{PREFIX_V2}{}", URL_SAFE_NO_PAD.encode(body)))
     }
 
     /// Decrypts one value. A v2 value is authentic together with its stamp, but
@@ -166,17 +184,10 @@ impl AccountKey {
         let aad = if stamp.is_empty() {
             place(entity, id, field)
         } else {
-            let written = stamp
-                .iter()
-                .fold(0, |value, byte| value << 8 | u64::from(*byte));
-            if !(1..=MAX_STAMP).contains(&written) {
+            if !(1..=MAX_STAMP).contains(&number(stamp)) {
                 return Err(Error::Unreadable);
             }
-            let mut aad = b"opentodo/e2ee/v2\0".to_vec();
-            aad.extend(place(entity, id, field));
-            aad.push(0);
-            aad.extend(stamp);
-            aad
+            stamped_place(entity, id, field, stamp)
         };
         let text = self.decrypt(nonce, sealed, &aad)?;
         String::from_utf8(text).map_err(|_| Error::Unreadable)
@@ -229,6 +240,29 @@ pub fn is_encrypted_file(file: &[u8]) -> bool {
 
 fn place(entity: &str, id: &str, field: &str) -> Vec<u8> {
     format!("{entity}\0{id}\0{field}").into_bytes()
+}
+
+fn stamped_place(entity: &str, id: &str, field: &str, stamp: &[u8]) -> Vec<u8> {
+    let mut aad = b"opentodo/e2ee/v2\0".to_vec();
+    aad.extend(place(entity, id, field));
+    aad.push(0);
+    aad.extend(stamp);
+    aad
+}
+
+/// A big-endian number of at most eight bytes.
+fn number(bytes: &[u8]) -> u64 {
+    bytes
+        .iter()
+        .fold(0, |value, byte| value << 8 | u64::from(*byte))
+}
+
+/// When a v2 value says it was written.
+pub fn stamp_of(value: &str) -> Option<u64> {
+    let body = URL_SAFE_NO_PAD
+        .decode(value.strip_prefix(PREFIX_V2)?)
+        .ok()?;
+    body.get(..STAMP_BYTES).map(number)
 }
 
 /// What the server keeps of the account key: `GET /api/v1/encryption/keys`.
@@ -396,12 +430,18 @@ mod tests {
 
     #[test]
     fn reads_and_writes_the_known_values() {
+        // Version 1 is still read, and no longer written.
         for case in vectors()["content"].as_array().unwrap() {
             assert_eq!(open(case).unwrap(), text(case, "plaintext"));
+        }
+        for case in vectors()["contentV2"].as_array().unwrap() {
+            assert_eq!(open(case).unwrap(), text(case, "plaintext"));
             let nonce = hex(&case["nonce"]).try_into().unwrap();
+            let stamp = case["stamp"].as_u64().unwrap();
             let sealed = key(&case["key"])
                 .seal_with_nonce(
                     nonce,
+                    stamp,
                     text(case, "entity"),
                     text(case, "entityId"),
                     text(case, "field"),
@@ -409,9 +449,7 @@ mod tests {
                 )
                 .unwrap();
             assert_eq!(sealed, text(case, "value"));
-        }
-        for case in vectors()["contentV2"].as_array().unwrap() {
-            assert_eq!(open(case).unwrap(), text(case, "plaintext"));
+            assert_eq!(stamp_of(&sealed), Some(stamp));
         }
     }
 
@@ -437,14 +475,22 @@ mod tests {
     #[test]
     fn seals_with_a_new_nonce_each_time_and_within_the_limit() {
         let key = AccountKey([7; KEY_BYTES]);
-        let first = key.seal("task", "t1", "title", "Café 🦷").unwrap();
-        assert_ne!(first, key.seal("task", "t1", "title", "Café 🦷").unwrap());
+        let first = key.seal(1, "task", "t1", "title", "Café 🦷").unwrap();
+        assert_ne!(
+            first,
+            key.seal(1, "task", "t1", "title", "Café 🦷").unwrap()
+        );
         assert!(is_envelope(&first));
         assert_eq!(key.open("task", "t1", "title", &first).unwrap(), "Café 🦷");
         let long = "a".repeat(MAX_TEXT_BYTES);
-        assert!(key.seal("task", "t1", "title", &long).unwrap().len() < 65_534);
+        assert!(key.seal(1, "task", "t1", "title", &long).unwrap().len() < 65_534);
+        assert_eq!(key.seal(0, "task", "t1", "title", "a"), Err(Error::Stamp));
         assert_eq!(
-            key.seal("task", "t1", "title", &(long + "a")),
+            key.seal(MAX_STAMP + 1, "task", "t1", "title", "a"),
+            Err(Error::Stamp)
+        );
+        assert_eq!(
+            key.seal(1, "task", "t1", "title", &(long + "a")),
             Err(Error::TooLong)
         );
     }

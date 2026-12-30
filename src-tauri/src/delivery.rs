@@ -2,6 +2,8 @@
 //! is where its texts are sealed on the way out and opened on the way in, so that
 //! the rest of Buddy works with plain text and cannot send any by mistake.
 
+use std::time::{SystemTime, UNIX_EPOCH};
+
 use opentodo_core::e2ee::is_envelope;
 use reqwest::{header, Client, Method, Request, RequestBuilder, StatusCode};
 use serde_json::{json, Map, Value};
@@ -18,8 +20,13 @@ const MAX_ROW_BYTES: usize = 4 * 1024 * 1024;
 /// the server chooses the identifier that the encryption is bound to. It has the form
 /// of an encrypted value and opens with no key, because OpenTodo's web app encrypts
 /// readable text as soon as it sees it, and could write a readable placeholder over
-/// the name. It never changes: a repeated request must have the same content.
-const PLACEHOLDER: &str = "enc:v1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+/// the name. It never changes: a repeated request must have the same content. Its
+/// stamp is 1, the earliest there is, or the name written after it would lose.
+const PLACEHOLDER: &str = "enc:v2:AAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+/// The first OpenTodo whose apps read the values Buddy writes.
+const OLDEST_SERVER: (u32, u32) = (1, 13);
+const OLD_SERVER: &str = "Update OpenTodo to 1.13.0 or newer to change an end-to-end \
+     encrypted account from Buddy.";
 const REFUSED: &str =
     "Buddy cannot send this for an end-to-end encrypted account. Do it in OpenTodo.";
 const NO_FILES: &str = "OpenTodo does not take encrypted files or links from other apps yet. \
@@ -75,6 +82,7 @@ pub async fn deliver(
         }
         Some(session) => {
             call.check(&session).await?;
+            call.check_server(&session, request.method()).await?;
             call.send_sealed(&session, request, &path, reading).await
         }
     }
@@ -226,6 +234,39 @@ impl Call<'_> {
         Err(vault::LOCKED.into())
     }
 
+    /// An older server would keep a value under another time than its stamp, and
+    /// its apps could not read it.
+    async fn check_server(&self, session: &Session, method: &Method) -> Result<(), String> {
+        if *method == Method::GET || session.reads_v2() {
+            return Ok(());
+        }
+        let health = self.raw(self.request(Method::GET, "/health")).await?;
+        if health
+            .get("version")
+            .and_then(Value::as_str)
+            .and_then(release)
+            .is_some_and(|version| version < OLDEST_SERVER)
+        {
+            return Err(OLD_SERVER.into());
+        }
+        session.learn_reads_v2();
+        Ok(())
+    }
+
+    /// Sends what `build` makes for the time of writing. The server takes that time
+    /// as the change's own, so it may ask for the values to be sealed again: once.
+    async fn transmit_stamped(
+        &self,
+        build: impl Fn(u64) -> Result<Request, String>,
+    ) -> Result<Raw, String> {
+        let stamp = now();
+        let raw = self.transmit(build(stamp)?).await?;
+        match another_stamp(&raw) {
+            Some(stamp) => self.transmit(build(stamp)?).await,
+            None => Ok(raw),
+        }
+    }
+
     async fn send_sealed(
         &self,
         session: &Session,
@@ -259,14 +300,18 @@ impl Call<'_> {
             }
             Route::Create(entity) => return self.create(session, request, entity).await,
             Route::Change(entity, id) => {
-                let mut body = body_of(&request)?;
+                let body = body_of(&request)?;
                 if !sealed::has_content(entity, &body) || !self.is_own(session, entity, id).await? {
                     request
                 } else {
-                    sealed::seal(&session.key, entity, id, &mut body)?;
-                    let typed = has_field_text(&body);
-                    let raw = self.transmit(with_body(request, body)).await?;
-                    if typed && raw.status == StatusCode::BAD_REQUEST {
+                    let raw = self
+                        .transmit_stamped(|stamp| {
+                            let mut body = body.clone();
+                            sealed::seal(&session.key, stamp, entity, id, &mut body)?;
+                            Ok(with_body(copy_of(&request)?, body))
+                        })
+                        .await?;
+                    if refuses_field(&body, &raw) {
                         return Err(TYPED_FIELD.into());
                     }
                     return reply(raw, Some(session));
@@ -293,20 +338,27 @@ impl Call<'_> {
             }
             Route::Append(entity, id) => {
                 if self.is_own(session, entity, id).await? {
-                    let mut body = body_of(&request)?;
+                    let body = body_of(&request)?;
                     let text = |name: &str| body.get(name).and_then(Value::as_str);
                     let (Some(line), Some(text)) = (text("id"), text("text")) else {
                         return Err(REFUSED.into());
                     };
                     let place = format!("appends.{line}");
-                    let text = sealed::seal_text(&session.key, entity, id, &place, text)?;
-                    body.insert("text".into(), text.into());
-                    with_body(request, body)
+                    let raw = self
+                        .transmit_stamped(|stamp| {
+                            let sealed =
+                                sealed::seal_text(&session.key, stamp, entity, id, &place, text)?;
+                            let mut body = body.clone();
+                            body.insert("text".into(), sealed.into());
+                            Ok(with_body(copy_of(&request)?, body))
+                        })
+                        .await?;
+                    return reply(raw, Some(session));
                 } else {
                     request
                 }
             }
-            Route::ToTask(note) => self.to_task(session, request, note).await?,
+            Route::ToTask(note) => return self.to_task(session, request, note).await,
             Route::Split(task) => return self.split(session, request, task).await,
             Route::Attach(entity, id) => {
                 if self.is_own(session, entity, id).await? {
@@ -396,42 +448,48 @@ impl Call<'_> {
         // The server may have filed it elsewhere than asked.
         let own = matches!(entity, "project" | "label" | "objective")
             || self.is_own_row(session, entity, &row).await?;
-        self.finish(session, entity, &row, texts, own)
-            .await
-            .map_err(|error| {
-                format!("It was created, but its text was not saved: {error} Try again.")
-            })
+        self.finish(session, entity, &row, |stamp, id| {
+            let mut texts = texts.clone();
+            if own {
+                sealed::seal(&session.key, stamp, entity, id, &mut texts)?;
+            }
+            Ok(texts)
+        })
+        .await
+        .map_err(|error| format!("It was created, but its text was not saved: {error} Try again."))
     }
 
-    /// Writes the texts of a row just created.
+    /// Writes the texts of a row just created, which `seal` makes for a time of
+    /// writing and the row's identifier.
     async fn finish(
         &self,
         session: &Session,
         entity: &str,
         row: &Value,
-        mut texts: Map<String, Value>,
-        own: bool,
+        seal: impl Fn(u64, &str) -> Result<Map<String, Value>, String>,
     ) -> Result<Reply, String> {
         let id = row
             .get("id")
             .and_then(Value::as_str)
             .filter(|id| opentodo_api::valid_path_id(id))
             .ok_or("OpenTodo returned an invalid identifier.")?;
-        if own {
-            sealed::seal(&session.key, entity, id, &mut texts)?;
-        }
-        let typed = own && has_field_text(&texts);
         let path = format!("/{}/{id}", collection(entity));
-        let request = self
-            .request(Method::PATCH, &path)
-            .json(&texts)
-            .build()
-            .map_err(|_| "Could not prepare the request.")?;
-        let raw = self.transmit(request).await?;
+        let mut typed = Map::new();
+        let raw = self
+            .transmit_stamped(|stamp| {
+                self.request(Method::PATCH, &path)
+                    .json(&seal(stamp, id)?)
+                    .build()
+                    .map_err(|_| "Could not prepare the request.".into())
+            })
+            .await?;
         if raw.status.is_success() {
             return reply(raw, Some(session));
         }
-        if typed && raw.status == StatusCode::BAD_REQUEST {
+        if raw.status == StatusCode::BAD_REQUEST {
+            typed = seal(now(), id)?;
+        }
+        if refuses_field(&typed, &raw) {
             return Err(TYPED_FIELD.into());
         }
         Err(opentodo_api::describe_api_error(
@@ -450,7 +508,7 @@ impl Call<'_> {
         let mut body = body_of(&request)?;
         let texts = vault::take_texts(entity, &mut body);
         // Sealed once before anything is sent, so that a text too long creates nothing.
-        sealed::seal(&session.key, entity, "check", &mut texts.clone())?;
+        sealed::seal(&session.key, now(), entity, "check", &mut texts.clone())?;
         if entity == "comment" {
             body.insert("body".into(), PLACEHOLDER.into());
         }
@@ -459,7 +517,13 @@ impl Call<'_> {
             return reply(raw, None);
         }
         let row = parsed(&raw.body)?;
-        let finished = self.finish(session, entity, &row, texts, true).await;
+        let finished = self
+            .finish(session, entity, &row, |stamp, id| {
+                let mut texts = texts.clone();
+                sealed::seal(&session.key, stamp, entity, id, &mut texts)?;
+                Ok(texts)
+            })
+            .await;
         if finished.is_err() {
             let id = row.get("id").and_then(Value::as_str).unwrap_or_default();
             if opentodo_api::valid_path_id(id) {
@@ -477,26 +541,31 @@ impl Call<'_> {
         session: &Session,
         request: Request,
         note: &str,
-    ) -> Result<Request, String> {
-        let mut body = body_of(&request)?;
+    ) -> Result<Reply, String> {
+        let body = body_of(&request)?;
         let row = self.row("note", note).await?;
         refuse_waiting(&row)?;
         let task = body
             .get("task_id")
             .and_then(Value::as_str)
-            .ok_or("The note identifier is invalid.")?
-            .to_owned();
+            .ok_or("The note identifier is invalid.")?;
         let own = self.is_own_row(session, "note", &row).await?;
-        let mut texts = if own {
-            sealed::reseal(&session.key, "note", &row, "task", &task)?
-        } else {
-            vault::take_texts("note", &mut row.as_object().cloned().unwrap_or_default())
-        };
-        for name in ["title", "description"] {
-            texts.entry(name).or_insert_with(|| "".into());
-        }
-        body.extend(texts);
-        Ok(with_body(request, body))
+        let raw = self
+            .transmit_stamped(|stamp| {
+                let mut texts = if own {
+                    sealed::reseal(&session.key, stamp, "note", &row, "task", task)?
+                } else {
+                    vault::take_texts("note", &mut row.as_object().cloned().unwrap_or_default())
+                };
+                for name in ["title", "description"] {
+                    texts.entry(name).or_insert_with(|| "".into());
+                }
+                let mut body = body.clone();
+                body.extend(texts);
+                Ok(with_body(copy_of(&request)?, body))
+            })
+            .await?;
+        reply(raw, Some(session))
     }
 
     /// The server starts the new series without the texts it cannot seal for it.
@@ -528,7 +597,7 @@ impl Call<'_> {
             );
         }
         // Opened before anything is written: the series cannot be joined again.
-        let mut texts = sealed::reseal(&session.key, "task", &row, "task", "check")?;
+        let texts = sealed::reseal(&session.key, now(), "task", &row, "task", "check")?;
         let raw = self.transmit(request).await?;
         if !raw.status.is_success() {
             return reply(raw, None);
@@ -537,27 +606,69 @@ impl Call<'_> {
         if texts.is_empty() {
             return reply(raw, Some(session));
         }
-        let id = new.get("id").and_then(Value::as_str).unwrap_or_default();
-        texts = sealed::reseal(&session.key, "task", &row, "task", id)?;
-        // Already sealed: written as they are.
-        self.finish(session, "task", &new, texts, false)
-            .await
-            .map_err(|error| {
-                format!(
-                    "The dates were changed, but the text of the new series was not saved: {error}"
-                )
-            })
+        self.finish(session, "task", &new, |stamp, id| {
+            sealed::reseal(&session.key, stamp, "task", &row, "task", id)
+        })
+        .await
+        .map_err(|error| {
+            format!("The dates were changed, but the text of the new series was not saved: {error}")
+        })
     }
 }
 
-fn has_field_text(body: &Map<String, Value>) -> bool {
-    body.get("fields")
-        .and_then(Value::as_object)
-        .is_some_and(|fields| {
-            fields
-                .values()
-                .any(|value| value.as_str().is_some_and(is_envelope))
-        })
+/// Whether the server refused a request for an encrypted custom field in it.
+fn refuses_field(body: &Map<String, Value>, raw: &Raw) -> bool {
+    raw.status == StatusCode::BAD_REQUEST
+        && error_of(raw)["code"] != "clock_skew"
+        && body
+            .get("fields")
+            .and_then(Value::as_object)
+            .is_some_and(|fields| {
+                fields
+                    .values()
+                    .any(|value| value.as_str().is_some_and(|text| !text.is_empty()))
+            })
+}
+
+fn error_of(raw: &Raw) -> Value {
+    serde_json::from_slice::<Value>(&raw.body)
+        .map(|mut body| body["error"].take())
+        .unwrap_or_default()
+}
+
+/// The time the server asks the values to be sealed for again: after the one that
+/// is there, or its own when this computer's clock is ahead of it.
+fn another_stamp(raw: &Raw) -> Option<u64> {
+    if raw.status.is_success() {
+        return None;
+    }
+    let error = error_of(raw);
+    match error["code"].as_str()? {
+        "stale_ciphertext" => Some(now().max(error["currentTs"].as_u64()?.saturating_add(1))),
+        "clock_skew" => error["serverTime"].as_u64(),
+        _ => None,
+    }
+}
+
+/// Unix time in milliseconds; 0, which no value can be sealed for, before 1970.
+fn now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .ok()
+        .and_then(|since| u64::try_from(since.as_millis()).ok())
+        .unwrap_or_default()
+}
+
+/// The major and minor numbers of a version, when it has them.
+fn release(version: &str) -> Option<(u32, u32)> {
+    let mut parts = version.trim_start_matches('v').split(['.', '-', '+']);
+    Some((parts.next()?.parse().ok()?, parts.next()?.parse().ok()?))
+}
+
+fn copy_of(request: &Request) -> Result<Request, String> {
+    request
+        .try_clone()
+        .ok_or_else(|| "Could not prepare the request.".into())
 }
 
 /// Lines added from elsewhere are sealed for the row they wait in.
@@ -603,6 +714,8 @@ mod tests {
         sync::{Arc, Mutex},
     };
 
+    use opentodo_core::e2ee::stamp_of;
+
     use super::*;
 
     type Asked = Arc<Mutex<Vec<(String, Value)>>>;
@@ -616,6 +729,8 @@ mod tests {
             .iter()
             .map(|(route, status, body)| ((*route).to_owned(), *status, body.to_string()))
             .collect();
+        // A route listed again answers the next time it is asked.
+        let mut answers = answers;
         let asked = Asked::default();
         let kept = asked.clone();
         std::thread::spawn(move || {
@@ -638,10 +753,15 @@ mod tests {
                 }
                 let mut body = vec![0; length];
                 stream.read_exact(&mut body).unwrap();
-                let (status, answer) = answers
-                    .iter()
-                    .find(|(known, ..)| *known == route)
-                    .map_or((404, "{}"), |(_, status, body)| (*status, body));
+                let found = answers.iter().position(|(known, ..)| *known == route);
+                let (status, answer) = match found {
+                    Some(at) if answers[at + 1..].iter().any(|(known, ..)| *known == route) => {
+                        let (_, status, body) = answers.remove(at);
+                        (status, body)
+                    }
+                    Some(at) => (answers[at].1, answers[at].2.clone()),
+                    None => (404, "{}".to_owned()),
+                };
                 let body = serde_json::from_slice(&body).unwrap_or(Value::Null);
                 kept.lock().unwrap().push((route, body));
                 write!(
@@ -773,6 +893,7 @@ mod tests {
         assert_eq!(asked[0].1, json!({ "name": PLACEHOLDER }));
         // Readable text here would be encrypted, and written again, by the web app.
         assert!(is_envelope(PLACEHOLDER));
+        assert_eq!(stamp_of(PLACEHOLDER), Some(1));
         let key = &session().key;
         assert!(key.open("label", "l1", "name", PLACEHOLDER).is_err());
         let sealed = asked[1].1["name"].as_str().unwrap();
@@ -847,5 +968,61 @@ mod tests {
         assert!(is_envelope(asked[2].1["body"].as_str().unwrap()));
         assert_eq!(asked[3].0, "DELETE /comments/c1");
         assert!(!format!("{asked:?}").contains("Bring"));
+    }
+
+    #[tokio::test]
+    async fn a_value_the_server_finds_old_is_sealed_again_for_later() {
+        let current = now() + 60_000;
+        let stale = json!({ "error": { "code": "stale_ciphertext", "currentTs": current } });
+        let (origin, asked) = server(&[
+            ("GET /tasks/t1", 200, json!({ "id": "t1" })),
+            ("PATCH /tasks/t1", 409, stale),
+            ("PATCH /tasks/t1", 200, json!({ "id": "t1" })),
+        ]);
+        let session = session();
+        let body = json!({ "title": "Dentist" });
+        send(&origin, &session, Method::PATCH, "tasks/t1", body)
+            .await
+            .unwrap();
+        let asked = asked.lock().unwrap();
+        let sealed = asked[2].1["title"].as_str().unwrap();
+        assert_eq!(stamp_of(sealed), Some(current + 1));
+        assert_eq!(
+            session.key.open("task", "t1", "title", sealed).unwrap(),
+            "Dentist"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_clock_ahead_of_the_server_takes_its_time_once() {
+        let skew = json!({ "error": { "code": "clock_skew", "serverTime": 1000 } });
+        let (origin, asked) = server(&[
+            ("GET /notes/n1", 200, json!({ "id": "n1" })),
+            ("POST /notes/n1/append", 400, skew),
+        ]);
+        let body = json!({ "id": "a1", "text": "More" });
+        let sent = send(&origin, &session(), Method::POST, "notes/n1/append", body).await;
+        assert_eq!(sent.unwrap().status, StatusCode::BAD_REQUEST);
+        let asked = asked.lock().unwrap();
+        assert_eq!(asked.len(), 3, "read, sent, and sent once more");
+        assert_eq!(stamp_of(asked[2].1["text"].as_str().unwrap()), Some(1000));
+    }
+
+    #[tokio::test]
+    async fn an_old_server_is_read_but_not_written_to() {
+        let (origin, asked) = server(&[("GET /health", 200, json!({ "version": "1.12.4" }))]);
+        let call = Call {
+            client: Client::new(),
+            origin,
+            token: "ot_test",
+            max_bytes: MAX_ROW_BYTES,
+        };
+        let session = session();
+        call.check_server(&session, &Method::GET).await.unwrap();
+        assert!(asked.lock().unwrap().is_empty());
+        let written = call.check_server(&session, &Method::PATCH).await;
+        assert_eq!(written.err().as_deref(), Some(OLD_SERVER));
+        assert_eq!(release("v1.13.0"), Some(OLDEST_SERVER));
+        assert_eq!(release("dev"), None);
     }
 }
