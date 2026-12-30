@@ -6,6 +6,7 @@ test("forgets the account's choices and keeps this computer's preferences", () =
   const items = new Map([
     ["buddy.workspaces", "[]"],
     ["buddy.hiddenCalendars", "[]"],
+    ["buddy.device", "3f0c2c1e-5b0e-4c57-9a43-0d2f3f1f6a10"],
     ["buddy.weekStart", "1"],
     ["buddy.sidebar", JSON.stringify({ hidden: true, favourites: ["project:p1"], folded: ["p2"] })],
   ]);
