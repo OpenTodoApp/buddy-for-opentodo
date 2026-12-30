@@ -47,7 +47,7 @@ Choose **Attach**, paste, or drop files on the window: up to 10 files of 25 MB e
 
 Choose the microphone, or press **⌘⇧D**, and say the task as you would type it: "Call Ana tomorrow at 9 #Home". Press **⌘⇧D** again, or the microphone, and the words are written into the line, where OpenTodo reads them as usual. **Esc** drops the recording instead. Phrases can last up to a minute.
 
-The first time, your system asks to let Buddy use the microphone. The recording goes from Buddy to your OpenTodo server to be turned into text, which that server may do with a speech service it is set up with; Buddy keeps nothing. If your server has no speech to text, Buddy says so.
+The first time, your system asks to let Buddy use the microphone; Linux does not ask. The recording goes from Buddy to your OpenTodo server to be turned into text, which that server may do with a speech service it is set up with; Buddy keeps nothing. If your server has no speech to text, Buddy says so.
 
 ## Pin
 

@@ -1,16 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { recordedSeconds, recordingFormat, STOP_AFTER_MS } from "./dictationModel";
+import { microphoneProblem, recordedSeconds, recordingFormat, STOP_AFTER_MS } from "./dictationModel";
 
 export type Dictation = "idle" | "listening" | "sending";
-
-/** What to tell the person when the microphone cannot be used. */
-function microphoneProblem(reason: unknown): string {
-  const name = reason instanceof DOMException ? reason.name : "";
-  if (name === "NotAllowedError" || name === "SecurityError") return "Buddy cannot use the microphone. Allow it in your system's privacy settings.";
-  if (name === "NotFoundError") return "No microphone was found.";
-  return "The microphone could not be started.";
-}
 
 /**
  * Records one short phrase and turns it into text through the account's server. The audio goes to Rust

@@ -52,6 +52,12 @@ pub struct View {
     nested: bool,
 }
 
+impl View {
+    pub fn is_pinned(&self) -> bool {
+        self.pinned
+    }
+}
+
 fn text<'a>(value: &'a Value, key: &str) -> Option<&'a str> {
     value.get(key).and_then(Value::as_str)
 }
@@ -113,11 +119,9 @@ pub fn parse(response: &Value) -> Vec<View> {
 
 /// The account's favourites as the sidebar of the web app lists them: the stored entries
 /// in their order, then the pinned views they do not name. Whether a pinned view is one
-/// is up to the view, not to the entry. None from a server that does not send the field.
-pub fn favourites(stored: &Value, views: &[View]) -> Vec<String> {
-    let Some(stored) = stored.as_array() else {
-        return Vec::new();
-    };
+/// is up to the view, not to the entry. `None` when the server does not send the field.
+pub fn favourites(stored: &Value, views: &[View]) -> Option<Vec<String>> {
+    let stored = stored.as_array()?;
     let pinned = views.iter().filter(|view| view.pinned);
     let unpinned: HashSet<String> = views
         .iter()
@@ -125,7 +129,7 @@ pub fn favourites(stored: &Value, views: &[View]) -> Vec<String> {
         .map(|view| format!("view:{}", view.id))
         .collect();
     let mut seen = HashSet::new();
-    stored
+    let shown = stored
         .iter()
         .filter_map(Value::as_str)
         .filter(|entry| {
@@ -137,7 +141,8 @@ pub fn favourites(stored: &Value, views: &[View]) -> Vec<String> {
         .map(str::to_owned)
         .chain(pinned.map(|view| format!("view:{}", view.id)))
         .filter(|entry| !unpinned.contains(entry) && seen.insert(entry.clone()))
-        .collect()
+        .collect();
+    Some(shown)
 }
 
 /// What to say when the server does not give the tasks of a view that exists.
@@ -538,7 +543,7 @@ mod tests {
             7,
         ]);
         assert_eq!(
-            favourites(&stored, &views),
+            favourites(&stored, &views).unwrap(),
             [
                 "label:call",
                 "view:named",
@@ -547,8 +552,8 @@ mod tests {
                 "view:late"
             ]
         );
-        assert_eq!(favourites(&json!([]), &views).len(), 3);
-        assert!(favourites(&Value::Null, &views).is_empty());
+        assert_eq!(favourites(&json!([]), &views).unwrap().len(), 3);
+        assert_eq!(favourites(&Value::Null, &views), None);
     }
 
     #[test]

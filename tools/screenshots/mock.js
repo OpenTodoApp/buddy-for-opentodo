@@ -184,7 +184,8 @@ const WORKSPACES = [
   { id: "w3", name: "Family", color: "#16a34a", default: false, calendar: true, timeTracking: true, inbox: 1, today: 2 },
 ];
 const spaceOf = { Work: "w2", Design: "w2", "Release 2.0": "w2", Home: "w3", Family: "w3" };
-if (scene === "project" || scene === "clip-reorder" || scene === "clip-activity") localStorage.setItem("buddy.sidebar", JSON.stringify({ favourites: ["project:p1", "label:l1"] }));
+let favourites = [];
+if (scene === "project" || scene === "clip-reorder" || scene === "clip-activity") favourites = ["project:p1", "label:l1"];
 if (scene === "workspaces") localStorage.setItem("buddy.workspace", "w2");
 if (scene === "everywhere") localStorage.setItem("buddy.workspace", "all");
 const inSpaces = (data, wanted) => {
@@ -485,7 +486,7 @@ window.__TAURI_INTERNALS__ = {
       case "set_capture_position": return { position: args.position, available: true };
       case "whats_new_due": return scene === "whatsnew";
       case "set_planner_window": return args.enabled;
-      case "planner_load": return keepCompleted(structuredClone(inSpaces({ ...planner, focus: focus(), counts, views, favourites: [], schedule: calendarData(day(0), day(0)), list: args?.list ? (args.list.kind === "anytime" ? anytimeList() : args.list.kind === "view" ? viewList(args.list.id) : designList()) : null, calendar: args?.from ? calendarData(args.from, args.to) : null }, args?.workspace)));
+      case "planner_load": return keepCompleted(structuredClone(inSpaces({ ...planner, focus: focus(), counts, views, favourites, accountRead: true, schedule: calendarData(day(0), day(0)), list: args?.list ? (args.list.kind === "anytime" ? anytimeList() : args.list.kind === "view" ? viewList(args.list.id) : designList()) : null, calendar: args?.from ? calendarData(args.from, args.to) : null }, args?.workspace)));
       case "move_task": return { applied: true, task: { ...taskFor(args.taskId), due: args.date ?? args.expectedDue } };
       case "split_series": return { applied: true, seriesDue: `${args.from} ${args.time ?? "09:00"}` };
       case "change_date": return { applied: true, record: { id: "record", due: args.date }, seriesDue: null };

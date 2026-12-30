@@ -9,6 +9,7 @@ use reqwest::{header, Client, Method, Request, RequestBuilder, StatusCode};
 use serde_json::{json, Map, Value};
 
 use crate::{
+    favourites,
     opentodo_api::{self, Raw},
     sealed,
     vault::{self, Record, Route, Session},
@@ -295,6 +296,12 @@ impl Call<'_> {
                          other apps yet. Write it in OpenTodo."
                             .into(),
                     );
+                }
+                request
+            }
+            Route::Sync => {
+                if !favourites::only_favourites(body_of(&request)?.get("ops")) {
+                    return Err(REFUSED.into());
                 }
                 request
             }
@@ -853,6 +860,20 @@ mod tests {
         assert!(!vault::is_locked());
         assert_eq!(routes(&asked), [KEYS, "GET /tasks/t1", KEYS]);
         vault::leave();
+    }
+
+    #[tokio::test]
+    async fn the_sync_protocol_carries_favourites_and_no_text() {
+        let (origin, asked) = server(&[("POST /sync", 200, json!({ "applied": 1 }))]);
+        let ops = |entity: &str, field: &str, value: &str| json!({ "device": "buddy:1", "ops": [{ "entity": entity, "field": field, "value": value }] });
+        let list = ops("user_prefs", "favourites", "label:call");
+        let sent = send(&origin, &session(), Method::POST, "sync", list.clone()).await;
+        assert_eq!(sent.unwrap().value["applied"], 1);
+        let title = ops("task", "title", "Dentist");
+        assert!(send(&origin, &session(), Method::POST, "sync", title)
+            .await
+            .is_err());
+        assert_eq!(*asked.lock().unwrap(), [("POST /sync".to_owned(), list)]);
     }
 
     #[tokio::test]
