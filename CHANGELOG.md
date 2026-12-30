@@ -8,7 +8,7 @@ This changelog records user-visible changes. Releases follow [Semantic Versionin
 
 **Account**
 
-- **End-to-end encrypted accounts.** Connect as usual, then unlock the account with your encryption passphrase or recovery key. Buddy encrypts and decrypts on your computer, in the format of OpenTodo's own apps, and can keep the key in your system's credential manager or ask each time. The server does not read what you type in Quick Add unless you allow it: choose dates with the buttons, or turn that on in Settings. Attaching files and a few other things are not open to other apps on encrypted accounts yet; the [guide](guide/settings-and-privacy.md#end-to-end-encrypted-accounts) lists them ([#87](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/87)).
+- **End-to-end encrypted accounts.** Connect as usual, then unlock the account with your encryption passphrase or recovery key. Buddy encrypts and decrypts on your computer, in the format of OpenTodo's own apps (`enc:v2:`, which needs OpenTodo 1.13.0 or newer), and can keep the key in your system's credential manager or ask each time. The server does not read what you type in Quick Add unless you allow it: choose dates with the buttons, or turn that on in Settings. Attaching files and a few other things are not open to other apps on encrypted accounts yet; the [guide](guide/settings-and-privacy.md#end-to-end-encrypted-accounts) lists them ([#87](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/87)).
 
 **Planner**
 

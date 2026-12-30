@@ -296,19 +296,20 @@ fn name_records(tasks: &mut [Value]) {
 /// Encrypts the texts of a body for the one row they are written to.
 pub fn seal(
     key: &AccountKey,
+    stamp: u64,
     entity: &str,
     id: &str,
     body: &mut Map<String, Value>,
 ) -> Result<(), String> {
     for field in content_fields(entity) {
         if let Some(value) = body.get_mut(*field) {
-            seal_value(key, entity, id, field, value)?;
+            seal_value(key, stamp, entity, id, field, value)?;
         }
     }
     if entity == "task" {
         if let Some(fields) = body.get_mut("fields").and_then(Value::as_object_mut) {
             for (field, value) in fields.iter_mut().filter(|(_, value)| value.is_string()) {
-                seal_value(key, entity, id, &format!("fields.{field}"), value)?;
+                seal_value(key, stamp, entity, id, &format!("fields.{field}"), value)?;
             }
         }
     }
@@ -318,6 +319,7 @@ pub fn seal(
 /// An empty value says nothing and stays as it is, which is also how it clears a field.
 fn seal_value(
     key: &AccountKey,
+    stamp: u64,
     entity: &str,
     id: &str,
     field: &str,
@@ -330,12 +332,13 @@ fn seal_value(
         Value::Object(_) if OBJECTS.contains(&field) => value.to_string(),
         _ => return Err("This text cannot be encrypted.".into()),
     };
-    *value = Value::String(seal_text(key, entity, id, field, &text)?);
+    *value = Value::String(seal_text(key, stamp, entity, id, field, &text)?);
     Ok(())
 }
 
 pub fn seal_text(
     key: &AccountKey,
+    stamp: u64,
     entity: &str,
     id: &str,
     field: &str,
@@ -348,7 +351,7 @@ pub fn seal_text(
                 .into(),
         );
     }
-    key.seal(entity, id, field, text)
+    key.seal(stamp, entity, id, field, text)
         .map_err(|error| error.to_string())
 }
 
@@ -356,6 +359,7 @@ pub fn seal_text(
 /// Every one must open: a copy never leaves a text behind silently.
 pub fn reseal(
     key: &AccountKey,
+    stamp: u64,
     entity: &str,
     row: &Value,
     new_entity: &str,
@@ -371,9 +375,9 @@ pub fn reseal(
             let text = key.open(entity, id, field, sealed).map_err(|_| {
                 "Part of this text could not be decrypted, so it cannot be copied.".to_owned()
             })?;
-            value = Value::String(seal_text(key, new_entity, new_id, field, &text)?);
+            value = Value::String(seal_text(key, stamp, new_entity, new_id, field, &text)?);
         } else {
-            seal_value(key, new_entity, new_id, field, &mut value)?;
+            seal_value(key, stamp, new_entity, new_id, field, &mut value)?;
         }
         if !value.is_null() && value != "" {
             copy.insert((*field).to_owned(), value);
@@ -397,7 +401,7 @@ mod tests {
     }
 
     fn sealed(entity: &str, id: &str, field: &str, text: &str) -> String {
-        key().seal(entity, id, field, text).unwrap()
+        key().seal(1, entity, id, field, text).unwrap()
     }
 
     #[test]
@@ -500,7 +504,7 @@ mod tests {
         });
         let body = body.as_object_mut().unwrap();
         assert!(has_content("task", body));
-        seal(&key(), "task", "t1", body).unwrap();
+        seal(&key(), 1, "task", "t1", body).unwrap();
         let written = Value::Object(body.clone()).to_string();
         assert!(!written.contains("Dentist") && !written.contains("Blue"));
         assert!(!written.contains("kind"));
@@ -534,7 +538,7 @@ mod tests {
     #[test]
     fn never_writes_the_stand_in_for_an_unreadable_text() {
         let mut body = json!({ "description": format!("Edited {UNREADABLE}") });
-        assert!(seal(&key(), "note", "n1", body.as_object_mut().unwrap()).is_err());
+        assert!(seal(&key(), 1, "note", "n1", body.as_object_mut().unwrap()).is_err());
     }
 
     #[test]
@@ -545,7 +549,7 @@ mod tests {
             "description": "Not yet encrypted",
             "notes_doc": sealed("note", "n1", "notes_doc", "doc"),
         });
-        let mut copy = Value::Object(reseal(&key(), "note", &row, "task", "t1").unwrap());
+        let mut copy = Value::Object(reseal(&key(), 1, "note", &row, "task", "t1").unwrap());
         assert_eq!(
             key().open(
                 "task",
@@ -559,6 +563,6 @@ mod tests {
         open(&key(), &mut copy);
         assert_eq!(copy["title"], "Plan");
         assert_eq!(copy["description"], "Not yet encrypted");
-        assert!(reseal(&other_key(), "note", &row, "task", "t1").is_err());
+        assert!(reseal(&other_key(), 1, "note", &row, "task", "t1").is_err());
     }
 }
