@@ -6,6 +6,17 @@ export function recordingFormat(supports: (type: string) => boolean): string | n
   return FORMATS.find(supports) ?? null;
 }
 
+/**
+ * What to tell the person when the microphone cannot be used. WebKitGTK reports a computer without one
+ * as an `OverconstrainedError`, which is not a `DOMException` everywhere, so only the name counts.
+ */
+export function microphoneProblem(reason: unknown): string {
+  const name = typeof reason === "object" && reason !== null && "name" in reason ? reason.name : "";
+  if (name === "NotAllowedError" || name === "SecurityError") return "Buddy cannot use the microphone. Allow it in your system's privacy settings.";
+  if (name === "NotFoundError" || name === "OverconstrainedError") return "No microphone was found.";
+  return "The microphone could not be started.";
+}
+
 /** The server takes phrases of up to a minute; Buddy stops a little before. */
 export const STOP_AFTER_MS = 55_000;
 
