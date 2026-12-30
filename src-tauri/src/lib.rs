@@ -64,6 +64,8 @@ use std::{collections::HashSet, sync::Mutex};
 
 use opentodo_api::Owner;
 use serde::Serialize;
+#[cfg(target_os = "linux")]
+use tauri::webview::{PermissionKind, PermissionResponse};
 use tauri::{
     ipc::{InvokeBody, Request},
     AppHandle, Manager, State, WebviewWindow,
@@ -682,6 +684,15 @@ pub fn run() {
     let builder = builder.plugin(tauri_plugin_single_instance::init(|app, args, _| {
         opened_again(app, &args);
     }));
+
+    // WebKitGTK refuses the microphone unless the app answers for it, where
+    // macOS and Windows ask the person. Only Quick Add records, and only while
+    // someone dictates.
+    #[cfg(target_os = "linux")]
+    let builder = builder.on_permission_request(|webview, kind| match kind {
+        PermissionKind::Microphone if webview.label() == "capture" => PermissionResponse::Allow,
+        _ => PermissionResponse::Default,
+    });
 
     let builder = builder
         .plugin(tauri_plugin_opener::init())

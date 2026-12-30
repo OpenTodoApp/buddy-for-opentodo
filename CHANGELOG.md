@@ -20,6 +20,7 @@ This changelog records user-visible changes. Releases follow [Semantic Versionin
 
 ### Fixed
 
+- On Linux, dictating in Quick Add can use the microphone. When there is none, Buddy says so.
 - On Windows, Buddy starts again after Quick Add is given a shortcut with the Windows key. The tray menu shows no shortcut for such a combination, and nothing needs to be deleted or set again.
 - In a long note beside a project's tasks, the formatting bar no longer covers **Open in Notes** and the close button when you scroll.
 - In a small window, the Planner's sidebar scrolls instead of cutting its last entries, Notes keeps the note readable beside its calendar, and the calendar's days, subtitle, and key hints are no longer cut off.
