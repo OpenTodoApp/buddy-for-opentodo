@@ -12,7 +12,7 @@ This changelog records user-visible changes. Releases follow [Semantic Versionin
 
 **Planner**
 
-- **Your favourites from OpenTodo.** The projects, labels, and list views you marked as favourites in the OpenTodo web app now come first under Favourites in the Planner's sidebar, in the same order. The ones you marked in Buddy stay below them. You still add and remove OpenTodo's own in the web app. Needs OpenTodo 1.33 or newer on your server ([#304](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/304)).
+- **One list of favourites.** Favourites in the Planner's sidebar are now those of your OpenTodo account, in the same order as in the web app. The star, `f`, and the sidebar's menu add and remove them there, so a change shows in both. The ones you had marked in Buddy move to your account. With an older server, or a token limited to some workspaces, they stay on this computer as before. Needs OpenTodo 1.33 or newer on your server ([#304](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/304)).
 
 **Desktop**
 
@@ -21,10 +21,11 @@ This changelog records user-visible changes. Releases follow [Semantic Versionin
 ### Fixed
 
 - Quick Add keeps the start time of a line such as "start friday 9am" and the time sector of one such as "this week". The preview showed them, but the task was created without them ([#342](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/342)).
-- On Linux, dictating in Quick Add can use the microphone. When there is none, Buddy says so.
+- On Linux, dictating in Quick Add can use the microphone. When there is none, Buddy says so. On Ubuntu 24.04, recording starts but can still end with "Nothing was recorded." ([details](guide/quick-add.md#dictate)).
 - On Windows, Buddy starts again after Quick Add is given a shortcut with the Windows key. The tray menu shows no shortcut for such a combination, and nothing needs to be deleted or set again.
 - In a long note beside a project's tasks, the formatting bar no longer covers **Open in Notes** and the close button when you scroll.
 - In a small window, the Planner's sidebar scrolls instead of cutting its last entries, Notes keeps the note readable beside its calendar, and the calendar's days, subtitle, and key hints are no longer cut off.
+- A right click no longer opens a browser's menu with Back, Forward, and Reload. In text fields and on selected text, the menu with Cut, Copy, Paste, and Select All stays.
 
 ## [0.13.0] - 2026-12-30
 

@@ -15,6 +15,7 @@ mod digest;
 mod dock_icon;
 mod email_inbox;
 mod export;
+mod favourites;
 mod file_drop;
 mod habit_board;
 mod habit_page;
@@ -887,6 +888,7 @@ pub fn run() {
             habit_page::graduate_habit,
             habit_page::stop_habit,
             habit_page::delete_habit,
+            favourites::set_favourites,
             objectives::list_objectives,
             objectives::change_objective,
             trash::trash_list,

@@ -112,7 +112,7 @@ Tokens and keys are sent to your server and nowhere else. Buddy does not keep th
 
 Under **OpenTodo account**, a line says whether the server answers, which version it reports, and how long it took. Buddy asks your server's health address (`/api/v1/health`) when Settings opens and when you press **Check again**. Your token goes with the request, because OpenTodo tells its version only to someone signed in; no task is sent.
 
-**Sign out…** under **OpenTodo account** removes the token and the account from this computer, after a confirmation. It also forgets the server address, the Favourites marked in Buddy, the workspace shown, and the folded and hidden items; preferences such as shortcuts and the week start stay. The token itself keeps working until you revoke it in OpenTodo under **Settings → Integrations → API tokens**.
+**Sign out…** under **OpenTodo account** removes the token and the account from this computer, after a confirmation. It also forgets the server address, the Favourites kept on this computer, the workspace shown, and the folded and hidden items; preferences such as shortcuts and the week start stay. The token itself keeps working until you revoke it in OpenTodo under **Settings → Integrations → API tokens**.
 
 ## What's new
 
@@ -131,7 +131,8 @@ After an update, Buddy shows once what changed, with a short silent clip for eac
 | Server address and settings | Small files in the app's configuration folder |
 | Calendar choices: last view, hidden calendars, what is shown and its colours, length of the Plan, week start, length of a day | The app's web view storage |
 | Workspace choice: the one last shown, or All workspaces | The app's web view storage |
-| Sidebar choices and the Favourites marked in Buddy (identifiers of projects, labels, and views) | The app's web view storage |
+| Sidebar choices, and Favourites that are not in your account (identifiers of projects, labels, and views) | The app's web view storage |
+| A random identifier of this installation, sent to your server when you change a favourite | The app's web view storage |
 | Tasks, projects, labels, search results, calendar events | In memory only; project and label names for up to five minutes after they are read |
 | Unsaved note or text | In memory only; quitting discards it |
 

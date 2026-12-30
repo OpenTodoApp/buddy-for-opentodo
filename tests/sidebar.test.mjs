@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { favouriteIn, favouriteLists, favouriteText, findLists, goesWith, isFavourite, listActions, listToken, pathText, pressFavourite, projectTree, siblingIds, toggleFavourite } from "../src/components/sidebarModel.ts";
+import { favouriteLists, favouriteText, findLists, goesWith, isFavourite, listActions, listToken, marksToMove, pathText, pressFavourite, projectTree, siblingIds } from "../src/components/sidebarModel.ts";
 import { chordStep } from "../src/components/shortcuts.ts";
 
 const project = (id, name, parentId = null) => ({ id, name, parentId, color: null });
@@ -46,36 +46,35 @@ test("g reaches the lists", () => {
   assert.equal(chordStep(true, { key: "p" }).to, undefined);
 });
 
-test("keeps favourites in the order added and skips those that are not here", () => {
-  const none = { favourites: [] };
-  const added = toggleFavourite(toggleFavourite(none, { kind: "label", id: "c" }), { kind: "project", id: "h" });
-  assert.deepEqual(added.favourites, ["label:c", "project:h"]);
-  assert.equal(isFavourite(added, { kind: "project", id: "h" }), true);
-  const stored = { favourites: [...added.favourites, "project:elsewhere", "view:v", "view:gone", "nonsense"] };
-  assert.deepEqual(favouriteLists(suggestions, views, stored, []).map((item) => item.name), ["call", "Home", "Deep work today"]);
-  assert.deepEqual(toggleFavourite(added, { kind: "label", id: "c" }).favourites, ["project:h"]);
+const label = { kind: "label", id: "c" };
+const home = { kind: "project", id: "h" };
+
+test("keeps favourites here, in the order added, while the server does not share its own", () => {
+  const first = pressFavourite({ favourites: [] }, null, label);
+  const added = pressFavourite(first.choices, null, home);
+  assert.deepEqual(added, { on: true, choices: { favourites: ["label:c", "project:h"] }, account: null });
+  assert.equal(isFavourite(added.choices, null, home), true);
+  assert.deepEqual(pressFavourite(added.choices, null, label), { on: false, choices: { favourites: ["project:h"] }, account: null });
 });
 
-test("shows the account's favourites first and each list once", () => {
-  const choices = { favourites: ["project:h", "label:c"] };
-  const account = ["view:v", "label:c", "project:elsewhere", "project:w"];
+test("shows the account's favourites first, each list once, and skips those that are not here", () => {
+  const choices = { favourites: ["project:h", "label:c", "view:gone", "nonsense"] };
+  const account = ["view:v", "note:n", "label:c", "project:elsewhere", "project:w"];
   assert.deepEqual(favouriteLists(suggestions, views, choices, account).map((item) => item.name), ["Deep work today", "call", "Work", "Home"]);
-  const where = (kind, id) => favouriteIn(choices, account, { kind, id });
-  assert.deepEqual([where("label", "c"), where("project", "h"), where("project", "d")], ["opentodo", "buddy", null]);
-  assert.equal(favouriteText(where("label", "c")), "Favourite in OpenTodo");
+  assert.deepEqual(favouriteLists(suggestions, views, choices, null).map((item) => item.name), ["Home", "call"]);
 });
 
-test("leaves the account's favourites alone and still toggles Buddy's own", () => {
-  const choices = { favourites: ["label:c", "project:h"] };
-  const [both, own, neither] = [{ kind: "label", id: "c" }, { kind: "project", id: "h" }, { kind: "project", id: "d" }];
-  const account = ["label:c", "view:v"];
-  assert.equal(pressFavourite(choices, account, both), null);
-  assert.equal(pressFavourite(choices, account, { kind: "view", id: "v" }), null);
-  assert.deepEqual(choices.favourites, ["label:c", "project:h"]);
-  assert.deepEqual(pressFavourite(choices, account, own).favourites, ["label:c"]);
-  assert.deepEqual(pressFavourite(choices, account, neither).favourites, ["label:c", "project:h", "project:d"]);
-  // Once it is no longer one in OpenTodo, the mark made in Buddy can go too.
-  assert.deepEqual(pressFavourite(choices, [], both).favourites, ["project:h"]);
+test("changes the account's favourites once the server shares them", () => {
+  const account = ["note:n", "label:c"];
+  assert.deepEqual(pressFavourite({ favourites: [] }, account, home), { on: true, choices: { favourites: [] }, account: ["note:n", "label:c", "project:h"] });
+  assert.deepEqual(pressFavourite({ favourites: [] }, account, label), { on: false, choices: { favourites: [] }, account: ["note:n"] });
+  // A mark that has not moved yet goes with it, or it would come back.
+  assert.deepEqual(pressFavourite({ favourites: ["label:c", "project:h"] }, account, label), { on: false, choices: { favourites: ["project:h"] }, account: ["note:n"] });
+  assert.deepEqual([favouriteText(false), favouriteText(true)], ["Add to Favourites", "Remove from Favourites"]);
+});
+
+test("moves only the marks of lists that are here", () => {
+  assert.deepEqual(marksToMove(suggestions, views, { favourites: ["project:elsewhere", "label:c", "view:gone", "view:v"] }), ["label:c", "view:v"]);
 });
 
 test("lists a project with the others under its parent, in order", () => {
