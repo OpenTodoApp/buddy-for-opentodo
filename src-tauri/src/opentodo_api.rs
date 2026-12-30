@@ -28,6 +28,8 @@ const TASK_FIELDS: &[&str] = &[
     "due",
     "deadline",
     "start",
+    "start_time",
+    "sector",
     "evening",
     "day_part",
     "energy",
@@ -3256,6 +3258,23 @@ mod tests {
         assert!(body.get("reminders").is_none());
         assert!(body.get("links").is_none());
         assert!(body.get("unknown_future_field").is_none());
+    }
+
+    #[test]
+    fn task_body_keeps_the_start_time_and_the_sector() {
+        let body = |fields: serde_json::Value| {
+            let parsed = json!({ "title": "Write report", "fields": fields });
+            serde_json::Value::Object(task_create_body(&parsed).unwrap().1)
+        };
+        assert_eq!(
+            body(json!({ "start": "2026-12-05", "start_time": "09:00" })),
+            json!({ "title": "Write report", "start": "2026-12-05", "start_time": "09:00" })
+        );
+        assert_eq!(
+            body(json!({ "sector": "2026-W51" })),
+            json!({ "title": "Write report", "sector": "2026-W51" })
+        );
+        assert_eq!(body(json!({})), json!({ "title": "Write report" }));
     }
 
     #[test]
