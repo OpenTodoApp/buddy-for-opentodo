@@ -92,7 +92,7 @@ export function saveDraft(id: string, save: Saver, read: Reader): Promise<Saved 
 /** A file that could not be attached, kept with its key for another try. */
 export type UnsentFile = { file: Attachment; reason: string };
 
-/** Files that could not be attached, by note, and new notes that could not be created once they were left. */
+/** Files that could not be attached, by note, and new notes that could not be created, by key. */
 const unsent = new Map<string, UnsentFile[]>();
 const unmade = new Map<string, FreshNote>();
 /** What is being sent: notes by ID, and drafts by key. */
@@ -138,6 +138,7 @@ export function takeUnsent(noteId: string): Attachment[] {
 }
 
 export const unmadeNotes = (): FreshNote[] => [...unmade.values()];
+export const unmadeNote = (key: string): FreshNote | undefined => unmade.get(key);
 export function keepUnmade(draft: FreshNote, since: number): void {
   if (since !== account) return;
   unmade.set(draft.key, draft);

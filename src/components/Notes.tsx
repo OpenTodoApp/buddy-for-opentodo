@@ -7,7 +7,7 @@ import { MarkdownEditor } from "./LazyMarkdownEditor";
 import type { MarkdownEditorHandle } from "./MarkdownEditor";
 import { findNoteLinks } from "./noteLinks";
 import { peekNote, readNoteAgain, saveNoteText } from "./noteIo";
-import { anyUnsaved, draftOf, dropDraft, dropUnmade, editDraft, filesAccount, isSending, isUnsaved, keepUnmade, keepUnsent, saveDraft, takeUnsent, unmadeNotes, unsentFiles, watchDrafts, whileSending, type UnsentFile } from "./noteDrafts";
+import { anyUnsaved, draftOf, dropDraft, dropUnmade, editDraft, filesAccount, isSending, isUnsaved, keepUnmade, keepUnsent, saveDraft, takeUnsent, unmadeNote, unmadeNotes, unsentFiles, watchDrafts, whileSending, type UnsentFile } from "./noteDrafts";
 import { FormattingBar } from "./FormattingBar";
 import { Journal, type JournalHandle } from "./Journal";
 import type { CaptureSuggestions } from "./captureSuggestions";
@@ -161,6 +161,13 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
   /** The key of the draft on screen, and of the one being created. */
   const drafting = useRef<string | null>(null);
   drafting.current = fresh?.key ?? null;
+  // One that could not be created is kept as it is now, for when it is left.
+  useEffect(() => {
+    if (fresh && unmadeNote(fresh.key)) keepUnmade(fresh, filesAccount());
+  }, [fresh]);
+  // A new note and its files do not move to another account.
+  const account = filesAccount();
+  useEffect(() => setFresh(null), [account]);
   /** The notes made here, by the key of their draft, for files still being read when it was created. */
   const made = useRef(new Map<string, Promise<string | null>>());
   /** The note just moved to the Trash, until it is brought back or another action. */
@@ -337,11 +344,14 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
     // A draft may have become a note, or gone away, while its files were read.
     const noteId = "note" in target ? target.note : await made.current.get(target.draft);
     const draft = !noteId && "draft" in target ? target.draft : null;
-    if (draft && drafting.current !== draft) return onMessage("The files were not attached, because the new note was discarded.", true);
-    const waiting = fittingFiles(files, MAX_ATTACHMENTS - (draft ? fresh?.files.length ?? 0 : 0)).map(waitingFile);
+    // Left before it could be created, it still takes them.
+    const left = draft && drafting.current !== draft ? unmadeNote(draft) : undefined;
+    if (draft && drafting.current !== draft && !left) return onMessage("The files were not attached, because the new note was discarded.", true);
+    const waiting = fittingFiles(files, MAX_ATTACHMENTS - (draft ? (left ?? fresh)?.files.length ?? 0 : 0)).map(waitingFile);
     const limited = failed > 0 || waiting.length < files.length;
     if (noteId) return void attachFiles(noteId, waiting, limited);
-    if (waiting.length > 0) setFresh((open) => (open?.key === draft ? { ...open, files: [...open.files, ...waiting] } : open));
+    if (left) keepUnmade({ ...left, files: [...left.files, ...waiting] }, filesAccount());
+    else if (waiting.length > 0) setFresh((open) => (open?.key === draft ? { ...open, files: [...open.files, ...waiting] } : open));
     if (limited) onMessage(`Some files were not attached. ${LIMIT_MESSAGE}`, true);
   };
   const takeFilesRef = useRef(takeFiles);
@@ -406,25 +416,25 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
   const openUnmade = (draft: FreshNote) => {
     setTrashed(null);
     setEmptyDay(null);
-    dropUnmade(draft.key);
     setFresh(draft);
   };
 
   const createNote = async (draft: FreshNote) => {
     if (isSending(draft.key)) return;
     const since = filesAccount();
-    await whileSending(draft.key, () => sendNote(draft, since)).catch((reason) => {
-      onMessage(String(reason), true);
-      // One that was left meanwhile waits in the list, with its files.
-      if (drafting.current !== draft.key) keepUnmade(draft, since);
-    });
+    await whileSending(draft.key, () => sendNote(draft, since)).catch((reason) => onMessage(String(reason), true));
   };
 
   const sendNote = async (draft: FreshNote, since: number) => {
     const title = freshTitle(draft);
     const adding = invoke<string>("add_note", { title, projectId: draft.projectId, labels: draft.labels, idempotencyKey: draft.key });
-    made.current.set(draft.key, adding.catch(() => null));
+    made.current.set(draft.key, adding.catch(() => {
+      // It waits in the list with its files once it is left.
+      keepUnmade(draft, since);
+      return null;
+    }));
     const id = await adding;
+    dropUnmade(draft.key);
     await read();
     // It is there even when the list could not be read again, and so are files that still wait.
     setList((all) => (!all || all.notes.some((item) => item.id === id) ? all : {
@@ -868,7 +878,7 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
                 <button type="button" onClick={() => void (trashed.shelved ? shelve({ id: trashed.id, title: trashed.title } as NoteRow, false, true) : restore(trashed.id, trashed.taskId))}>Undo</button>
               </p>
             )}
-            {unmadeNotes().map((item) => (
+            {unmadeNotes().filter((item) => item.key !== fresh?.key && !isSending(item.key)).map((item) => (
               <p className="note-trashed" role="alert" key={item.key}>
                 <span title={freshTitle(item)}>“{freshTitle(item)}” was not created.</span>
                 <button type="button" onClick={() => openUnmade(item)}>Open</button>
@@ -903,7 +913,10 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
                   onFiles={(files) => void takeFiles(files)}
                   onChange={setFresh}
                   onCreate={() => void createNote(fresh)}
-                  onDiscard={() => setFresh(null)}
+                  onDiscard={() => {
+                    dropUnmade(fresh.key);
+                    setFresh(null);
+                  }}
                 />
               )}
               {emptyDay && !fresh && (

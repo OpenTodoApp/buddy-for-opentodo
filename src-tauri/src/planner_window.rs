@@ -120,6 +120,16 @@ fn run_in(window: &WebviewWindow, event: &str) {
     let _ = window.eval(format!("window.dispatchEvent(new Event('{event}'));"));
 }
 
+/// Tells the windows with notes that another account takes over, so that files
+/// still waiting for a note are not sent to it.
+pub fn announce_account(app: &AppHandle) {
+    for label in ["capture", LABEL] {
+        if let Some(window) = app.get_webview_window(label) {
+            run_in(&window, "buddy-for-opentodo-account");
+        }
+    }
+}
+
 /// Brings the window forward, making it first if needed. A view is shown when
 /// one is asked for; otherwise the window stays where it was.
 pub fn open(app: &AppHandle, view: Option<&str>) -> Result<(), String> {

@@ -1,7 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useCallback, useEffect, useState } from "react";
 import type { AccountStatus } from "./accountStatus";
-import { forgetFiles } from "./noteDrafts";
 import { ServerConnection } from "./ServerConnection";
 import { UnlockAccount } from "./UnlockAccount";
 
@@ -26,8 +25,6 @@ export function AccountPage({ onConnected }: { onConnected: (message: string) =>
   return (
     <ServerConnection
       onConnected={() => {
-        // It may be another account.
-        forgetFiles();
         void read().then((status) => {
           if (status?.locked) setOther(false);
           else onConnected("Account connected.");
