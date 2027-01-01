@@ -322,6 +322,8 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
     const pasted = (event: ClipboardEvent) => {
       const files = [...(event.clipboardData?.files ?? [])];
       if (files.length === 0 || (event.target instanceof Element && event.target.closest("dialog, [role=dialog]"))) return;
+      // Text copied from an office program brings a picture of itself along; the text is what was meant.
+      if (["text/plain", "text/html"].every((type) => event.clipboardData?.getData(type).trim())) return;
       event.preventDefault();
       event.stopImmediatePropagation();
       takeFilesRef.current(files);
