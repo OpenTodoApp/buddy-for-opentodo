@@ -14,6 +14,7 @@ import type { AccountStatus } from "./accountStatus";
 import { Choice } from "./Choice";
 import { displayShortcut, IS_LINUX, IS_MAC } from "./platform";
 import { showWhatsNew } from "./WhatsNew";
+import { DICTATION_LANGUAGES, readDictationLanguage, writeDictationLanguage, type DictationLanguage } from "./dictationSettings";
 import { readNoteView, writeNoteView, type NoteView } from "./noteSettings";
 import { DAY_HOURS, readDayHours, readFirstDay, writeDayHours, writeFirstDay, type FirstDay } from "./calendarSettings";
 import { type UpdateStatus, useUpdateStatus } from "./useUpdateStatus";
@@ -279,6 +280,11 @@ export function DesktopPreferences({ onChangeAccount, onSignedOut }: { onChangeA
   }
 
   const [firstDay, setFirstDay] = useState(readFirstDay);
+  const [dictationLanguage, setDictationLanguage] = useState(readDictationLanguage);
+  const changeDictationLanguage = (language: DictationLanguage) => {
+    writeDictationLanguage(language);
+    setDictationLanguage(language);
+  };
   const [noteView, setNoteView] = useState(readNoteView);
   const changeNoteView = (view: NoteView) => {
     writeNoteView(view);
@@ -520,6 +526,21 @@ export function DesktopPreferences({ onChangeAccount, onSignedOut }: { onChangeA
             onChange={changeCapturePosition}
           />
         </section>
+
+        {!account?.encrypted && (
+          <section className="shortcut-setting" aria-labelledby="dictation-setting-title">
+            <div>
+              <h2 id="dictation-setting-title">Dictation language</h2>
+              <p>The language you dictate in on this computer. Choosing it can make dictation faster and more accurate. Your OpenTodo server may send the recording to a speech service.</p>
+            </div>
+            <Choice
+              labelledBy="dictation-setting-title"
+              value={dictationLanguage}
+              options={[["auto", "Automatic"], ...DICTATION_LANGUAGES]}
+              onChange={changeDictationLanguage}
+            />
+          </section>
+        )}
 
         <section className="shortcut-setting" aria-labelledby="link-setting-title">
           <div>

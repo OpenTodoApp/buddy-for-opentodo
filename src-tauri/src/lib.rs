@@ -572,6 +572,8 @@ async fn transcribe_voice(
     let seconds = header("x-seconds")?
         .parse::<u64>()
         .map_err(|_| "The recording length is invalid.".to_owned())?;
+    // Left out when the speech service is to find out the language itself.
+    let language = header("x-language").ok();
     let account = state.require_active_account()?;
     let token = account::token_for_api(&account.server_origin, &account.user_id)?;
     opentodo_api::transcribe_voice(
@@ -580,6 +582,7 @@ async fn transcribe_voice(
         bytes.clone(),
         &content_type,
         seconds,
+        language,
     )
     .await
 }

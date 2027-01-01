@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { readDictationLanguage } from "./dictationSettings";
 import { microphoneProblem, recordedSeconds, recordingFormat, STOP_AFTER_MS } from "./dictationModel";
 
 export type Dictation = "idle" | "listening" | "sending";
@@ -72,8 +73,9 @@ export function useDictation(onText: (text: string) => void, onProblem: (message
       }
       setState("sending");
       try {
+        const language = readDictationLanguage();
         const text = await invoke<string>("transcribe_voice", new Uint8Array(await audio.arrayBuffer()), {
-          headers: { "x-content-type": audio.type, "x-seconds": String(seconds) },
+          headers: { "x-content-type": audio.type, "x-seconds": String(seconds), ...(language !== "auto" && { "x-language": language }) },
         });
         if (!alive.current) return;
         if (text.trim()) onText(text);

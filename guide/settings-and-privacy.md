@@ -16,6 +16,7 @@ Open Settings with `g s`, `>gs`, or the tray menu.
 | **Open OpenTodo shortcut** | The global shortcut that opens your OpenTodo |
 | **Open Planner shortcut** | The global shortcut that opens the Planner |
 | **Interface size** | Standard, 115%, or 125%: larger text and controls in every Buddy window |
+| **Dictation language** | The language you [dictate](quick-add.md#dictate) in on this computer, or **Automatic** (default) to let the speech service find out |
 | **Open OpenTodo in** | The [installed app](#opening-opentodo), if there is one, or your default browser |
 | **Week starts on** | Monday or Sunday, for the [calendar](planner.md#calendar) |
 | **Length of a day** | The hours planned time is shown against |

@@ -2098,6 +2098,18 @@ pub fn voice_content_type(raw: &str) -> Option<&'static str> {
     }
 }
 
+/// Where a recording goes, with the language spoken in it when one was chosen.
+fn transcribe_path(seconds: u64, language: Option<&str>) -> Result<String, String> {
+    let path = format!("/voice/transcribe?seconds={seconds}");
+    match language {
+        None => Ok(path),
+        Some(code) if code.len() == 2 && code.bytes().all(|byte| byte.is_ascii_lowercase()) => {
+            Ok(format!("{path}&language={code}"))
+        }
+        Some(_) => Err("The dictation language is invalid.".into()),
+    }
+}
+
 /// Turns a short recording into text through the account's own server. Nothing is kept.
 pub async fn transcribe_voice(
     server_origin: &str,
@@ -2105,6 +2117,7 @@ pub async fn transcribe_voice(
     audio: Vec<u8>,
     content_type: &str,
     seconds: u64,
+    language: Option<&str>,
 ) -> Result<String, String> {
     if vault::is_encrypted() {
         return Err(
@@ -2124,7 +2137,7 @@ pub async fn transcribe_voice(
     let request = client
         .post(endpoint(
             server_origin,
-            &format!("/voice/transcribe?seconds={seconds}"),
+            &transcribe_path(seconds, language)?,
         )?)
         .bearer_auth(token)
         .header(reqwest::header::CONTENT_TYPE, content_type)
@@ -3146,6 +3159,21 @@ mod tests {
         assert_eq!(super::voice_content_type(" Audio/MP4 "), Some("audio/mp4"));
         assert_eq!(super::voice_content_type("audio/x-wav"), Some("audio/wav"));
         assert_eq!(super::voice_content_type("video/webm"), None);
+    }
+
+    #[test]
+    fn a_recording_names_its_language_only_when_one_was_chosen() {
+        assert_eq!(
+            super::transcribe_path(7, None).unwrap(),
+            "/voice/transcribe?seconds=7"
+        );
+        assert_eq!(
+            super::transcribe_path(7, Some("de")).unwrap(),
+            "/voice/transcribe?seconds=7&language=de"
+        );
+        for invalid in ["", "DE", "de-DE", "d&"] {
+            assert!(super::transcribe_path(7, Some(invalid)).is_err());
+        }
     }
 
     #[test]
