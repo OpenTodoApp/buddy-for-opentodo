@@ -2,7 +2,7 @@
 //! on the Rust side; the WebView receives an opaque ID and may read each file once.
 
 use std::{
-    collections::HashMap,
+    collections::BTreeMap,
     fs::File,
     io::Read,
     path::{Path, PathBuf},
@@ -19,7 +19,10 @@ use tauri::{ipc::Response, AppHandle, DragDropEvent, Manager, State, WebviewWind
 use crate::{desktop, opentodo_api::MAX_ATTACHMENT_BYTES, pointer};
 
 const CAPTURE_WINDOW: &str = "capture";
+const ID_PREFIX: &str = "drop-";
 const MAX_DROPPED_FILES: usize = 10;
+/// Paths kept until they are read, over several drops. The oldest go first.
+const MAX_PENDING_FILES: usize = 100;
 const FOCUS_GRACE: Duration = Duration::from_millis(250);
 const DRAG_POLL: Duration = Duration::from_millis(50);
 const DRAG_LIMIT: Duration = Duration::from_secs(60);
@@ -27,7 +30,7 @@ const DROP_SETTLE: Duration = Duration::from_millis(400);
 
 #[derive(Default)]
 pub struct DropState {
-    pending: Mutex<HashMap<String, PathBuf>>,
+    pending: Mutex<BTreeMap<u64, PathBuf>>,
     sequence: AtomicU64,
     drops: AtomicU64,
     hovering: AtomicBool,
@@ -99,7 +102,6 @@ fn register(state: &DropState, paths: &[PathBuf]) -> DropPayload {
             rejected: paths.len(),
         };
     };
-    pending.clear();
     for path in paths {
         if files.len() == MAX_DROPPED_FILES {
             break;
@@ -107,14 +109,18 @@ fn register(state: &DropState, paths: &[PathBuf]) -> DropPayload {
         let Some((name, size)) = describe(path) else {
             continue;
         };
-        let id = format!("drop-{}", state.sequence.fetch_add(1, Ordering::AcqRel));
-        pending.insert(id.clone(), path.clone());
+        let number = state.sequence.fetch_add(1, Ordering::AcqRel);
+        pending.insert(number, path.clone());
         files.push(DroppedFile {
-            id,
+            id: format!("{ID_PREFIX}{number}"),
             content_type: content_type(&name),
             name,
             size,
         });
+    }
+    // Files of an earlier drop may still wait for their turn to be read.
+    while pending.len() > MAX_PENDING_FILES {
+        pending.pop_first();
     }
     DropPayload {
         rejected: paths.len() - files.len(),
@@ -165,6 +171,18 @@ fn content_type(name: &str) -> &'static str {
     }
 }
 
+/// Hands out the path of a dropped file, once.
+fn take(state: &DropState, id: &str) -> Result<PathBuf, String> {
+    let mut pending = state
+        .pending
+        .lock()
+        .map_err(|_| "Could not read the dropped file")?;
+    id.strip_prefix(ID_PREFIX)
+        .and_then(|number| number.parse().ok())
+        .and_then(|number: u64| pending.remove(&number))
+        .ok_or_else(|| "The dropped file is no longer available.".into())
+}
+
 #[tauri::command]
 pub async fn read_dropped_file(
     window: WebviewWindow,
@@ -172,12 +190,7 @@ pub async fn read_dropped_file(
     id: String,
 ) -> Result<Response, String> {
     desktop::require_task_window(&window)?;
-    let path = state
-        .pending
-        .lock()
-        .map_err(|_| "Could not read the dropped file")?
-        .remove(&id)
-        .ok_or("The dropped file is no longer available.")?;
+    let path = take(&state, &id)?;
     tauri::async_runtime::spawn_blocking(move || read_bounded(&path))
         .await
         .ok()
@@ -217,7 +230,7 @@ pub async fn dismiss_after_focus_loss(app: AppHandle) {
 
 #[cfg(test)]
 mod tests {
-    use super::{content_type, register, DropState};
+    use super::{content_type, register, take, DropState, MAX_DROPPED_FILES, MAX_PENDING_FILES};
 
     #[test]
     fn only_readable_files_are_registered() {
@@ -233,6 +246,22 @@ mod tests {
         assert_eq!(payload.files.len(), 1);
         assert_eq!(payload.files[0].name, "Cargo.toml");
         assert_eq!(payload.rejected, 2);
+    }
+
+    #[test]
+    fn another_drop_leaves_the_files_still_waiting() {
+        let file = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml");
+        let state = DropState::default();
+        let drop = |count| register(&state, &vec![file.clone(); count]).files.remove(0);
+        let (first, second) = (drop(1), drop(1));
+        assert_eq!(take(&state, &first.id), Ok(file.clone()));
+        assert!(take(&state, &first.id).is_err());
+        // Files nobody reads do not pile up.
+        for _ in 0..MAX_PENDING_FILES / MAX_DROPPED_FILES {
+            drop(MAX_DROPPED_FILES);
+        }
+        assert!(take(&state, &second.id).is_err());
+        assert_eq!(state.pending.lock().unwrap().len(), MAX_PENDING_FILES);
     }
 
     #[test]

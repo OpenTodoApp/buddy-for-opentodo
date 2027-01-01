@@ -123,6 +123,8 @@ export async function whileSending<T>(key: string, work: () => Promise<T>): Prom
   }
 }
 
+/** The notes with files that were not sent. */
+export const unsentNotes = (): string[] => [...unsent.keys()];
 export const unsentFiles = (noteId: string): readonly UnsentFile[] => unsent.get(noteId) ?? [];
 export function keepUnsent(noteId: string, files: readonly UnsentFile[], since: number): void {
   if (since !== account || files.length === 0) return;
@@ -147,4 +149,10 @@ export function keepUnmade(draft: FreshNote, since: number): void {
 export function dropUnmade(key: string): void {
   unmade.delete(key);
   watcher();
+}
+/** Gives up a new note. False while it is being created, which cannot be taken back. */
+export function discardFresh(key: string): boolean {
+  if (isSending(key)) return false;
+  dropUnmade(key);
+  return true;
 }

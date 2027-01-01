@@ -21,20 +21,25 @@ export function waitingFile(file: File): Attachment {
   return { id: pendingAttachmentId(key), key, file, name: file.name || "attachment", url: null };
 }
 
-/** Reads the files of a drop, and counts the ones that could not be. */
-export async function readDropped(event: Event): Promise<{ files: File[]; failed: number }> {
+/** Reads the files of a drop, each when it is asked for. None stands for one that could not be read. */
+export async function* readEach<T>(event: Event, as: (file: File) => T): AsyncGenerator<T | null> {
   const { files, rejected } = (event as CustomEvent<DropDetail>).detail;
-  const read: File[] = [];
-  let failed = rejected;
-  for (const dropped of files) {
-    try {
-      const bytes = await invoke<ArrayBuffer>("read_dropped_file", { id: dropped.id });
-      read.push(new File([bytes], dropped.name, { type: dropped.type }));
-    } catch {
-      failed += 1;
-    }
+  for (let count = 0; count < rejected; count += 1) yield null;
+  for (const { id, name, type } of files) {
+    const bytes = await invoke<ArrayBuffer>("read_dropped_file", { id }).catch(() => null);
+    yield bytes && as(new File([bytes], name, { type }));
   }
-  return { files: read, failed };
+}
+
+/** Reads all files of a drop, and counts the ones that could not be. */
+export async function readDropped(event: Event): Promise<{ files: File[]; failed: number }> {
+  const files: File[] = [];
+  let failed = 0;
+  for await (const file of readEach(event, (read) => read)) {
+    if (file) files.push(file);
+    else failed += 1;
+  }
+  return { files, failed };
 }
 
 type Options = {
