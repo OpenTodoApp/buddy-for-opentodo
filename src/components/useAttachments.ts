@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { formatBytes, isInlineImage, MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS, pendingAttachmentId } from "./noteAttachments";
+import { fittingFiles, isInlineImage, LIMIT_MESSAGE, MAX_ATTACHMENTS, pendingAttachmentId } from "./noteAttachments";
 
 export type Attachment = {
   id: string;
@@ -15,7 +15,27 @@ export type Attachment = {
 type DroppedFile = { id: string; name: string; size: number; type: string };
 type DropDetail = { files: DroppedFile[]; rejected: number };
 
-const LIMIT_MESSAGE = `Attach up to ${MAX_ATTACHMENTS} non-empty files of at most ${formatBytes(MAX_ATTACHMENT_BYTES)} each.`;
+/** A file waiting to be uploaded; its key makes a retry store it once. */
+export function waitingFile(file: File): Attachment {
+  const key = crypto.randomUUID();
+  return { id: pendingAttachmentId(key), key, file, name: file.name || "attachment", url: null };
+}
+
+/** Reads the files of a drop, and counts the ones that could not be. */
+export async function readDropped(event: Event): Promise<{ files: File[]; failed: number }> {
+  const { files, rejected } = (event as CustomEvent<DropDetail>).detail;
+  const read: File[] = [];
+  let failed = rejected;
+  for (const dropped of files) {
+    try {
+      const bytes = await invoke<ArrayBuffer>("read_dropped_file", { id: dropped.id });
+      read.push(new File([bytes], dropped.name, { type: dropped.type }));
+    } catch {
+      failed += 1;
+    }
+  }
+  return { files: read, failed };
+}
 
 type Options = {
   /** Whether this composer receives pasted and dropped files. */
@@ -41,18 +61,10 @@ export function useAttachments(options: Options) {
 
   const addFiles = useCallback((files: readonly File[]) => {
     const { count, onAdded, onProblem } = optionsRef.current;
-    const room = Math.max(0, MAX_ATTACHMENTS - count(attachmentsRef.current));
-    const accepted = files.filter((file) => file.size > 0 && file.size <= MAX_ATTACHMENT_BYTES).slice(0, room);
-    const added = accepted.map((file): Attachment => {
-      const key = crypto.randomUUID();
-      return {
-        id: pendingAttachmentId(key),
-        key,
-        file,
-        name: file.name || "attachment",
-        url: isInlineImage(file.type) ? URL.createObjectURL(file) : null,
-      };
-    });
+    const accepted = fittingFiles(files, MAX_ATTACHMENTS - count(attachmentsRef.current));
+    const added = accepted.map((file): Attachment => (
+      { ...waitingFile(file), url: isInlineImage(file.type) ? URL.createObjectURL(file) : null }
+    ));
     if (added.length > 0) {
       attachmentsRef.current = [...attachmentsRef.current, ...added];
       setAttachments(attachmentsRef.current);
@@ -110,21 +122,10 @@ export function useAttachments(options: Options) {
       addFiles(files);
     };
     const handleDrop = (event: Event) => {
-      const { files, rejected } = (event as CustomEvent<DropDetail>).detail;
-      void (async () => {
-        const read: File[] = [];
-        let failed = rejected;
-        for (const dropped of files) {
-          try {
-            const bytes = await invoke<ArrayBuffer>("read_dropped_file", { id: dropped.id });
-            read.push(new File([bytes], dropped.name, { type: dropped.type }));
-          } catch {
-            failed += 1;
-          }
-        }
-        addFiles(read);
+      void readDropped(event).then(({ files, failed }) => {
+        addFiles(files);
         if (failed > 0) optionsRef.current.onProblem(`Some items were not attached. ${LIMIT_MESSAGE}`);
-      })();
+      });
     };
     window.addEventListener("paste", handlePaste, true);
     window.addEventListener("buddy-for-opentodo-files", handleDrop);

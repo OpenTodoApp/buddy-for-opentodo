@@ -112,6 +112,7 @@ Buddy looks like one app because the same choice looks and behaves the same ever
 | Projects and labels as list entries, with their paths | `suggestionsForToken` (`captureSuggestions.ts`) | Quick Add |
 | A chosen value | A `.capture-chip` pill: `data-hue="slate"` for `#project`, `"cyan"` for `@label` | Quick Add, a note |
 | A date or time | `DateMenu` | Quick Add, the task screen, the Planner |
+| Files to attach | `AttachButton` and, for files still waiting, `AttachmentChips` (`AttachmentControls.tsx`); paste and drop read files with `noteAttachments.ts` and `useAttachments.ts` | Quick Add, a note |
 | Completions while typing a line | `SuggestionList` | Quick Add, the note composer |
 | One of a few settings, or several of a few options (`values`) | `Choice`, never a native `<select>`, which cannot be clicked in the floating panel over a full-screen app | Settings, a task's custom fields |
 | Close an open menu on Escape or a click elsewhere | `useDismiss` | Notes |

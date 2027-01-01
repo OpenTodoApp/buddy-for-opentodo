@@ -625,7 +625,7 @@ pub async fn save_note_drawing(
     .await
 }
 
-/// Attaches a file dropped on a note. The note must be one this window listed.
+/// Attaches a file to a note. The note must be one this window listed.
 #[tauri::command]
 pub async fn attach_note_file(
     app: AppHandle,

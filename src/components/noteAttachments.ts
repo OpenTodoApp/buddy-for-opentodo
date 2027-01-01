@@ -2,12 +2,24 @@ export const MAX_ATTACHMENTS = 10;
 // OpenTodo's default per-file limit; the server enforces its own configured value.
 export const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024;
 
+export const LIMIT_MESSAGE = `Attach up to ${MAX_ATTACHMENTS} non-empty files of at most ${formatBytes(MAX_ATTACHMENT_BYTES)} each.`;
+
 const INLINE_IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/gif", "image/webp", "image/avif"]);
 const PENDING_PREFIX = "local-";
 const PENDING_EMBED = /!\[(?:\\.|[^\]\\\n])*\]\(attachment:(local-[A-Za-z0-9_-]+)\)/g;
 
 export function isInlineImage(type: string): boolean {
   return INLINE_IMAGE_TYPES.has(type);
+}
+
+/** The files that can be attached, in order, while there is room for them. */
+export function fittingFiles<T extends { size: number }>(files: readonly T[], room = MAX_ATTACHMENTS): T[] {
+  return files.filter((file) => file.size > 0 && file.size <= MAX_ATTACHMENT_BYTES).slice(0, Math.max(0, room));
+}
+
+/** What a note without a title is called: its first file, without the ending. */
+export function titleFromFile(name: string): string {
+  return name.replace(/^(.+)\.[^.\s]+$/, "$1").trim().slice(0, 500) || "Attachment";
 }
 
 export function pendingAttachmentId(uuid: string): string {
@@ -18,6 +30,11 @@ export function pendingAttachmentId(uuid: string): string {
 export function imageEmbed(name: string, id: string): string {
   const alt = name.replace(/[\r\n]+/g, " ").replace(/[\\[\]]/g, "\\$&");
   return `![${alt}](attachment:${id})`;
+}
+
+/** The text with pictures after its last line, and an empty line to write on. */
+export function withPictures(text: string, embeds: readonly string[]): string {
+  return `${[text.trimEnd(), ...embeds].filter(Boolean).join("\n\n")}\n`;
 }
 
 export function referencedAttachmentIds(body: string): Set<string> {

@@ -23,10 +23,12 @@ function setDialogOpen(open: boolean) {
   return invoke("set_capture_dialog", { open }).catch(() => undefined);
 }
 
-export function AttachmentControls({ disabled, pinned, onTogglePin, onFiles }: {
-  disabled: boolean;
-  pinned: boolean;
-  onTogglePin: () => void;
+/** Opens the system's file dialog and hands over what was chosen. */
+export function AttachButton({ className, disabled, busy, onFiles }: {
+  className?: string;
+  disabled?: boolean;
+  /** While files are being uploaded. */
+  busy?: boolean;
   onFiles: (files: File[]) => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -45,7 +47,7 @@ export function AttachmentControls({ disabled, pinned, onTogglePin, onFiles }: {
   }
 
   return (
-    <div className="capture-attach">
+    <>
       <input
         ref={inputRef}
         type="file"
@@ -57,9 +59,22 @@ export function AttachmentControls({ disabled, pinned, onTogglePin, onFiles }: {
           void setDialogOpen(false);
         }}
       />
-      <button className="note-footer-button" type="button" disabled={disabled} onClick={() => void pickFiles()}>
-        Attach
+      <button className={className} type="button" disabled={disabled || busy} onClick={() => void pickFiles()}>
+        {busy ? "Attaching…" : "Attach"}
       </button>
+    </>
+  );
+}
+
+export function AttachmentControls({ disabled, pinned, onTogglePin, onFiles }: {
+  disabled: boolean;
+  pinned: boolean;
+  onTogglePin: () => void;
+  onFiles: (files: File[]) => void;
+}) {
+  return (
+    <div className="capture-attach">
+      <AttachButton className="note-footer-button" disabled={disabled} onFiles={onFiles} />
       <button
         className="note-footer-button capture-pin"
         type="button"
