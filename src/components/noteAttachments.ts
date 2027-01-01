@@ -44,7 +44,9 @@ export function imageEmbed(name: string, id: string): string {
 
 /** The text with pictures after its last line, and an empty line to write on. */
 export function withPictures(text: string, embeds: readonly string[]): string {
-  return `${[text.trimEnd(), ...embeds].filter(Boolean).join("\n\n")}\n`;
+  // What is there stays as it is, spaces and empty lines at the end included.
+  const gap = text === "" || text.endsWith("\n\n") ? "" : text.endsWith("\n") ? "\n" : "\n\n";
+  return `${text}${gap}${embeds.join("\n\n")}\n`;
 }
 
 export function referencedAttachmentIds(body: string): Set<string> {

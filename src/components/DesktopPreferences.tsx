@@ -8,6 +8,7 @@ import { EmailInboxSettings } from "./EmailInboxSettings";
 import { EncryptionSettings } from "./EncryptionSettings";
 import { ConnectedApps } from "./ConnectedApps";
 import { invoke } from "@tauri-apps/api/core";
+import { forgetFiles } from "./noteDrafts";
 import { forgetAccountChoices } from "./signOut";
 import { useEffect, useState } from "react";
 import type { AccountStatus } from "./accountStatus";
@@ -82,6 +83,7 @@ export function DesktopPreferences({ onChangeAccount, onSignedOut }: { onChangeA
     void invoke("sign_out")
       .then(() => {
         forgetAccountChoices(localStorage);
+        forgetFiles();
         onSignedOut();
       })
       .catch((error) => setMessage(typeof error === "string" ? error : "Could not sign out."))

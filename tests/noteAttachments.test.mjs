@@ -34,6 +34,8 @@ test("takes only files that fit, in order", () => {
 test("puts pictures after the last line", () => {
   assert.equal(withPictures("", [first]), `${first}\n`);
   assert.equal(withPictures("Plan\n\n", [first, second]), `Plan\n\n${first}\n\n${second}\n`);
+  assert.equal(withPictures("Plan\n", [first]), `Plan\n\n${first}\n`);
+  assert.equal(withPictures("Plan  \n\n\n", [first]), `Plan  \n\n\n${first}\n`);
 });
 
 test("names a note after its first file", () => {

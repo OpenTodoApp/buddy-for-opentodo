@@ -14,7 +14,7 @@ This changelog records user-visible changes. Releases follow [Semantic Versionin
 
 - **One list of favourites.** Favourites in the Planner's sidebar are now those of your OpenTodo account, in the same order as in the web app. The star, `f`, and the sidebar's menu add and remove them there, so a change shows in both. The ones you had marked in Buddy move to your account. With an older server, or a token limited to some workspaces, they stay on this computer as before. Needs OpenTodo 1.33 or newer on your server ([#304](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/304)).
 
-- **Attach files to a note with a button.** **Attach** is there when you write a new note and when one is open, and files can be pasted too, besides being dropped. Pictures go into the text. Files of a new note are sent when it is created.
+- **Attach files to a note with a button.** **Attach** is there when you write a new note and when one is open, and files can be pasted too, besides being dropped. Pictures go into the text of a note you can edit. Files of a new note are sent when it is created.
 
 **Desktop**
 

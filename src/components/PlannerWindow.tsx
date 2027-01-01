@@ -68,7 +68,7 @@ export function PlannerWindow() {
         <div className="close-question" role="alertdialog" aria-modal="true" aria-labelledby="close-question-title">
           <div>
             <h2 id="close-question-title">Close without saving?</h2>
-            <p>A drawing or some text has not been saved yet.</p>
+            <p>A drawing, some text, or a file has not been saved yet.</p>
             <button type="button" autoFocus onClick={() => setClosing(false)}>Keep open</button>
             <button type="button" className="close-discard" onClick={() => void invoke("close_planner_window")}>Discard and close</button>
           </div>

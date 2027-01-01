@@ -7,7 +7,7 @@ import { MarkdownEditor } from "./LazyMarkdownEditor";
 import type { MarkdownEditorHandle } from "./MarkdownEditor";
 import { findNoteLinks } from "./noteLinks";
 import { peekNote, readNoteAgain, saveNoteText } from "./noteIo";
-import { anyUnsaved, draftOf, dropDraft, editDraft, isUnsaved, saveDraft } from "./noteDrafts";
+import { anyUnsaved, draftOf, dropDraft, dropUnmade, editDraft, filesAccount, isSending, isUnsaved, keepUnmade, keepUnsent, saveDraft, takeUnsent, unmadeNotes, unsentFiles, watchDrafts, whileSending, type UnsentFile } from "./noteDrafts";
 import { FormattingBar } from "./FormattingBar";
 import { Journal, type JournalHandle } from "./Journal";
 import type { CaptureSuggestions } from "./captureSuggestions";
@@ -80,9 +80,6 @@ const CALENDAR_KEY = "buddy.notesCalendar";
 const MODE_KEY = "buddy.noteMode";
 const VIEW_KEY = "buddy.notesView";
 
-/** Files that could not be attached to a note, kept with their keys for another try. In memory only, as unsaved text is. */
-const unsent = new Map<string, { file: Attachment; reason: string }[]>();
-
 /** Where files go: an existing note, or the one being named. */
 type FileTarget = { note: string } | { draft: string };
 
@@ -123,6 +120,7 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
   const focusEditor = useRef(false);
   const cursorAtEnd = useRef(false);
   const [, redrawDrafts] = useReducer((count: number) => count + 1, 0);
+  useEffect(() => watchDrafts(redrawDrafts), []);
   const [files, setFiles] = useState<{ noteId: string; list: StoredFile[] } | null>(null);
   const [sketch, setSketch] = useState<Sketch | null>(null);
   const reading = useRef<HTMLElement>(null);
@@ -163,8 +161,6 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
   /** The key of the draft on screen, and of the one being created. */
   const drafting = useRef<string | null>(null);
   drafting.current = fresh?.key ?? null;
-  const creating = useRef<string | null>(null);
-  const [creatingKey, setCreatingKey] = useState<string | null>(null);
   /** The notes made here, by the key of their draft, for files still being read when it was created. */
   const made = useRef(new Map<string, Promise<string | null>>());
   /** The note just moved to the Trash, until it is brought back or another action. */
@@ -249,12 +245,16 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
 
   /** What the steps after an upload find on screen, which may have changed meanwhile. */
   const onScreen = useRef<{ id: string | null; writing: boolean }>({ id: null, writing: false });
-  const [attaching, setAttaching] = useState(0);
+  // What is still under way once the page is left finds nothing on screen.
+  useEffect(() => () => {
+    onScreen.current = { id: null, writing: false };
+    drafting.current = null;
+  }, []);
   /** One placing after another, so that two uploads to a note do not replace each other's text. */
   const placing = useRef<Promise<unknown>>(Promise.resolve());
 
-  /** Puts pictures in a note's text: at the cursor while it is written in, otherwise after the last line. */
-  const placePictures = async (noteId: string, embeds: string[]) => {
+  /** Puts pictures in a note's text: at the cursor while it is written in, otherwise after the last line. False where the text cannot be edited. */
+  const placePictures = async (noteId: string, embeds: string[]): Promise<boolean> => {
     const writing = () => (onScreen.current.id === noteId && onScreen.current.writing ? editor.current : null);
     for (;;) {
       const open = writing();
@@ -273,7 +273,7 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
       // Writing may have begun while the note was read.
       if (draftOf(noteId) || writing()) continue;
       // A note that cannot be edited here still lists its files.
-      if (found.locked || !found.version) return;
+      if (found.locked || !found.version) return false;
       // As a draft, it waits its turn with what is typed from here on.
       editDraft(noteId, { text: found.text, version: found.version }, withPictures(found.text, embeds));
       redrawDrafts();
@@ -282,53 +282,50 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
     await keep(noteId);
     const left = draftOf(noteId);
     if (left?.problem) throw left.problem;
+    return true;
   };
 
-  const attachFiles = async (noteId: string, waiting: readonly Attachment[], limited: boolean) => {
+  const attachFiles = (noteId: string, waiting: readonly Attachment[], limited: boolean, since = filesAccount()) => whileSending(noteId, async () => {
     const embeds: string[] = [];
-    const failures: { file: Attachment; reason: string }[] = [];
+    const failures: UnsentFile[] = [];
     const problems = limited ? [`Some files were not attached. ${LIMIT_MESSAGE}`] : [];
-    setAttaching((count) => count + 1);
-    try {
-      for (const item of waiting) {
-        const { file, name, key } = item;
-        try {
-          const id = await invoke<string>("attach_note_file", new Uint8Array(await file.arrayBuffer()), {
-            headers: {
-              "x-note-id": noteId,
-              "x-file-name": encodeURIComponent(name),
-              "x-content-type": file.type || "application/octet-stream",
-              "x-idempotency-key": key,
-            },
-          });
-          if (isInlineImage(file.type)) embeds.push(imageEmbed(name, id));
-        } catch (reason) {
-          failures.push({ file: item, reason: String(reason) });
-        }
+    for (const item of waiting) {
+      const { file, name, key } = item;
+      try {
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        // Signed out meanwhile: the rest must not go to another account.
+        if (since !== filesAccount()) return;
+        const id = await invoke<string>("attach_note_file", bytes, {
+          headers: {
+            "x-note-id": noteId,
+            "x-file-name": encodeURIComponent(name),
+            "x-content-type": file.type || "application/octet-stream",
+            "x-idempotency-key": key,
+          },
+        });
+        if (isInlineImage(file.type)) embeds.push(imageEmbed(name, id));
+      } catch (reason) {
+        failures.push({ file: item, reason: String(reason) });
       }
-      if (failures.length > 0) {
-        unsent.set(noteId, [...(unsent.get(noteId) ?? []), ...failures]);
-        problems.push(failureText(failures.map(({ file, reason }) => ({ name: file.name, reason }))));
-      }
-      if (embeds.length > 0) {
-        const placed = placing.current.then(() => placePictures(noteId, embeds));
-        placing.current = placed.catch(() => undefined);
-        await placed.catch((reason) => problems.push(`Attached, but not put in the text. ${String(reason)}`));
-      }
-    } finally {
-      setAttaching((count) => count - 1);
+    }
+    if (since !== filesAccount()) return;
+    if (failures.length > 0) {
+      keepUnsent(noteId, failures, since);
+      problems.push(failureText(failures.map(({ file, reason }) => ({ name: file.name, reason }))));
+    }
+    if (embeds.length > 0) {
+      const placed = placing.current.then(() => placePictures(noteId, embeds));
+      placing.current = placed.catch(() => undefined);
+      await placed.then(
+        (put) => { if (!put) problems.push("Attached, but not put in the text, because this note cannot be edited here."); },
+        (reason) => problems.push(`Attached, but not put in the text. ${String(reason)}`),
+      );
     }
     const attached = waiting.length - failures.length;
     if (attached > 0 && onScreen.current.id === noteId) await readFiles(noteId);
     if (problems.length > 0) onMessage(problems.join(" "), true);
     else if (attached > 0) onMessage(attached === 1 ? "File attached." : "Files attached.");
-  };
-
-  const attachAgain = (noteId: string) => {
-    const files = unsent.get(noteId)?.map((item) => item.file) ?? [];
-    unsent.delete(noteId);
-    void attachFiles(noteId, files, false);
-  };
+  });
 
   const fileTarget: FileTarget | null = fresh ? { draft: fresh.key } : current ? { note: current.id } : null;
   const fileTargetRef = useRef(fileTarget);
@@ -350,7 +347,7 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
   const takeFilesRef = useRef(takeFiles);
   takeFilesRef.current = takeFiles;
 
-  const takesFiles = view === "list" && sketch === null && (fresh ? creatingKey !== fresh.key : current !== null);
+  const takesFiles = view === "list" && sketch === null && (fresh ? !isSending(fresh.key) : current !== null);
   useEffect(() => {
     if (!takesFiles) return;
     // A dialog over the note, such as a task, takes its own files.
@@ -378,7 +375,7 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
     };
   }, [takesFiles]);
 
-  const unsaved = sketch !== null || attaching > 0 || Boolean(fresh && freshTitle(fresh)) || (view === "journal" ? anyUnsaved() : current !== null && (isUnsaved(current.id) || unsent.has(current.id)));
+  const unsaved = sketch !== null || Boolean(fresh && freshTitle(fresh)) || (view === "journal" ? anyUnsaved() : current !== null && (isUnsaved(current.id) || isSending(current.id) || unsentFiles(current.id).length > 0));
   useEffect(() => {
     onUnsaved(unsaved);
     void invoke("set_capture_pinned", { pinned: pinned || unsaved }).catch(() => undefined);
@@ -405,42 +402,50 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
     setFresh({ title: "", projectId: filter.startsWith("p:") ? id : null, labels: filter.startsWith("l:") ? [id] : [], files: [], key: crypto.randomUUID() });
   };
 
+  /** Back to a new note that could not be created. Its key stays, so that only one is made. */
+  const openUnmade = (draft: FreshNote) => {
+    setTrashed(null);
+    setEmptyDay(null);
+    dropUnmade(draft.key);
+    setFresh(draft);
+  };
+
   const createNote = async (draft: FreshNote) => {
-    if (creating.current === draft.key) return;
-    creating.current = draft.key;
-    setCreatingKey(draft.key);
-    try {
-      const title = freshTitle(draft);
-      const adding = invoke<string>("add_note", { title, projectId: draft.projectId, labels: draft.labels, idempotencyKey: draft.key });
-      made.current.set(draft.key, adding.catch(() => null));
-      const id = await adding;
-      await read();
-      // It is there even when the list could not be read again, and so are files that still wait.
-      setList((all) => (!all || all.notes.some((item) => item.id === id) ? all : {
-        ...all,
-        notes: [{ id, title, excerpt: "", projectId: draft.projectId, workspaceId: null, labels: draft.labels, createdAt: Date.now(), day: null, shelved: false }, ...all.notes],
-      }));
-      if (draft.files.length > 0) {
-        await attachFiles(id, draft.files, false);
-        // The list shows the text with its pictures, and the note is read again with them.
-        await read();
-      }
-      // Another note chosen meanwhile stays on screen.
-      if (drafting.current !== draft.key) return;
-      if (!filterNotes([{ ...draft, id } as unknown as NoteRow], filter).length) setFilter("all");
-      select(id);
-      if (draft.files.length > 0) {
-        void readFiles(id);
-        // Writing goes on under the pictures.
-        cursorAtEnd.current = true;
-      }
-      chooseMode("edit", true);
-    } catch (reason) {
+    if (isSending(draft.key)) return;
+    const since = filesAccount();
+    await whileSending(draft.key, () => sendNote(draft, since)).catch((reason) => {
       onMessage(String(reason), true);
-    } finally {
-      creating.current = null;
-      setCreatingKey(null);
+      // One that was left meanwhile waits in the list, with its files.
+      if (drafting.current !== draft.key) keepUnmade(draft, since);
+    });
+  };
+
+  const sendNote = async (draft: FreshNote, since: number) => {
+    const title = freshTitle(draft);
+    const adding = invoke<string>("add_note", { title, projectId: draft.projectId, labels: draft.labels, idempotencyKey: draft.key });
+    made.current.set(draft.key, adding.catch(() => null));
+    const id = await adding;
+    await read();
+    // It is there even when the list could not be read again, and so are files that still wait.
+    setList((all) => (!all || all.notes.some((item) => item.id === id) ? all : {
+      ...all,
+      notes: [{ id, title, excerpt: "", projectId: draft.projectId, workspaceId: null, labels: draft.labels, createdAt: Date.now(), day: null, shelved: false }, ...all.notes],
+    }));
+    if (draft.files.length > 0) {
+      await attachFiles(id, draft.files, false, since);
+      // The list shows the text with its pictures, and the note is read again with them.
+      await read();
     }
+    // Another note chosen meanwhile stays on screen.
+    if (drafting.current !== draft.key) return;
+    if (!filterNotes([{ ...draft, id } as unknown as NoteRow], filter).length) setFilter("all");
+    select(id);
+    if (draft.files.length > 0) {
+      void readFiles(id);
+      // Writing goes on under the pictures.
+      cursorAtEnd.current = true;
+    }
+    chooseMode("edit", true);
   };
 
   const rename = (id: string, title: string) => {
@@ -494,10 +499,17 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
   };
 
 
+  /** What would be lost with a note, and has to be settled before it goes. */
+  const heldBy = (id: string) => (
+    isUnsaved(id) ? "Save or discard the note's text first."
+      : isSending(id) ? "Wait until its files are attached."
+        : unsentFiles(id).length > 0 ? "Attach or discard its files first." : ""
+  );
+
   const trash = async (row: NoteRow) => {
     await saveDraft(row.id, save, readAgain);
-    // Unsaved text would be lost with the note.
-    if (isUnsaved(row.id)) return onMessage("Save or discard the note's text first.", true);
+    const held = heldBy(row.id);
+    if (held) return onMessage(held, true);
     try {
       await invoke("trash_note", { noteId: row.id });
       dropDraft(row.id);
@@ -510,7 +522,8 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
 
   const toTask = async (row: NoteRow) => {
     await saveDraft(row.id, save, readAgain);
-    if (isUnsaved(row.id)) return onMessage("Save or discard the note's text first.", true);
+    const held = heldBy(row.id);
+    if (held) return onMessage(held, true);
     try {
       const taskId = crypto.randomUUID();
       await invoke("note_to_task", { noteId: row.id, taskId });
@@ -855,6 +868,13 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
                 <button type="button" onClick={() => void (trashed.shelved ? shelve({ id: trashed.id, title: trashed.title } as NoteRow, false, true) : restore(trashed.id, trashed.taskId))}>Undo</button>
               </p>
             )}
+            {unmadeNotes().map((item) => (
+              <p className="note-trashed" role="alert" key={item.key}>
+                <span title={freshTitle(item)}>“{freshTitle(item)}” was not created.</span>
+                <button type="button" onClick={() => openUnmade(item)}>Open</button>
+                <button type="button" onClick={() => dropUnmade(item.key)}>Discard</button>
+              </p>
+            ))}
             <nav className="notes-list" aria-label="Notes">
               {noteGroups(notes, new Date()).map((group) => (
                 <section key={group.name}>
@@ -879,7 +899,7 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
                   draft={fresh}
                   suggestions={suggestions}
                   elsewhere={workspace !== null && !inDefault}
-                  busy={creatingKey === fresh.key}
+                  busy={isSending(fresh.key)}
                   onFiles={(files) => void takeFiles(files)}
                   onChange={setFresh}
                   onCreate={() => void createNote(fresh)}
@@ -907,16 +927,16 @@ export const Notes = forwardRef<NotesHandle, Props>(function Notes({ stamp, proj
                   <NoteTitle key={`title:${shown.id}`} value={shown.title} onCommit={(title) => rename(shown.id, title)} />
                   <div className="notes-meta">
                     {current && <NoteFiling note={current} suggestions={suggestions} onChange={(projectId, labels) => fileAs(current.id, projectId, labels)} />}
-                    <AttachButton busy={attaching > 0} onFiles={(files) => void takeFiles(files)} />
+                    <AttachButton busy={isSending(shown.id)} onFiles={(files) => void takeFiles(files)} />
                     <button type="button" onClick={openInWeb}>Open in OpenTodo ({MOD_KEY}O)</button>
                     {current && <NoteMenu attachments={attached.length} shelved={current.shelved} onShelve={() => void shelve(current, !current.shelved)} onToTask={() => void toTask(current)} onDelete={() => void trash(current)} />}
                   </div>
                   {shown.locked && <p className="search-hint">{shown.locked}</p>}
-                  {unsent.has(shown.id) && (
+                  {unsentFiles(shown.id).length > 0 && (
                     <p className="planner-error" role="alert">
-                      {failureText(unsent.get(shown.id)!.map(({ file, reason }) => ({ name: file.name, reason })))}{" "}
-                      <button type="button" disabled={attaching > 0} onClick={() => attachAgain(shown.id)}>Try again</button>{" "}
-                      <button type="button" onClick={() => { unsent.delete(shown.id); redrawDrafts(); }}>Discard</button>
+                      {failureText(unsentFiles(shown.id).map(({ file, reason }) => ({ name: file.name, reason })))}{" "}
+                      <button type="button" disabled={isSending(shown.id)} onClick={() => void attachFiles(shown.id, takeUnsent(shown.id), false)}>Try again</button>{" "}
+                      <button type="button" onClick={() => void takeUnsent(shown.id)}>Discard</button>
                     </p>
                   )}
                   {mode !== "preview" && writable && <FormattingBar onChoose={(id) => editor.current?.format(id)} />}
