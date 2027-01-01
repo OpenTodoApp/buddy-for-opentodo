@@ -20,6 +20,7 @@ This changelog records user-visible changes. Releases follow [Semantic Versionin
 
 ### Fixed
 
+- **Long descriptions.** The task screen in the Planner now takes the height of the window, and the description grows with its text. One scroll bar moves the whole task, instead of a four-line box that scrolled inside it ([#347](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/347)).
 - Quick Add keeps the start time of a line such as "start friday 9am" and the time sector of one such as "this week". The preview showed them, but the task was created without them ([#342](https://github.com/OpenTodoApp/buddy-for-opentodo/issues/342)).
 - On Linux, dictating in Quick Add can use the microphone. When there is none, Buddy says so. On Ubuntu 24.04, recording starts but can still end with "Nothing was recorded." ([details](guide/quick-add.md#dictate)).
 - On Windows, Buddy starts again after Quick Add is given a shortcut with the Windows key. The tray menu shows no shortcut for such a combination, and nothing needs to be deleted or set again.
