@@ -50,7 +50,7 @@ export function GoCard({ onChoose }: { onChoose: (to: Destination) => void }) {
 export function ShortcutSheet({ sections, onClose }: { sections: ShortcutSection[]; onClose: () => void }) {
   return (
     <div className="shortcut-shade" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-      <div className="shortcut-sheet" role="dialog" aria-label="Keyboard shortcuts">
+      <div className="shortcut-sheet" role="dialog" aria-modal="true" aria-label="Keyboard shortcuts">
         {sections.map((section) => (
           <section key={section.name}>
             <h2>{section.name}</h2>

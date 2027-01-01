@@ -1382,6 +1382,7 @@ html.flat-cards :is(.capture-root > .capture-card, .floating-page, .tray-card, .
 /* The title reads as a heading and is written in place. */
 .note-title { box-sizing: border-box; width: 100%; margin: 12px 0 8px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 21px; font-weight: 700; line-height: 1.3; outline: none; }
 .note-title::placeholder { color: var(--faint); }
+.note-fresh-files { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 14px; }
 .note-fresh-body { margin: 4px 0 0; padding: 14px 0; border-top: 1px solid var(--border); color: var(--faint); font-size: 14px; cursor: text; outline: none; }
 .note-trashed { display: flex; align-items: center; gap: 8px; margin: 4px 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 9px; font-size: 12px; }
 .note-trashed span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

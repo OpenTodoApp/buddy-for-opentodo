@@ -400,11 +400,16 @@ fn activate_account(
 ) -> Result<(), String> {
     desktop::set_server_origin(app, desktop_state, &account.server_url)?;
     enter_vault(account)?;
-    state.set_active_account(Some(ActiveAccount {
+    let connected = ActiveAccount {
         server_origin: account.server_url.clone(),
         user_id: account.account_id.clone(),
         scope: account.scope.clone(),
-    }))?;
+    };
+    let before = state.connected_account().ok();
+    if before.is_some_and(|before| before.key() != connected.key()) {
+        planner_window::announce_account(app);
+    }
+    state.set_active_account(Some(connected))?;
     wake_all(app);
     // A Planner window of the previous account is not kept.
     planner_window::close_if_saved(app);

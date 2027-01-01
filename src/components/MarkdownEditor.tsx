@@ -37,6 +37,8 @@ export type MarkdownEditorHandle = {
   format: (id: CommandId) => void;
   /** Places a block, such as a picture, on its own line at the cursor. */
   insertLine: (text: string) => void;
+  /** As insertLine, for what arrives later: it replaces no selection and leaves another field its cursor. */
+  placeLine: (text: string) => void;
   /** Deletes every occurrence of a block previously inserted. */
   removeText: (text: string) => void;
   /** Scrolls to the last line, where a day's note gets what is added. */
@@ -179,6 +181,13 @@ export default function MarkdownEditor({ handle, resolveImage, value, readOnly, 
         const insert = `${before}${text}\n`;
         view.dispatch({ changes: { from, to, insert }, selection: { anchor: from + insert.length }, scrollIntoView: true });
         view.focus();
+      },
+      placeLine: (text) => {
+        const { to, empty } = view.state.selection.main;
+        const before = to > 0 && view.state.sliceDoc(to - 1, to) !== "\n" ? "\n" : "";
+        const insert = `${before}${text}\n`;
+        view.dispatch({ changes: { from: to, insert }, ...(empty ? { selection: { anchor: to + insert.length }, scrollIntoView: true } : {}) });
+        if (!document.querySelector("[aria-modal=true]") && !document.activeElement?.closest("input, textarea")) view.focus();
       },
       scrollToEnd: () => view.dispatch({ effects: EditorView.scrollIntoView(view.state.doc.length, { y: "end" }) }),
       removeText: (text) => {

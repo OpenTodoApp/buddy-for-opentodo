@@ -250,7 +250,23 @@ pub async fn add_note(
     };
     let created =
         opentodo_api::create_note(&account.server_origin, &token, &note, &idempotency_key).await?;
+    // Its files follow at once, also when the list cannot be read again first.
+    if let Ok(mut listed) = LISTED.lock() {
+        add_listed(&mut listed, &account.key(), &created.id);
+    }
     Ok(created.id)
+}
+
+/// Counts a note made here among the listed ones of its account.
+fn add_listed(listed: &mut Option<(String, Vec<String>)>, account_key: &str, note_id: &str) {
+    match listed {
+        Some((owner, ids)) if owner == account_key => {
+            if !ids.iter().any(|id| id == note_id) {
+                ids.push(note_id.to_owned());
+            }
+        }
+        _ => *listed = Some((account_key.to_owned(), vec![note_id.to_owned()])),
+    }
 }
 
 /// Makes the web's own note of a day, or finds it when it exists, and returns
@@ -625,7 +641,7 @@ pub async fn save_note_drawing(
     .await
 }
 
-/// Attaches a file dropped on a note. The note must be one this window listed.
+/// Attaches a file to a note. The note must be one this window listed.
 #[tauri::command]
 pub async fn attach_note_file(
     app: AppHandle,
@@ -741,6 +757,16 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    #[test]
+    fn a_note_made_here_is_listed_for_its_account_only() {
+        let mut listed = Some(("one".to_owned(), vec!["a".to_owned()]));
+        add_listed(&mut listed, "one", "b");
+        add_listed(&mut listed, "one", "b");
+        assert_eq!(listed, Some(("one".into(), vec!["a".into(), "b".into()])));
+        add_listed(&mut listed, "two", "c");
+        assert_eq!(listed, Some(("two".into(), vec!["c".into()])));
+    }
 
     #[test]
     fn lists_live_notes_newest_first_with_their_appends() {
