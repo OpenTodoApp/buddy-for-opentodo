@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fittingFiles, imageEmbed, MAX_ATTACHMENT_BYTES, referencedAttachmentIds, resolveEmbeds, titleFromFile, withPictures } from "../src/components/noteAttachments.ts";
+import { fittingFiles, imageEmbed, MAX_ATTACHMENT_BYTES, referencedAttachmentIds, resolveEmbeds, titleFromFile, withPictures, failureText } from "../src/components/noteAttachments.ts";
 
 const first = imageEmbed("shot [1].png", "local-a");
 const second = imageEmbed("two.png", "local-b");
@@ -41,4 +41,12 @@ test("names a note after its first file", () => {
   assert.equal(titleFromFile(".bashrc"), ".bashrc");
   assert.equal(titleFromFile("Notes about 1.5 rooms"), "Notes about 1.5 rooms");
   assert.equal(titleFromFile(" "), "Attachment");
+});
+
+test("names the files that were not attached once for each reason", () => {
+  assert.equal(failureText([{ name: "a.pdf", reason: "No space." }]), "a.pdf was not attached. No space.");
+  assert.equal(
+    failureText([{ name: "a.pdf", reason: "No space." }, { name: "b.png", reason: "Too large." }, { name: "c.txt", reason: "No space." }, { name: "d.txt", reason: "No space." }]),
+    "a.pdf, c.txt and d.txt were not attached. No space. b.png was not attached. Too large.",
+  );
 });

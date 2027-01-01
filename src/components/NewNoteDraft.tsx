@@ -63,7 +63,7 @@ export function NewNoteDraft({ draft, suggestions, elsewhere, busy, onFiles, onC
       />
       {/* The cursor stays in the title while choosing. */}
       <div className="notes-meta" onMouseDown={(event) => event.preventDefault()}>
-        <NoteFiling note={draft} suggestions={suggestions} onChange={(projectId, chosen) => onChange({ ...draft, projectId, labels: chosen })} />
+        <NoteFiling note={draft} suggestions={suggestions} disabled={busy} onChange={(projectId, chosen) => onChange({ ...draft, projectId, labels: chosen })} />
       </div>
       <div className="note-fresh-files" onMouseDown={(event) => event.preventDefault()}>
         <AttachButton className="notes-draw" busy={busy && draft.files.length > 0} disabled={busy} onFiles={onFiles} />

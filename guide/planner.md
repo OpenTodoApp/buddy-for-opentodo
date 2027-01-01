@@ -99,7 +99,7 @@ While writing, the small button beside a link to a note switches between **link*
 
 ### Attachments
 
-Choose **Attach** under the title of an open note, paste (**⌘ V**, **Ctrl V** on Windows and Linux), or drop files from your desktop on it: up to 10 files of 25 MB each at a time (your server may set a lower limit). They are sent at once, appear under **Attachments**, and open in OpenTodo. A picture is also placed in the text, at the cursor while you write and otherwise after the last line. On the task screen, dropping files attaches them to the task. Each file has a **×**: Buddy asks "Remove from OpenTodo?" and, on **Remove**, deletes the file from the note. OpenTodo cannot take that back, and text in the note that mentions the file stays.
+Choose **Attach** under the title of an open note, paste (**⌘ V**, **Ctrl V** on Windows and Linux), or drop files from your desktop on it: up to 10 files of 25 MB each at a time (your server may set a lower limit). They are sent at once, appear under **Attachments**, and open in OpenTodo. A picture is also placed in the text, at the cursor while you write and otherwise after the last line. A file that could not be attached stays with the note until you choose **Try again** or **Discard**. On the task screen, dropping files attaches them to the task. Each file has a **×**: Buddy asks "Remove from OpenTodo?" and, on **Remove**, deletes the file from the note. OpenTodo cannot take that back, and text in the note that mentions the file stays.
 
 <img src="images/drawing.png" alt="The drawing editor opened from a note" width="860">
 

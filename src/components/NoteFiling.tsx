@@ -7,9 +7,10 @@ import { useDismiss } from "./useDismiss";
 const all = (kind: "project" | "label", suggestions: CaptureSuggestions) => suggestionsForToken({ kind, start: 0, end: 0, query: "" }, suggestions, 100);
 
 /** A note's project and labels, chosen and shown as in Quick Add. */
-export function NoteFiling({ note, suggestions, onChange }: {
+export function NoteFiling({ note, suggestions, disabled = false, onChange }: {
   note: Pick<NoteRow, "projectId" | "labels">;
   suggestions: CaptureSuggestions | null;
+  disabled?: boolean;
   onChange: (projectId: string | null, labels: string[]) => void;
 }) {
   const [open, setOpen] = useState<ToolbarMenu | null>(null);
@@ -24,7 +25,7 @@ export function NoteFiling({ note, suggestions, onChange }: {
       <QuickToolbar
         only={["project", "label"]}
         open={open}
-        disabled={suggestions === null}
+        disabled={disabled || suggestions === null}
         projects={[{ id: "", label: "No project", token: "", color: null }, ...projects]}
         labels={labels}
         isLabelSelected={(label) => note.labels.includes(label.id)}
@@ -38,7 +39,7 @@ export function NoteFiling({ note, suggestions, onChange }: {
       {note.projectId && (
         <span className="capture-chip" data-hue="slate">
           #{project?.label ?? "Another project"}
-          <button type="button" aria-label="Remove the project" onClick={() => onChange(null, note.labels)}>×</button>
+          <button type="button" disabled={disabled} aria-label="Remove the project" onClick={() => onChange(null, note.labels)}>×</button>
         </span>
       )}
       {note.labels.map((id) => {
@@ -46,7 +47,7 @@ export function NoteFiling({ note, suggestions, onChange }: {
         return (
           <span className="capture-chip" data-hue="cyan" key={id}>
             @{name}
-            <button type="button" aria-label={`Remove label ${name}`} onClick={() => onChange(note.projectId, without(id))}>×</button>
+            <button type="button" disabled={disabled} aria-label={`Remove label ${name}`} onClick={() => onChange(note.projectId, without(id))}>×</button>
           </span>
         );
       })}

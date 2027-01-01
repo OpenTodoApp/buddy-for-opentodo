@@ -17,6 +17,16 @@ export function fittingFiles<T extends { size: number }>(files: readonly T[], ro
   return files.filter((file) => file.size > 0 && file.size <= MAX_ATTACHMENT_BYTES).slice(0, Math.max(0, room));
 }
 
+/** Says which files were not attached, and why, once for each reason. */
+export function failureText(failures: readonly { name: string; reason: string }[]): string {
+  const byReason = new Map<string, string[]>();
+  for (const { name, reason } of failures) byReason.set(reason, [...(byReason.get(reason) ?? []), name]);
+  return [...byReason].map(([reason, names]) => {
+    const all = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names[0];
+    return `${all} ${names.length > 1 ? "were" : "was"} not attached. ${reason}`;
+  }).join(" ");
+}
+
 /** What a note without a title is called: its first file, without the ending. */
 export function titleFromFile(name: string): string {
   return name.replace(/^(.+)\.[^.\s]+$/, "$1").trim().slice(0, 500) || "Attachment";
