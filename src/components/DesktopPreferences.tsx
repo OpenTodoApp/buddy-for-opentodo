@@ -531,7 +531,7 @@ export function DesktopPreferences({ onChangeAccount, onSignedOut }: { onChangeA
           <section className="shortcut-setting" aria-labelledby="dictation-setting-title">
             <div>
               <h2 id="dictation-setting-title">Dictation language</h2>
-              <p>The language you dictate in on this computer. Choosing it can make dictation faster and more accurate.</p>
+              <p>The language you dictate in on this computer. Choosing it can make dictation faster and more accurate. Your OpenTodo server may send the recording to a speech service.</p>
             </div>
             <Choice
               labelledBy="dictation-setting-title"

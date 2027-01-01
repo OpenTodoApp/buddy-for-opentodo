@@ -27,6 +27,7 @@ export function Choice<T extends Value>({ labelledBy, value, values, empty = "",
     const first = list?.querySelector<HTMLElement>("[aria-selected=true]") ?? list?.querySelector<HTMLElement>("[role=option]");
     first?.focus({ preventScroll: true });
     list?.scrollIntoView({ block: "nearest" });
+    first?.scrollIntoView({ block: "nearest" });
     const outside = (event: PointerEvent) => {
       if (!root.current?.contains(event.target as Node)) setOpen(false);
     };
