@@ -347,8 +347,17 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 .task-view-title { flex: 1; max-height: 66px; margin: 0; padding: 0; overflow: auto; border: 0; outline: 0; resize: none; background: transparent; color: var(--text); font: inherit; font-size: 15px; font-weight: 650; line-height: 22px; overflow-wrap: anywhere; }
 .task-view-title[data-completed] { color: var(--muted); text-decoration: line-through; }
 .task-body { max-height: 360px; overflow: auto; overscroll-behavior: contain; border-top: 1px solid var(--border); }
-.task-view-description { height: 112px; }
-.task-view-description .note-editor { height: 100%; }
+/* The description is as tall as its text: the screen scrolls, never a box inside it. */
+.task-view-description { min-height: 112px; }
+.task-view-description .note-editor, .task-view-description .note-editor .cm-editor { height: auto; }
+.task-view-description .note-editor .cm-content { min-height: 112px; }
+/* In the Planner the task screen takes the height of the window. Quick Add's window has a
+   fixed height, and on Linux follows its card, so there the body keeps its own limit. */
+.planner-modal:has(.task-view) { grid-template-rows: minmax(0, 1fr); align-content: stretch; }
+.planner-modal .capture-card:has(.task-view) { display: flex; flex-direction: column; align-self: start; min-height: 0; max-height: 100%; }
+.planner-modal .task-view { display: flex; flex-direction: column; min-height: 0; }
+.planner-modal .task-view > * { flex-shrink: 0; }
+.planner-modal .task-view > :is(.task-body, .task-sheet) { flex-shrink: 1; min-height: 0; max-height: none; overflow: auto; }
 .task-properties { display: flex; flex-direction: column; align-items: flex-start; padding: 4px 8px 8px; border-top: 1px solid var(--border); }
 .task-property { display: grid; grid-template-columns: 96px 1fr; align-items: center; width: 100%; min-height: 31px; padding: 0 10px; border: 0; border-radius: 7px; background: transparent; color: var(--text); font: inherit; font-size: 12.5px; text-align: left; }
 button.task-property:hover, button.task-property:focus-visible, .task-add:hover, .task-add:focus-visible { background: var(--sunken); }
